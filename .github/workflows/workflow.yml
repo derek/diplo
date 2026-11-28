@@ -1,6 +1,6 @@
 # Publish DIPLO to PyPI. Runs only when a GitHub release is published (by Derek), never on a push.
 # PyPI trusts this exact file through "trusted publishing" (project diplo, owner derek, repo diplo,
-# workflow publish.yml, environment pypi), so no password or token is stored anywhere.
+# workflow workflow.yml, environment pypi), so no password or token is stored anywhere.
 # The `pypi` environment (repo Settings > Environments) can require Derek's approval before upload.
 name: publish
 
@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
-      id-token: write          # lets PyPI check this run is really derek/diplo's publish.yml
+      id-token: write          # lets PyPI check this run is really derek/diplo's workflow.yml
     steps:
       - uses: actions/download-artifact@v4
         with:
