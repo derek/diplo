@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/header.png" alt="DIPLO: a Diplodocus silhouette crossing a glowing star, with the star's light curve dipping below it. Dip Investigation Pipeline for Light-curve Observations." width="100%"></p>
+
 # DIPLO
 
 **DIPLO** (**D**ip **I**nvestigation **P**ipeline for **L**ight-curve **O**bservations, after Diplodocus) checks
@@ -58,4 +60,4 @@ with the frozen cutoffs in `calibration/`), where every change has to pass that 
 
 DIPLO uses public data from NASA's TESS mission (MAST), ESA's Gaia mission and other public catalogues, and
 other people's open tools: TRICERATOPS (Giacalone et al.), LEO-Vetter (Kunimoto et al. 2025), batman,
-astropy and others. MIT licence.
+astropy and others. MIT License.
