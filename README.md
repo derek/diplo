@@ -43,8 +43,8 @@ photometry from the raw images, `diplo timing` (eclipse timing for triple stars)
 
 Until step 5 the code lives in [derek/transit-trials](https://github.com/derek/transit-trials) (`tools/transit`,
 with the frozen cutoffs in `calibration/`), where every change has to pass that project's tests and its
-"never get worse" scorecard. It moves here once it is stable. Plan and progress:
-[docs/STANDALONE.md](https://github.com/derek/transit-trials/blob/main/docs/STANDALONE.md) in that repo.
+"never get worse" scorecard. It moves here once it is stable. How the toolkit works:
+[docs/TOOLKIT.md](https://github.com/derek/transit-trials/blob/main/docs/TOOLKIT.md) in that repo.
 
 ## Rules it follows
 
