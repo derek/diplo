@@ -5,9 +5,9 @@
 
 # DIPLO
 
-**DIPLO** (**D**ip **I**nvestigation **P**ipeline for **L**ight-curve **O**bservations, after Diplodocus) checks
+**DIPLO** (**D**ip **I**nvestigation **P**ipeline for **L**ight-curve **O**bservations) checks
 whether a dip in a star's brightness looks like a planet passing in front of it. You give it a star from
-NASA's TESS mission (a TIC number), and optionally a period, and it runs a fixed list of vetting tests on
+[NASA's TESS mission](https://science.nasa.gov/mission/tess/) (a TIC number), and optionally a period, and it runs a fixed list of vetting tests on
 public data and writes a plain-language report.
 
 It is the vetting toolkit of [Transit Trials](https://derek.io/transit-trials/), packaged so that anyone can
