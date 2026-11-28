@@ -1,4 +1,7 @@
-<p align="center"><img src="assets/header.png" alt="DIPLO: a Diplodocus silhouette crossing a glowing star, with the star's light curve dipping below it. Dip Investigation Pipeline for Light-curve Observations." width="100%"></p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.png">
+  <img src="assets/header-light.png" alt="DIPLO: a Diplodocus silhouette crossing a glowing star, with the star's light curve dipping below it. Dip Investigation Pipeline for Light-curve Observations." width="100%">
+</picture>
 
 # DIPLO
 
