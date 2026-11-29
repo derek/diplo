@@ -1,5 +1,7 @@
 # Keeps one open "Release x.y.z" pull request with the CHANGELOG written from conventional commits
-# (feat:, fix:, docs:, ...) and the version bumped. Merging that PR is Derek's "yes, release this":
+# (feat:, fix:, docs:, ...) and the version bumped, and starts the full checks on it (installs on three kinds
+# of computer, two real stars, one of them with all 20 TRICERATOPS runs). Merge it only when they are green.
+# Merging that PR is Derek's "yes, release this":
 # release-please then tags it and publishes the GitHub release, and starts workflow.yml on the new tag,
 # which re-runs every check (incl. the real star) before uploading to PyPI.
 # (A release made with the built-in token does not start other workflows by itself; starting one by
@@ -24,6 +26,14 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      - name: Run the full checks on the release pull request (a PR opened by the built-in token starts none itself)
+        if: ${{ !steps.rp.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for b in $(gh api "repos/${{ github.repository }}/branches?per_page=100" --jq '.[].name | select(startswith("release-please--"))'); do
+            gh workflow run tests.yml --repo "${{ github.repository }}" --ref "$b" -f real_star=true -f full_star=true
+          done
       - name: Upload the new release to PyPI (after all checks)
         if: ${{ steps.rp.outputs.release_created }}
         env:

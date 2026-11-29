@@ -12,11 +12,18 @@ on:
         description: "Also run a real star (TIC 278139343, about 15 minutes)"
         type: boolean
         default: false
+      full_star:
+        description: "Also run Ember in full, with all 20 TRICERATOPS runs (about 75 minutes)"
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       real_star:
         type: boolean
         default: true
+      full_star:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -95,3 +102,40 @@ jobs:
         with:
           name: real-star-report
           path: out/
+
+  full-star:
+    # Run on every release pull request (release-please.yml starts it): the one check of a whole run,
+    # TRICERATOPS included. Ember (TIC 38699429) must come out Weak candidate (its dip-shape test cannot be
+    # measured on standard light curves) with a measured false-positive score.
+    if: ${{ inputs.full_star }}
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install (with LEO-Vetter)
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+          python -m pip install "$(ls dist/*.whl)[leo]"
+          diplo-setup
+      - name: Ember in full must come out Weak candidate with TRICERATOPS measured
+        run: |
+          diplo TIC38699429 --quiet --out ember
+          python - <<'PY'
+          import json, sys
+          r = json.load(open('ember/results.json'))
+          tri = next(c for c in r['signals'][0]['checks'] if c['test'] == 'fpp.triceratops')
+          print(r['result'], '-', r.get('why'))
+          print('TRICERATOPS:', tri['outcome'], tri.get('value'), tri.get('reason'))
+          ok = r['result'] == 'Weak candidate' and tri['outcome'] != 'unmeasured' and tri.get('value') is not None
+          sys.exit(0 if ok else 1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ember-full-report
+          path: ember/
