@@ -144,7 +144,7 @@ def test_tool_call_without_the_setting_is_unchanged(monkeypatch):
 
 # ---- wiring and the frozen file ----
 
-CAL = os.path.join(os.path.dirname(__file__), '..', 'calibration')
+from transit.paths import CAL_DIR as CAL                              # noqa: E402  (the installed package's frozen files)
 
 
 def _deep_stub(monkeypatch, host_outcome):

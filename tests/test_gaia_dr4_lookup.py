@@ -8,7 +8,8 @@ import importlib.util, os
 import pandas as pd
 import pytest
 
-PATH = os.path.join(os.path.dirname(__file__), '..', 'tools', 'lccache.py')
+import lccache as _installed                  # DIPLO runs its tests against the installed package
+PATH = _installed.__file__
 spec = importlib.util.spec_from_file_location('lccache_dr4_test', PATH)
 lc = importlib.util.module_from_spec(spec); spec.loader.exec_module(lc)
 

@@ -20,8 +20,6 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 | Since | File | Change | Changes results? | Into TT by |
 | --- | --- | --- | --- | --- |
 | 0.1.0rc1 | `tools/transit/__init__.py` | the version line (DIPLO's release-please number; TT's copy still says 0.1.0rc1) | no | at the switch-over (TT pins DIPLO's version) |
-| 0.1.0rc5 | `tools/transit/fit.py` | the shape fit's sampler is seeded, so the same star gives the same numbers every run (it used numpy's global random state: TIC 278139343 read rho 1.46, 1.33, 1.31 in three runs); found by the 29 Nov live check | yes: fit numbers become repeatable (outcomes unchanged in the live check) | TT PR #244 (deep scorecard identical on every line) |
-| 0.1.0rc5 | `tools/transit/cli.py` | examples use stars that are not Transit Trials finds (Derek, 29 Nov): TOI-270 (TIC 259377017, a known planet system) and TIC 229738635 (a Sun-like star with no known planet). Outpost, the old example, has only 3 readable sectors and answers "not found" | no (wording) | TT PR #244 |
 
 ## Open: in Transit Trials, still to bring into DIPLO
 
@@ -33,12 +31,15 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 - `.github/workflows/tests.yml`: fresh installs on Linux, Intel Mac and Apple-silicon Mac; a real star before each PyPI upload.
 - `.github/workflows/workflow.yml`: PyPI publishing.
+- `tests/test_gaia_dr4_lookup.py` and `tests/test_triceratops_pixel_exclusion.py` read the installed package's `lccache` and frozen files (DIPLO runs its tests against the installed package; Transit Trials' copies read the repo folders).
 - `scripts/drift.py`, this file, `assets/`, `README.md`, `CITATION.cff`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `docs/TROUBLESHOOTING.md`, `.github/ISSUE_TEMPLATE/`.
 
 ## Done (joined in both)
 
 | Change | DIPLO | Transit Trials |
 | --- | --- | --- |
+| the shape fit's sampler is seeded, so the same star gives the same numbers every run (`fit.py`) | 0.1.0rc5 | PR #244 (deep scorecard identical on every line) |
+| `diplo` examples: TOI-270 (TIC 259377017) and a Sun-like star with no known planet (TIC 229738635), not Transit Trials finds (`cli.py`) | 0.1.0rc5 | PR #244 |
 | shared-cache tidying: one tidier at a time (lease file), and copies left by a race are merged (housekeeping; no result change) | 0.1.0rc5 | PR #238 |
 | numba < 0.62 on Intel Macs (no wheels) | 0.1.0rc2 | branch of PR #188 |
 | rc2-rc4: result lines and progress bar, `diplo --check`, credit line, TIC name forms, hidden library notices, `diplo-setup` safe to run twice (`progress.py`, `selftest.py`, `cli.py`, `pipeline.py`, `pixels.py`, `vetters.py`, `fix_pytransit.py`, tests) | 0.1.0rc2-rc4 | PR #212 (29 Nov 2026; deep scorecard 23/23 same) |
