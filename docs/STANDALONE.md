@@ -24,6 +24,11 @@ Blind tests with sealed answer keys, the verdicts table and the website stay in 
 
 ## Before 1.0
 
+Version numbers (Derek, 29 Nov 2026): release candidates 0.1.0-rcN until DIPLO matches the Transit Trials
+toolkit; then **0.1.0**, the first non-RC version and the one Transit Trials switches to (merged by Derek after
+testing on his Mac, like every non-RC release); then 0.2, 0.3, ... as new commands land; **1.0** only after
+professional review.
+
 Release candidates release themselves once every automatic check passes. An official version (1.0 and every
 later one) is merged by Derek only, after these:
 
