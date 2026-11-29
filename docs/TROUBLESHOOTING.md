@@ -13,7 +13,7 @@ DIPLO needs Python 3.13 or newer. On older Pythons, TRICERATOPS 1.1 needs numpy 
 TRICERATOPS 1.0.x instead, which fails with SSL errors (below). Install 3.13 and make a fresh environment:
 ```
 pyenv install 3.13                        # or python.org / Homebrew
-~/.pyenv/versions/3.13.*/bin/python -m venv .venv13
+"$(pyenv root)/versions/$(pyenv latest 3.13)/bin/python" -m venv .venv13   # `pyenv versions` lists what is installed
 source .venv13/bin/activate
 pip install --pre diplo && diplo-setup
 ```
