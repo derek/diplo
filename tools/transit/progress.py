@@ -48,11 +48,15 @@ COLOUR = {PASS: '32', FAIL: '31', UNMEASURED: '33', INFO: '2'}     # green, red,
 _active = None          # the Progress now on screen, so long steps can report inside themselves (note())
 
 
-def note(text, done=None):
-    """Report progress inside a long step, e.g. note('run 3 of 5', done=2/5): `done` is the part of the step
-    already finished, which sharpens the percentage and minutes left. Does nothing when no bar is shown."""
+def note(text, done=None, step=None):
+    """Report progress inside a long step, e.g. note('run 3 of 5', done=2/5, step='triceratops'): `done` is the
+    part of the step already finished, which sharpens the percentage and minutes left. `step` names the step
+    running, so steps skipped before it (e.g. a check not needed for this star) stop being counted as the one in
+    progress. Does nothing when no bar is shown."""
     bar = _active
     if bar is not None:
+        if step is not None:
+            bar.begin(step)
         bar.sub = text
         if done is not None:
             bar.step_done = max(0.0, min(1.0, float(done)))
@@ -132,6 +136,14 @@ class Progress:
             kept = [s for s in self.steps if s in self.finished]
             self.steps = kept + [s for s in steps if s not in self.finished] + ['report']
         self._draw()
+
+    def begin(self, name):
+        """Mark `name` as the step running now: the steps planned before it were skipped and count as done."""
+        with self._lock:
+            if name in self.steps and self.current() != name:
+                for s in self.steps[:self.steps.index(name)]:
+                    self.finished.add(s)
+                self.step_done = 0.0
 
     def current(self):
         return next((s for s in self.steps if s not in self.finished), None)

@@ -69,3 +69,16 @@ def test_notes_inside_a_step_only_reach_the_bar():
         P.note('run 2 of 5')
         assert bar.sub == 'run 2 of 5'
     P.note('after the run: ignored')          # no bar on screen: does nothing
+
+
+def test_note_with_step_skips_steps_not_run():
+    """A step not needed for this star (e.g. NASA's reports) must not hold the bar while TRICERATOPS runs."""
+    import io
+    from transit import progress as pg
+    p = pg.Progress(stream=io.StringIO(), steps=['leo', 'ffi_tce', 'triceratops'])
+    with p:
+        p.done('leo')
+        before = p.fraction()
+        pg.note('run 10 of 20', done=0.5, step='triceratops')
+        assert p.current() == 'triceratops'
+        assert p.fraction() > before + 0.4
