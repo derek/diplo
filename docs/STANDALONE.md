@@ -19,7 +19,7 @@ install it and run it on their own computer. Its home is [github.com/derek/diplo
 - DRIFT.md has no open rows and `scripts/drift.py` prints "identical"; the deep scorecard on DIPLO matches the
   Transit Trials toolkit star for star.
 - Derek switches on Zenodo's GitHub link for **derek/diplo only** (not transit-trials) just before publishing 1.0,
-  so 1.0 gets the first DOI (decided 28 Nov 2026); then the DOI goes into CITATION.cff and the README.
+  so 1.0 gets the first DOI (recommended 28 Nov 2026); then the DOI goes into CITATION.cff and the README.
 
 ## Install
 
