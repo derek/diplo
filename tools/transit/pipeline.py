@@ -337,12 +337,13 @@ def _triceratops_inputs(t, f, s, sd, V, fr, depth):
     return ph[g], f[g], err, P, depth, dict(exptime=use / 86400.0, inputs=inputs)
 
 
-def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None):
+def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None, progress=None):
     """All expensive tests for a periodic signal (V = vet record). Returns (checks, details).
 
     run_triceratops: 'survivors' (default) runs TRICERATOPS whenever no kill test (star density, fit shape,
     pixels, LEO-Vetter) has failed, i.e. every candidate not already ruled out (PROCESS_GUIDE step 7);
-    True always runs it; False never does. A skip is noted in details['triceratops_skipped']."""
+    True always runs it; False never does. A skip is noted in details['triceratops_skipped'].
+    progress: optional callable, given each step's name as it finishes (display only; changes no result)."""
     from . import star as _star, fit as _fit, pixels as _pix, vetters as _vt, aperture as _ap
     from .outcome import Check, UNMEASURED, INFO
     L = L if L is not None else data.load(tic)
@@ -357,6 +358,8 @@ def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None
     def lap(name):
         nonlocal clock
         now = time.time(); tm[name] = round(now - clock, 1); clock = now
+        if progress is not None:
+            progress(name)
     sm = _star.measure(st)
     det['star'] = sm
     fr = _fit.fit_periodic(t, f, s, sd, P, t0, dur)

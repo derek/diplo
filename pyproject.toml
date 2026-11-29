@@ -17,12 +17,14 @@ description = "Transit vetting toolkit from the Transit Trials project: search a
 readme = "docs/STANDALONE.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.13"   # TRICERATOPS 1.1 needs numpy<2 below 3.13; batman then also builds against numpy 2 (29 Nov 2026)
 dependencies = [
-    "numpy", "scipy", "pandas", "pyarrow", "astropy", "astroquery", "numba", "wotan",
+    "numpy>=2.1", "scipy>=1.14", "pandas", "pyarrow", "astropy", "astroquery", "numba", "wotan",
+    # newer numba ships no Intel-Mac wheels and fails to compile there (Derek's install, 29 Nov 2026)
+    "numba<0.62; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "batman-package", "emcee", "matplotlib", "requests", "pyyaml",
     "setuptools<81",   # batman imports distutils (3.12+ only via setuptools); pytransit needs pkg_resources
-    "triceratops",     # false-positive score, run on every signal not already ruled out
+    "triceratops>=1.1",  # 1.0.x asks TRILEGAL, whose certificate fails (SSL errors); false-positive score, run on every signal not already ruled out
 ]
 
 [project.optional-dependencies]

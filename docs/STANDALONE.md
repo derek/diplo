@@ -4,30 +4,35 @@
 transit-vetting toolkit of [Transit Trials](https://derek.io/transit-trials/) (`tools/transit`,
 [TOOLKIT.md](https://github.com/derek/transit-trials/blob/main/docs/TOOLKIT.md)) packaged so that anyone can
 install it and run it on their own computer. Its home is [github.com/derek/diplo](https://github.com/derek/diplo).
-**0.1.0rc1 is a release candidate (29 Nov 2026): try it, but expect changes.**
+**0.1.0rc2 is a release candidate (29 Nov 2026): a test release for install and packaging problems, not for real science yet.**
 
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Installable package; frozen cutoff files shipped inside it; version stamp without git | done |
 | 2 | One command, `diplo`: give it a TIC (and optionally a period), get a folder with an automatic tier, a test table, a TRICERATOPS score, plots, `case.yaml` and a plain report | done |
-| 3 | Slow real-star scorecard for steps 1 and 2 | under review |
+| 3 | Slow real-star scorecard for steps 1 and 2 | done: identical to the in-repo toolkit on every line (29 Nov) |
 | 4 | Downloads kept in a folder on the user's own computer (first version in 0.1.0rc1); one copy of the data-cache code; the project's verdicts table optional | next |
 | 5 | Guide for newcomers, a worked example with its expected answer, a fresh-install test | planned |
 
 ## Install
 
 ```bash
-pip install diplo==0.1.0rc1     # or the latest code: pip install "git+https://github.com/derek/transit-trials"
+pip install --pre diplo         # Python 3.13 or newer
 diplo-setup                     # once: makes TRICERATOPS's pytransit import under numpy 2
 diplo TIC 38699429              # search a star, test its strongest signal, write diplo-TIC38699429/
 diplo TIC 278139343 --period 6.2016 --quick   # test a known signal; --quick skips TRICERATOPS
 ```
 
+DIPLO needs Python 3.13 or newer: below 3.13, TRICERATOPS 1.1 requires numpy 1, so pip would fall back to
+TRICERATOPS 1.0.x, which asks the TRILEGAL server for background stars and fails on its security certificate.
+A progress bar shows the step running and a rough time left (`--quiet` turns it off; the percentage comes from
+typical step times, so treat it as a guide).
+
 The install brings in standard science libraries (numpy, scipy, astropy, numba, batman, TRICERATOPS and
 others), about 1 GB in a fresh environment. TRICERATOPS asks for an old version of one of its parts
 (pytransit 2.2) that no longer imports with numpy 2; `diplo-setup` edits that installed part so it does,
 the same fix the project's own runs use. Without it the false-positive test is *not measured*.
-`pip install "diplo[leo]==0.1.0rc1"` adds LEO-Vetter; without it that test is reported as *not measured*.
+`pip install --pre "diplo[leo]"` adds LEO-Vetter; without it that test is reported as *not measured*.
 Downloads are kept in `~/.cache/diplo` and `~/.cache/lccache` (set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them).
 
 Known limits: it reads NASA's SPOC and TESS-SPOC light curves only (a star with only QLP light curves comes

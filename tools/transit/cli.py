@@ -3,6 +3,7 @@
     diplo TIC 402710280                    search the star, then test what it finds
     diplo TIC 402710280 --period 36.34     test a signal that is already known (period in days)
     diplo TIC 402710280 --quick            skip TRICERATOPS (minutes instead of up to an hour)
+    diplo TIC 402710280 --quiet            no progress bar (for log files)
 
 In plain words: this runs the project's own chain on one star, in the order a signal flows through it,
 with the same frozen cutoffs (docs/TOOLKIT.md, docs/STANDALONE.md):
@@ -37,6 +38,7 @@ from . import __version__
 from .outcome import Check, PASS, FAIL, UNMEASURED, INFO, jsonable
 from .report import PLAIN
 from .paths import CAL_DIR, cal_path
+from . import progress as _progress
 
 TIERS = {  # tier -> (words shown, case.yaml key)
     'strong': ('Strong candidate', 'strong'), 'vetted': ('Vetted', 'survives'), 'weak': ('Weak candidate', 'weak'),
@@ -277,8 +279,10 @@ def _case_yaml(folder, tic, sig, today):
         yaml.safe_dump(d, fh, sort_keys=False, allow_unicode=True, width=110)
 
 
-def run(tic, period=None, out=None, quick=False, log=print, argv=()):
-    """Run DIPLO on one star; returns the result dict also written to results.json."""
+def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=None):
+    """Run DIPLO on one star; returns the result dict also written to results.json.
+
+    progress: an optional progress.Progress (display only; it never changes a result)."""
     import yaml, gates
     from . import data, known, pipeline, periodic
     started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
@@ -292,6 +296,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=()):
     clock = time.time()
     try:
         log(f'TIC {tic}: downloading light curves and star data'); L = data.load(tic); st = data.star(tic)
+        _step(progress, 'download')
     except data.Unavailable as e:
         res.update(result='not measured', why=f'no data: {e}')
         notes = dict(headline=f'Not measured: the light curve or the star\'s catalogue data could not be fetched ({e}). '
@@ -310,7 +315,8 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=()):
         without = []
     res.update(sectors_without_light_curve=without)
     res.update(sectors=sectors, source='TESS-SPOC and SPOC light curves (QLP-only stars are not covered yet)')
-    rec = pipeline.search_star(tic); inv = pipeline.search_star(tic, invert=True)
+    rec = pipeline.search_star(tic); _step(progress, 'search')
+    inv = pipeline.search_star(tic, invert=True); _step(progress, 'search_null')
     top_peaks = [dict(P=p['P'], sde=p['sde'], why=f"search peak ({p['mode']} score), below the level worth vetting ({SDE_FLOOR:g})")
                  for p in sorted(rec.get('peaks', []), key=lambda p: -p['sde'])[:5]]
     rows = pipeline.triage_star(rec, cal, sde_floor=SDE_FLOOR, kn=kn)
@@ -357,7 +363,10 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=()):
             fpp = not quick and above
             log(f"P = {V['P']:.4f} d passes the quick tests; running the deep tests"
                 + (' and TRICERATOPS (this can take up to an hour)' if fpp else ''))
-            deep, det = pipeline.deep_periodic(tic, V, dcal, run_triceratops='survivors' if fpp else False, L=L, st=st)
+            if progress is not None:
+                progress.plan(_progress.DEEP + (['triceratops'] if fpp else []))
+            deep, det = pipeline.deep_periodic(tic, V, dcal, run_triceratops='survivors' if fpp else False, L=L, st=st,
+                                               progress=progress.done if progress is not None else None)
             sig['details'] = det
         key, why = tier(cheap, deep, above, dcal)
         sig.update(tier=key, why=why, checks=cheap + (deep or []), size_earth=_size_earth(V, det))
@@ -377,6 +386,11 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=()):
     _case_yaml(folder, tic, lead, datetime.date.today().isoformat())
     _dump(folder, res); _provenance(folder, argv, fetched, started)
     return res
+
+
+def _step(progress, name):
+    if progress is not None:
+        progress.done(name)
 
 
 def _dump(folder, res):
@@ -399,11 +413,16 @@ def main(argv=None):
     ap.add_argument('--period', type=float, help='test a known signal at this period (days) instead of the strongest found')
     ap.add_argument('--out', help='output folder (default diplo-TIC<number>)')
     ap.add_argument('--quick', action='store_true', help='skip TRICERATOPS')
+    ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
     a = ap.parse_args(argv)
     digits = ''.join(w for w in a.words if w.upper() != 'TIC').strip()
     if not digits.isdigit():
         ap.error('give a TIC number, e.g. diplo TIC 402710280')
-    res = run(int(digits), a.period, a.out, a.quick, argv=argv)
+    import warnings      # LEO-Vetter divides by zero on empty bins and says so; its result already reports that
+    warnings.filterwarnings('ignore', category=RuntimeWarning, module='leo_vetter')
+    steps = _progress.SEARCH + _progress.DEEP + ([] if a.quick else ['triceratops'])
+    with _progress.Progress(enabled=not a.quiet, steps=steps) as bar:
+        res = run(int(digits), a.period, a.out, a.quick, log=bar.log, argv=argv, progress=bar)
     folder = a.out or f'diplo-TIC{int(digits)}'
     print(f"{res.get('result')}: {res.get('why', '')}".rstrip(': '))
     print(f'Report: {os.path.join(folder, "REPORT.md")}')

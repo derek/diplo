@@ -16,9 +16,14 @@ run it on their own computer. **0.x versions are test releases for working out i
 ## Install
 
 ```
-pip install diplo==0.1.0rc1     # Python 3.10 or newer; about 1 GB of scientific packages
+python3.13 -m venv diplo-env && source diplo-env/bin/activate   # needs Python 3.13 or newer
+pip install --pre diplo         # about 1 GB of scientific packages
 diplo-setup                     # one-time fix for TRICERATOPS's pytransit on numpy 2
 ```
+
+Python 3.13 is needed because TRICERATOPS 1.1 (the version that no longer contacts the TRILEGAL server, whose
+security certificate fails) only works with numpy 2 from Python 3.13 on. On older Pythons pip stops with
+"requires a different Python". A progress bar shows each step and a rough time left; `--quiet` turns it off.
 
 Downloads are kept in `~/.cache/diplo` and `~/.cache/lccache` (set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them).
 Full install notes: [docs/STANDALONE.md](docs/STANDALONE.md).
@@ -47,7 +52,7 @@ A folder per star with:
 | --- | --- | --- |
 | 1 | Installable package, frozen cutoff files shipped inside it | done (0.1.0rc1) |
 | 2 | The `diplo` command and the automatic tier | done (0.1.0rc1) |
-| 3 | Slow real-star check that results are unchanged | under review in Transit Trials |
+| 3 | Slow real-star check that results are unchanged | done: identical on every line (29 Nov); under review in Transit Trials |
 | 4 | Downloads kept in a folder on your own computer | first version in 0.1.0rc1; one copy of the download code next |
 | 5 | Guide and a worked example with its expected answer | planned |
 
@@ -62,7 +67,7 @@ tests and its "never get worse" scorecard. Transit Trials switches to installing
 exactly the same results on every test star and every existing case. How the toolkit works:
 [docs/TOOLKIT.md](https://github.com/derek/transit-trials/blob/main/docs/TOOLKIT.md) in that repo.
 
-Known limits in 0.1.0rc1: it reads NASA's SPOC and TESS-SPOC light curves only (stars with only QLP light curves
+Known limits in 0.1.0rc2: it reads NASA's SPOC and TESS-SPOC light curves only (stars with only QLP light curves
 come out "not found"), and its automatic tier can sit below a hand-checked tier (no own photometry yet).
 
 ## Rules it follows
