@@ -1,34 +1,59 @@
-"""A progress bar for the `diplo` command (display only: it never changes a result).
+"""What the `diplo` command shows while it runs (display only: nothing here changes a result).
 
-Each step gets a fixed share of the bar, from how long it took on typical stars (TIC 38699429 and
-TIC 278139343, 28 Nov 2026). The percentage is therefore a rough guide: steps that download data run slower
-when the archives are busy. The step names are exact. "Minutes left" scales the remaining shares by how fast
-this run has gone so far.
+Each finished step stays on screen with its result in plain words:
 
-On a terminal the bar redraws in place once a second; otherwise (a log file) one line is printed per step.
+    ✓ passed   ✗ failed (with the reason)   ? not measured   · information only
+
+with the time it took, then a running "so far" line and, at the bottom, a bar with the step in progress, a rough
+percentage and the minutes left. Long steps report their own progress ("run 3 of 5").
+
+The percentage comes from how long each step took on typical stars (TIC 38699429 and TIC 278139343,
+28 Nov 2026), so it is a guide: steps that download data run slower when the archives are busy. The step names
+and results are exact: they are the same outcomes the report writes at the end.
+
+On a terminal the bar redraws in place once a second and results are coloured (NO_COLOR turns colour off);
+in a log file (not a terminal) there is no bar or colour, only the result lines.
 """
+import os
+import shutil
 import sys
 import threading
 import time
 
-# step name -> (plain words, typical seconds)
+from .outcome import PASS, FAIL, UNMEASURED, INFO
+
+# step name -> (label shown in the result line, words shown on the bar while it runs, typical seconds)
 STEPS = {
-    'download': ('downloading light curves and star data', 30),
-    'search': ('searching the light curve', 150),
-    'search_null': ('searching the upside-down light curve', 150),
-    'star_fit_shape': ('fitting the dip shape', 90),
-    'pixels': ('pixel test (TESS images)', 450),
-    'aperture': ('own photometry', 10),
-    'leo': ('LEO-Vetter', 5),
-    'holdout': ('held-out data check', 2),
-    'gaia_flags': ('Gaia checks', 3),
-    'kepler': ('Kepler/K2 check', 50),
-    'ffi_tce': ("NASA's detection reports", 1),
-    'triceratops': ('TRICERATOPS false-positive score', 600),
-    'report': ('writing the report', 5),
+    'download': ('data', 'downloading light curves and star data', 30),
+    'search': ('search', 'searching the light curve', 150),
+    'search_null': ('upside down', 'searching the upside-down light curve', 150),
+    'quick': ('quick tests', 'quick tests', 3),
+    'star_fit_shape': ('shape vs star', 'fitting the dip shape', 90),
+    'pixels': ('on this star', 'pixel test (TESS images)', 450),
+    'aperture': ('own photometry', 'own photometry', 10),
+    'leo': ('LEO-Vetter', 'LEO-Vetter', 5),
+    'holdout': ('held-out data', 'held-out data check', 2),
+    'gaia_flags': ('Gaia', 'Gaia checks', 3),
+    'kepler': ('Kepler/K2', 'Kepler/K2 check', 50),
+    'ffi_tce': ('NASA reports', "NASA's detection reports", 1),
+    'triceratops': ('TRICERATOPS', 'TRICERATOPS false-positive score', 600),
+    'report': ('report', 'writing the report', 5),
 }
-SEARCH = ['download', 'search', 'search_null']
+SEARCH = ['download', 'search', 'search_null', 'quick']
 DEEP = ['star_fit_shape', 'pixels', 'aperture', 'leo', 'holdout', 'gaia_flags', 'kepler', 'ffi_tce']
+
+SYMBOL = {PASS: '✓', FAIL: '✗', UNMEASURED: '?', INFO: '·'}
+COLOUR = {PASS: '32', FAIL: '31', UNMEASURED: '33', INFO: '2'}     # green, red, yellow, dim
+
+_active = None          # the Progress now on screen, so long steps can report inside themselves (note())
+
+
+def note(text):
+    """Report progress inside a long step, e.g. note('run 3 of 5'). Does nothing when no bar is shown."""
+    bar = _active
+    if bar is not None:
+        bar.sub = text
+        bar._draw()
 
 
 def _mmss(sec):
@@ -36,19 +61,62 @@ def _mmss(sec):
     return f'{sec // 60}:{sec % 60:02d}'
 
 
-class Progress:
-    """plan(steps) sets the steps still to come; done(name) marks a step (and any skipped before it) finished."""
+def _plain(test):
+    from .report import PLAIN
+    return PLAIN.get(test, (test,))[0]
 
-    def __init__(self, stream=None, enabled=True, width=20, steps=None):
+
+def _short(reason, n=90):
+    reason = ' '.join(str(reason or '').split())
+    for lead in ('Recorded only, not part of the verdict. ', 'not measured: '):
+        reason = reason.replace(lead, '')
+    return reason if len(reason) <= n else reason[:n - 1].rstrip() + '…'
+
+
+def summarize(checks):
+    """[(outcome, text)] for the result lines of one step: one line for what passed, then each failure, then
+    each test not measured (or, if nothing was judged, one line of information)."""
+    checks = [c for c in checks if c is not None]
+    fails = [c for c in checks if c.outcome == FAIL]
+    unm = [c for c in checks if c.outcome == UNMEASURED]
+    passes = [c for c in checks if c.outcome == PASS]
+    infos = [c for c in checks if c.outcome == INFO]
+    out = []
+    if passes:
+        names = [_plain(c.test) for c in passes]
+        n = len(checks) - len(infos)
+        out.append((PASS, f'{_plain(passes[0].test)}: {_short(passes[0].reason) or "passed"}' if len(checks) - len(infos) == 1
+                    else f'{len(passes)} of {n} passed: ' + _short(', '.join(names), 80)))
+    out += [(FAIL, f'{_plain(c.test)} failed: {_short(c.reason) or "see the report"}') for c in fails]
+    out += [(UNMEASURED, f'{_plain(c.test)}: not measured ({_short(c.reason, 70) or "no reason given"})') for c in unm]
+    if not out:
+        out = [(INFO, _short(infos[0].reason) or 'information only')] if infos else [(INFO, 'nothing to judge')]
+    return out
+
+
+def step_outcome(checks):
+    """The symbol for a whole step: failed if anything failed, else not measured, else passed, else information."""
+    oc = {c.outcome for c in checks if c is not None}
+    return next((o for o in (FAIL, UNMEASURED, PASS) if o in oc), INFO)
+
+
+class Progress:
+    """plan(steps) sets the steps still to come; done(name, ...) finishes a step and prints its result."""
+
+    def __init__(self, stream=None, enabled=True, width=20, steps=None, colour=None):
         self.stream = stream or sys.stderr
         self.enabled = enabled
         self.tty = enabled and hasattr(self.stream, 'isatty') and self.stream.isatty()
+        self.colour = (self.tty and not os.environ.get('NO_COLOR')) if colour is None else colour
         self.width = width
         # plan for the longest likely run, so the bar only ever jumps forward when a step turns out not to be needed
         self.steps = list(steps if steps is not None else SEARCH + DEEP + ['triceratops']) + ['report']
         self.finished = set()
         self.start = self.step_start = time.time()
-        self._lock = threading.Lock()
+        self.sub = ''
+        self.seen = []           # every check shown so far, for the "so far" line
+        self.ceiling = None      # a cap on the tier known before the deep tests (e.g. below this star's cutoff)
+        self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread = None
         self._shown = ''
@@ -59,42 +127,97 @@ class Progress:
         with self._lock:
             kept = [s for s in self.steps if s in self.finished]
             self.steps = kept + [s for s in steps if s not in self.finished] + ['report']
-        self._draw(new_line=not self.tty)
+        self._draw()
 
     def current(self):
         return next((s for s in self.steps if s not in self.finished), None)
 
     def fraction(self):
-        total = sum(STEPS[s][1] for s in self.steps)
-        done = sum(STEPS[s][1] for s in self.steps if s in self.finished)
+        total = sum(STEPS[s][2] for s in self.steps)
+        done = sum(STEPS[s][2] for s in self.steps if s in self.finished)
         return done / total if total else 1.0
 
     def seconds_left(self):
-        done = sum(STEPS[s][1] for s in self.steps if s in self.finished)
-        left = sum(STEPS[s][1] for s in self.steps if s not in self.finished)
-        if done <= 0:
-            return left
-        return left * (time.time() - self.start) / done
+        done = sum(STEPS[s][2] for s in self.steps if s in self.finished)
+        left = sum(STEPS[s][2] for s in self.steps if s not in self.finished)
+        return left if done <= 0 else left * (time.time() - self.start) / done
+
+    # --- printing --------------------------------------------------------------------------------------------
+    def _paint(self, text, code):
+        return f'\033[{code}m{text}\033[0m' if self.colour else text
+
+    def _write_line(self, text):
+        """Print a lasting line above the bar."""
+        with self._lock:
+            if self.tty and self._shown:
+                self.stream.write('\r\033[K')
+            self.stream.write(text + '\n')
+            self._shown = ''
+            self.stream.flush()
+        self._draw()
+
+    def log(self, msg):
+        """Print a message line without breaking the bar (plain print when the display is off)."""
+        if not self.enabled:
+            print(msg)
+            return
+        self._write_line(msg)
+
+    def header(self, text):
+        if self.enabled:
+            self._write_line(self._paint(text, '1'))
+
+    def result(self, label, outcome, text, secs=None):
+        """One result line: symbol, label, plain words, time taken."""
+        if not self.enabled:
+            return
+        cols = shutil.get_terminal_size((100, 24)).columns if self.tty else 10 ** 6
+        when = f'  {_mmss(secs)}' if secs is not None else ''
+        line = f'{SYMBOL[outcome]} {label:<14} {text}'
+        if len(line) + len(when) > cols - 1:
+            line = line[:cols - 2 - len(when)] + '…'
+        line = (line + ' ' * (cols - 1 - len(line) - len(when)) if self.tty else line) + when
+        self._write_line(self._paint(line, COLOUR[outcome]))
+
+    def so_far(self):
+        """The running tier in plain words, from every result shown so far (display only)."""
+        judged = [c for c in self.seen if c.outcome in (FAIL, UNMEASURED) and c.test != 'search.sde']
+        fails = [c for c in judged if c.outcome == FAIL]
+        unm = [c for c in judged if c.outcome == UNMEASURED]
+        if fails:
+            return FAIL, 'so far: Ruled out (' + ', '.join(dict.fromkeys(_plain(c.test) for c in fails)) + ')'
+        if self.ceiling:
+            return UNMEASURED, f'so far: nothing failed; best possible now: {self.ceiling}'
+        if unm:
+            n = len(unm)
+            return UNMEASURED, (f'so far: nothing failed, {n} test{"s" if n > 1 else ""} not measured; '
+                                'best possible now: Weak candidate')
+        return PASS, 'so far: nothing failed'
 
     # --- events ----------------------------------------------------------------------------------------------
-    def done(self, name):
+    def done(self, name, checks=None, text=None, outcome=None, so_far=None):
+        """Finish a step. With `checks`, print their result lines; with `text`, print that one line.
+        so_far: print the running tier after it (default: when this step failed or left a test not measured)."""
         with self._lock:
+            secs = time.time() - self.step_start
             if name in self.steps:
                 for s in self.steps[:self.steps.index(name) + 1]:   # steps skipped before it count as done
                     self.finished.add(s)
             self.step_start = time.time()
-        self._draw(new_line=not self.tty)
-
-    def log(self, msg):
-        """Print a message line without breaking the bar."""
-        if not self.enabled:
-            print(msg)
-            return
-        with self._lock:
-            if self.tty and self._shown:
-                self.stream.write('\r' + ' ' * len(self._shown) + '\r')
-            self.stream.write(msg + '\n')
-            self._shown = ''
+            self.sub = ''
+        label = STEPS.get(name, (name,))[0]
+        checks = [c for c in (checks or []) if c is not None]
+        self.seen += checks
+        if text is not None:
+            self.result(label, outcome or step_outcome(checks) if checks else (outcome or PASS), text, secs)
+        elif checks:
+            for i, (oc, words) in enumerate(summarize(checks)):
+                self.result(label if i == 0 else '', oc, words, secs if i == 0 else None)
+        if so_far if so_far is not None else any(c.outcome in (FAIL, UNMEASURED) for c in checks
+                                                  if c.test != 'search.sde'):
+            oc, words = self.so_far()
+            if self.enabled:
+                self._write_line(self._paint('  ' + words, COLOUR[oc]))
         self._draw()
 
     def line(self):
@@ -102,31 +225,31 @@ class Progress:
         cur = self.current()
         n = int(round(frac * self.width))
         bar = '#' * n + '-' * (self.width - n)
-        words = STEPS[cur][0] if cur else 'done'
+        words = STEPS[cur][1] if cur else 'done'
+        if cur and self.sub:
+            words += f': {self.sub}'
         here = f' ({_mmss(time.time() - self.step_start)})' if cur else ''
         left = f'  ~{max(1, round(self.seconds_left() / 60))} min left' if cur else ''
         return f'[{bar}] {100 * frac:3.0f}%  {words}{here}{left}'
 
-    def _draw(self, new_line=False):
-        if not self.enabled:
+    def _draw(self):
+        if not self.tty:
             return
         with self._lock:
-            text = self.line()
-            if self.tty:
-                pad = max(0, len(self._shown) - len(text))
-                self.stream.write('\r' + text + ' ' * pad)
-                self._shown = text
-            elif new_line and text != self._shown:
-                self.stream.write(text + '\n')
-                self._shown = text
+            cols = shutil.get_terminal_size((100, 24)).columns
+            text = self.line()[:cols - 1]
+            self.stream.write('\r\033[K' + text)
+            self._shown = text
             self.stream.flush()
 
     # --- the ticker ------------------------------------------------------------------------------------------
     def __enter__(self):
+        global _active
+        _active = self
         if self.tty:
             self._thread = threading.Thread(target=self._tick, daemon=True)
             self._thread.start()
-        self._draw(new_line=True)
+        self._draw()
         return self
 
     def _tick(self):
@@ -134,13 +257,19 @@ class Progress:
             self._draw()
 
     def __exit__(self, *exc):
+        global _active
+        _active = None
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=2)
         if self.enabled and exc[0] is None:
             with self._lock:
                 self.finished.update(self.steps)
-            self._draw(new_line=True)
+                self.sub = ''
+            if self.tty:
+                self._draw()
+            else:
+                self.stream.write('done\n')
         if self.tty and self._shown:
             self.stream.write('\n')
             self.stream.flush()

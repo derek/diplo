@@ -53,6 +53,8 @@ jobs:
           python -m pytest -q tests
       - name: The command starts
         run: diplo --help
+      - name: diplo --check (imports, folders, every archive reachable)
+        run: diplo --check
 
   old-python-refused:
     runs-on: ubuntu-latest

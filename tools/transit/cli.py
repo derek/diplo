@@ -4,6 +4,7 @@
     diplo TIC402710280 --period 36.34     test a signal that is already known (period in days)
     diplo TIC402710280 --quick            skip TRICERATOPS (minutes instead of up to an hour)
     diplo TIC402710280 --quiet            no progress bar (for log files)
+    diplo --check                         is this computer ready? (about 30 s, runs no tests)
 
 In plain words: this runs the project's own chain on one star, in the order a signal flows through it,
 with the same frozen cutoffs (docs/TOOLKIT.md, docs/STANDALONE.md):
@@ -294,9 +295,13 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
         dcal = yaml.safe_load(fh)
     res = dict(tic=tic, diplo_version=__version__, period_asked=period, quick=bool(quick))
     clock = time.time()
+    shown = progress is not None and progress.enabled
+
+    def say(msg):                       # the plain step messages, when the result lines are not on screen
+        if not shown:
+            log(msg)
     try:
-        log(f'TIC {tic}: downloading light curves and star data'); L = data.load(tic); st = data.star(tic)
-        _step(progress, 'download')
+        say(f'TIC {tic}: downloading light curves and star data'); L = data.load(tic); st = data.star(tic)
     except data.Unavailable as e:
         res.update(result='not measured', why=f'no data: {e}')
         notes = dict(headline=f'Not measured: the light curve or the star\'s catalogue data could not be fetched ({e}). '
@@ -307,8 +312,11 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
         kn = known.for_star(tic); fetched = known.fetched()
     except Exception as e:      # the lists could not be read: novelty is not measured, the tests still run
         kn, fetched = dict(tce_periods=[], known_periods=[]), {'lists': f'not measured ({type(e).__name__})'}
-    log('searching the light curve, and the same light curve upside down')
+    say('searching the light curve, and the same light curve upside down')
     sectors = sorted(set(int(x) for x in L['s']))
+    if progress is not None:
+        progress.header(_header(tic, sectors, st))
+        progress.done('download', text=f"{len(sectors)} TESS sector{'s' if len(sectors) != 1 else ''} of light curves; star data found")
     try:
         without = sorted(set(int(x) for x in data.lc.sectors_observed(int(tic))) - set(sectors))
     except Exception:               # the sector list could not be read: say nothing rather than guess
@@ -316,13 +324,16 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
     res.update(sectors_without_light_curve=without)
     res.update(sectors=sectors, source='TESS-SPOC and SPOC light curves (QLP-only stars are not covered yet)')
     rec = pipeline.search_star(tic); _step(progress, 'search')
-    inv = pipeline.search_star(tic, invert=True); _step(progress, 'search_null')
+    inv = pipeline.search_star(tic, invert=True)
     top_peaks = [dict(P=p['P'], sde=p['sde'], why=f"search peak ({p['mode']} score), below the level worth vetting ({SDE_FLOOR:g})")
                  for p in sorted(rec.get('peaks', []), key=lambda p: -p['sde'])[:5]]
     rows = pipeline.triage_star(rec, cal, sde_floor=SDE_FLOOR, kn=kn)
     inv_rows = pipeline.triage_star(inv, cal, invert=True, sde_floor=SDE_FLOOR)
     cuts, null_pass = pipeline.null_cutoffs([inv_rows], cal)
     cands = pipeline.candidate_rows(rows)
+    if progress is not None:
+        progress.done('search_null', text="chance level for this star: search score " + ', '.join(
+            f'{v:.1f} ({k})' for k, v in sorted(cuts.items())) + ', from its upside-down light curve', outcome=INFO)
     res.update(cutoffs=cuts, null_signals_passing_other_gates=len(null_pass), seconds_search=round(time.time() - clock))
     if period:
         match = [r for r in cands if abs(r['vet']['P'] / period - 1) < MATCH_TOL]
@@ -335,6 +346,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
                                   'The strongest signals the search did find are listed below.', fetched=fetched, sectors=sectors, sectors_without=without)
             others = [dict(P=r['vet']['P'], sde=r['vet'].get('sde') or 0, why='not the period asked for') for r in best] or top_peaks
             res.update(result='not found', others=others)
+            _show(progress, 'search', INFO, f'no repeating dip within 1% of {period} d in these sectors: nothing to test')
             _report(folder, tic, None, others, notes); _dump(folder, res); _provenance(folder, argv, fetched, started)
             return res
         cands = match
@@ -345,6 +357,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
     if not cands:
         notes = dict(headline=f"No signal: the search found no repeating dip strong enough to test in sectors {', '.join(map(str, sectors))}.",
                      fetched=fetched, sectors=sectors, sectors_without=without)
+        _show(progress, 'search', INFO, 'no repeating dip strong enough to test')
         res.update(result='no signal'); _report(folder, tic, None, top_peaks, notes); _dump(folder, res)
         _provenance(folder, argv, fetched, started)
         return res
@@ -357,11 +370,20 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
         sig = dict(vet=V, cut=cuts.get(mode, float('nan')), above_cut=above)
         deep, det = None, None
         cheap_ok = all(c.outcome == PASS for c in cheap if c.outcome != INFO and c.test != 'search.sde')
+        if i == 0 and progress is not None:
+            words = (f"dip every {V['P']:.4f} d, {1e6 * (V.get('depth') or 0):.0f} ppm deep, "
+                     f"score {V.get('sde') or 0:.1f} vs chance level {cuts.get(mode, float('nan')):.1f}")
+            if above:
+                _show(progress, 'search', PASS, words)
+            else:
+                progress.ceiling = 'Unconfirmed signal'
+                _show(progress, 'search', UNMEASURED, words + ": not above this star's chance level")
+            progress.done('quick', checks=[c for c in cheap if c.test != 'search.sde'])
         # A signal below this star's cutoff still gets the deep tests when the user named its period (one may rule it
         # out), but never TRICERATOPS and never a tier above Unconfirmed signal.
         if i == 0 and cheap_ok and (above or period):
             fpp = not quick and above
-            log(f"P = {V['P']:.4f} d passes the quick tests; running the deep tests"
+            say(f"P = {V['P']:.4f} d passes the quick tests; running the deep tests"
                 + (' and TRICERATOPS (this can take up to an hour)' if fpp else ''))
             if progress is not None:
                 progress.plan(_progress.DEEP + (['triceratops'] if fpp else []))
@@ -393,6 +415,29 @@ def _step(progress, name):
         progress.done(name)
 
 
+def _show(progress, label, outcome, text):
+    if progress is not None:
+        progress.result(_progress.STEPS[label][0], outcome, text)
+
+
+def _header(tic, sectors, st):
+    """'TIC 38699429 · 14 TESS sectors · star 0.47 Sun-widths, 3,500 K, TESS magnitude 11.2' (what is known)."""
+    bits = [f'TIC {tic}', f"{len(sectors)} TESS sector{'s' if len(sectors) != 1 else ''}"]
+    star = []
+    try:
+        if st.get('rad'):
+            star.append(f"{float(st['rad']):.2f} Sun-widths")
+        if st.get('teff'):
+            star.append(f"{float(st['teff']):,.0f} K")
+        if st.get('tmag'):
+            star.append(f"TESS magnitude {float(st['tmag']):.1f}")
+    except (TypeError, ValueError):
+        pass
+    if star:
+        bits.append('star ' + ', '.join(star))
+    return ' · '.join(bits)
+
+
 def _dump(folder, res):
     def clean(o):
         if isinstance(o, Check):
@@ -415,16 +460,23 @@ def parse_tic(words):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(prog='diplo', description='Check one TESS star for a transiting-planet signal (DIPLO).')
-    ap.add_argument('words', nargs='+', help='the star: TIC402710280, TIC-402710280, TIC 402710280 or 402710280')
+    ap.add_argument('words', nargs='*', help='the star: TIC402710280, TIC-402710280, TIC 402710280 or 402710280')
     ap.add_argument('--period', type=float, help='test a known signal at this period (days) instead of the strongest found')
     ap.add_argument('--out', help='output folder (default diplo-TIC<number>)')
     ap.add_argument('--quick', action='store_true', help='skip TRICERATOPS')
     ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
+    ap.add_argument('--check', action='store_true', help='check this computer is ready (about 30 s; runs no tests)')
     a = ap.parse_args(argv)
+    import warnings      # notices from libraries about their own internals, not about the star
+    warnings.filterwarnings('ignore', message='.*tpfmodel submodule is not available.*')
+    warnings.filterwarnings('ignore', message='.*pkg_resources is deprecated.*')
+    if a.check:
+        from . import selftest
+        return selftest.run()
     digits = parse_tic(a.words)
     if digits is None:
         ap.error('give a TIC number, e.g. diplo TIC402710280 (TIC-402710280, "TIC 402710280" and 402710280 also work)')
-    import warnings      # LEO-Vetter divides by zero on empty bins and says so; its result already reports that
+    # LEO-Vetter divides by zero on empty bins and says so; its result already reports that
     warnings.filterwarnings('ignore', category=RuntimeWarning, module='leo_vetter')
     steps = _progress.SEARCH + _progress.DEEP + ([] if a.quick else ['triceratops'])
     with _progress.Progress(enabled=not a.quiet, steps=steps) as bar:

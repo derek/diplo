@@ -19,6 +19,7 @@ install it and run it on their own computer. Its home is [github.com/derek/diplo
 ```bash
 pip install --pre diplo         # Python 3.13 or newer
 diplo-setup                     # once: makes TRICERATOPS's pytransit import under numpy 2
+diplo --check                   # is this computer ready? (about 30 seconds; runs no tests)
 diplo TIC38699429              # search a star, test its strongest signal, write diplo-TIC38699429/
 diplo TIC278139343 --period 6.2016 --quick   # test a known signal; --quick skips TRICERATOPS
 ```

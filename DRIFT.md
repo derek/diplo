@@ -24,6 +24,10 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 | 0.1.0rc2 | `tools/transit/cli.py` | progress bar on by default, `--quiet`; accepts TIC38699429 / TIC-38699429 / bare number; hides LEO-Vetter's divide-by-zero warnings | no | same PR |
 | 0.1.0rc2 | `tools/transit/__init__.py` | version 0.1.0rc2 | no | same PR (TT copy follows DIPLO's version) |
 | 0.1.0rc2 | `pyproject.toml` | Python >= 3.13, numpy >= 2.1, scipy >= 1.14, TRICERATOPS >= 1.1 (1.0.x uses TRILEGAL, whose certificate fails; on 3.12 pip fell back to it) | no for TT (its runs already use 3.13 and TRICERATOPS 1.1.0) | same PR |
+| 0.1.0rc3 | `tools/transit/progress.py` | result lines per step (✓ ✗ ? ·) with times, running "so far" tier, header line, colour, `note()` for progress inside a step | no (display only) | same PR |
+| 0.1.0rc3 | `tools/transit/pipeline.py` | progress callback also gets the checks each step added; `checks += [host, cen]` moved above `lap('pixels')` (list order unchanged) | no | same PR |
+| 0.1.0rc3 | `tools/transit/pixels.py`, `tools/transit/vetters.py` | `note()` calls: cut-out download, Gaia lookup, TRICERATOPS run k of n | no (display only) | same PR |
+| 0.1.0rc3 | `tools/transit/selftest.py`, `tools/transit/cli.py` | `diplo --check`: imports, folders, each archive reachable; result lines wired into the command; library notices hidden | no | same PR |
 | 0.1.0rc2 | `tests/test_progress.py`, `tests/test_install.py`, `tests/test_diplo_cli.py` | progress and install tests; CLI test takes the new name forms | n/a | same PR |
 | 0.1.0rc2 | `README.md`, `docs/STANDALONE.md` | Python 3.13 install, `--pre`, TIC38699429 examples | n/a | same PR (STANDALONE.md) |
 

@@ -117,7 +117,9 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
         if nsamples is not None:
             kw['nsamples'] = int(nsamples)
         runs = []
+        from .progress import note
         with contextlib.redirect_stdout(log):
+            note('finding nearby stars in Gaia')
             T = tr.target(ID=int(tic), sectors=np.array(sectors), search_radius=10)
             if apertures is None:
                 apertures = []
@@ -126,8 +128,11 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
                     cx, cy = int(np.floor(tx + 0.5)), int(np.floor(ty + 0.5))
                     apertures.append(np.array([[cx + dx, cy + dy] for dx in range(-2, 3) for dy in range(-2, 3)
                                                if np.hypot(cx + dx - tx, cy + dy - ty) < 1.5]))
+            note('measuring how much light each nearby star adds')
             T.calc_depths(tdepth=float(depth), all_ap_pixels=apertures)
-            for _ in range(int(n_runs)):
+            for k in range(int(n_runs)):
+                so_far = f' (FPP so far {100 * np.mean([r[0] for r in runs]):.2g}%)' if runs else ''
+                note(f'run {k + 1} of {int(n_runs)}{so_far}')
                 T.calc_probs(time=np.asarray(phase), flux_0=np.asarray(flux), flux_err_0=float(flux_err), P_orb=float(P),
                              parallel=bool(parallel), **kw)
                 runs.append((float(T.FPP), float(T.NFPP)))

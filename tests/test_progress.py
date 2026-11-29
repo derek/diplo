@@ -9,20 +9,16 @@ class Log(io.StringIO):
         return False
 
 
-def percents(text):
-    return [int(line.split('%')[0].split(']')[1]) for line in text.splitlines() if '%' in line]
-
-
 def test_bar_only_moves_forward_and_ends_at_100():
-    out = Log()
-    with P.Progress(stream=out, steps=P.SEARCH + P.DEEP + ['triceratops']) as bar:
-        for s in P.SEARCH:
-            bar.done(s)
-        bar.plan(P.DEEP)                      # TRICERATOPS turned out not to be needed
-        bar.done('star_fit_shape'); bar.done('pixels'); bar.done('ffi_tce')   # some steps skipped
-    p = percents(out.getvalue())
-    assert p == sorted(p) and p[-1] == 100, p
-    assert out.getvalue().rstrip().endswith('done')
+    bar = P.Progress(stream=Log(), steps=P.SEARCH + P.DEEP + ['triceratops'])
+    seen = [bar.fraction()]
+    for s in P.SEARCH:
+        bar.done(s); seen.append(bar.fraction())
+    bar.plan(P.DEEP); seen.append(bar.fraction())           # TRICERATOPS turned out not to be needed
+    for s in ('star_fit_shape', 'pixels', 'ffi_tce'):        # some steps skipped
+        bar.done(s); seen.append(bar.fraction())
+    bar.done('report'); seen.append(bar.fraction())
+    assert seen == sorted(seen) and seen[-1] == 1.0, seen
 
 
 def test_quiet_prints_messages_without_a_bar(capsys):
@@ -41,4 +37,35 @@ def test_go_red_a_failed_run_does_not_claim_done():
             raise RuntimeError('archive down')
     except RuntimeError:
         pass
-    assert 'done' not in out.getvalue().splitlines()[-1]
+    assert 'done' not in out.getvalue()
+
+
+def test_each_step_shows_its_result_and_a_failure_gives_the_reason():
+    from transit.outcome import Check
+    out = Log()
+    with P.Progress(stream=out) as bar:
+        bar.done('download', text='3 TESS sectors')
+        bar.done('pixels', [Check('pixel.host', 'fail', 1.0, '', 'the dip comes from a star 23" away'),
+                            Check('pixel.centroid', 'info', 1.0, '', '')])
+    text = out.getvalue()
+    assert '✗ on this star' in text and '23" away' in text
+    assert 'so far: Ruled out' in text
+
+
+def test_go_red_not_measured_is_shown_and_caps_the_running_tier():
+    from transit.outcome import Check
+    out = Log()
+    with P.Progress(stream=out) as bar:
+        bar.done('star_fit_shape', [Check('stellar.density_match', 'pass', 0.5, '', 'fits'),
+                                    Check('shape.radius_ratio', 'unmeasured', None, '', 'light curve too noisy')])
+    text = out.getvalue()
+    assert '? ' in text and 'not measured (light curve too noisy)' in text
+    assert 'best possible now: Weak candidate' in text and 'Strong' not in text
+
+
+def test_notes_inside_a_step_only_reach_the_bar():
+    out = Log()
+    with P.Progress(stream=out) as bar:
+        P.note('run 2 of 5')
+        assert bar.sub == 'run 2 of 5'
+    P.note('after the run: ignored')          # no bar on screen: does nothing

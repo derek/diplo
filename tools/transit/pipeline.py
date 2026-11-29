@@ -343,7 +343,8 @@ def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None
     run_triceratops: 'survivors' (default) runs TRICERATOPS whenever no kill test (star density, fit shape,
     pixels, LEO-Vetter) has failed, i.e. every candidate not already ruled out (PROCESS_GUIDE step 7);
     True always runs it; False never does. A skip is noted in details['triceratops_skipped'].
-    progress: optional callable, given each step's name as it finishes (display only; changes no result)."""
+    progress: optional callable, given each step's name and the checks it added as it finishes (display only;
+    changes no result)."""
     from . import star as _star, fit as _fit, pixels as _pix, vetters as _vt, aperture as _ap
     from .outcome import Check, UNMEASURED, INFO
     L = L if L is not None else data.load(tic)
@@ -355,11 +356,13 @@ def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None
     tm = det['seconds'] = {}
     clock = time.time()
 
+    shown = 0
+
     def lap(name):
-        nonlocal clock
+        nonlocal clock, shown
         now = time.time(); tm[name] = round(now - clock, 1); clock = now
         if progress is not None:
-            progress(name)
+            progress(name, checks[shown:]); shown = len(checks)
     sm = _star.measure(st)
     det['star'] = sm
     fr = _fit.fit_periodic(t, f, s, sd, P, t0, dur)
@@ -374,8 +377,8 @@ def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None
     depth = max(V.get('depth', 0) or 0, 1e-6)
     host, cen, pd_ = _pix.run(tic, dict(kind='periodic', P=P, t0=t0, dur=dur), depth, st, cal_deep)
     det['pixels'] = pd_
-    lap('pixels')
     checks += [host, cen]
+    lap('pixels')
     if 'aperture' in cal_deep:                  # deep_tests_v3 on: our own photometry in a small and a large circle
         ap, nbr, det['aperture'] = _ap.run(tic, dict(kind='periodic', P=P, t0=t0, dur=dur), depth, st, cal_deep)
         checks += [record_only(ap, cal_deep), nbr]

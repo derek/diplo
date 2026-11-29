@@ -1,0 +1,144 @@
+"""`diplo --check`: is this computer ready to run DIPLO? About 30 seconds, no tests run, nothing saved.
+
+It checks that the compiled parts import (the two install bugs of 28 Nov 2026 showed up only mid-run), that the
+download folders can be written, and sends one tiny request to each archive a run uses, saying what a failure
+would mean for a run. A failure here is not a result about any star.
+"""
+import concurrent.futures as cf
+import importlib.metadata as md
+import os
+import platform
+import shutil
+import sys
+import time
+
+from .outcome import PASS, FAIL, UNMEASURED
+from .progress import SYMBOL, COLOUR
+
+# (name, URL, what a run loses without it). One small request each; any HTTP answer below 500 means "reachable".
+ARCHIVES = [
+    ('NASA MAST light curves', 'https://archive.stsci.edu/hlsps/tess-spoc/',
+     'light curves come from the MAST download API instead (slower)'),
+    ('NASA MAST (API, star catalogue)', 'https://mast.stsci.edu/api/v0/',
+     'no light curves or star data: every run stops with "not measured"'),
+    ('TESS image cut-outs (TESScut)', 'https://mast.stsci.edu/tesscut/api/v0.1/sector?ra=0&dec=0',
+     'the pixel test (is the dip on this star?) is not measured'),
+    ('Gaia (Heidelberg copy)', 'https://gaia.ari.uni-heidelberg.de/tap/availability',
+     'nearby stars unknown: pixel test, Gaia checks and TRICERATOPS not measured'),
+    ('ExoFOP (TOI list)', 'https://exofop.ipac.caltech.edu/tess/',
+     '"already known?" is not measured'),
+    ('NASA Exoplanet Archive', 'https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+top+1+pl_name+from+ps&format=csv',
+     'known planets are not listed in the report'),
+    ('VizieR (LAMOST)', 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=V/164&-out.max=1',
+     'LAMOST star checks are not measured (information only)'),
+    ('HEASARC', 'https://heasarc.gsfc.nasa.gov/xamin/vo/tap/availability',
+     'a catalogue lookup is not measured (information only)'),
+]
+
+
+def _version(dist):
+    try:
+        return md.version(dist)
+    except md.PackageNotFoundError:
+        return None
+
+
+def _imports():
+    """[(outcome, text)] for Python and the compiled parts."""
+    out = []
+    py = sys.version_info
+    mach = platform.machine()
+    kind = {'x86_64': 'Intel', 'arm64': 'Apple silicon'}.get(mach, mach) if sys.platform == 'darwin' else mach
+    out.append((PASS if py >= (3, 13) else FAIL,
+                f'Python {platform.python_version()} on {platform.system()} {kind}' + ('' if py >= (3, 13) else ': DIPLO needs 3.13 or newer')))
+    try:
+        import numpy
+        major = int(numpy.__version__.split('.')[0])
+        out.append((PASS if major >= 2 else FAIL, f'numpy {numpy.__version__}' + ('' if major >= 2 else ': needs 2 or newer')))
+    except Exception as e:
+        out.append((FAIL, f'numpy does not import: {e}'))
+    for mod, dist, why in (('numba', 'numba', 'the search'), ('batman', 'batman-package', 'the dip-shape fit')):
+        try:
+            __import__(mod)
+            out.append((PASS, f'{mod} {_version(dist)} imports'))
+        except Exception as e:
+            hint = (' (rebuild it: pip install --no-build-isolation --force-reinstall --no-deps batman-package)'
+                    if mod == 'batman' and 'numpy' in str(e).lower() else '')
+            out.append((FAIL, f'{mod} does not import, so {why} cannot run: {type(e).__name__}: {str(e)[:80]}{hint}'))
+    tv = _version('triceratops')
+    if tv is None:
+        out.append((FAIL, 'TRICERATOPS is not installed: the false-positive score is not measured'))
+    else:
+        old = tuple(int(x) for x in tv.split('.')[:2]) < (1, 1)
+        try:
+            import triceratops.triceratops  # noqa: F401
+            out.append((FAIL if old else PASS, f'TRICERATOPS {tv} imports' + (
+                ': 1.0.x asks the TRILEGAL server, whose certificate fails (SSL errors); install 1.1 or newer' if old else '')))
+        except Exception as e:
+            out.append((FAIL, f'TRICERATOPS {tv} does not import ({type(e).__name__}): run diplo-setup'))
+    lv = _version('leo-vetter') or _version('leo_vetter')
+    out.append((PASS, f'LEO-Vetter {lv} installed') if lv else
+               (UNMEASURED, 'LEO-Vetter not installed: that test will be "not measured" (pip install "diplo[leo]")'))
+    return out
+
+
+def _folders():
+    import lccache
+    out = []
+    for label, path in (('download folder', lccache.ROOT), ('light-curve folder', lccache.BULK)):
+        try:
+            os.makedirs(path, exist_ok=True)
+            probe = os.path.join(path, f'.diplo-check-{os.getpid()}')
+            with open(probe, 'w') as fh:
+                fh.write('ok')
+            os.remove(probe)
+            free = shutil.disk_usage(path).free / 1e9
+            out.append((PASS if free > 2 else FAIL, f'{label} {path} is writable ({free:.0f} GB free)'
+                        + ('' if free > 2 else ': a run needs about 1 GB for a star with many sectors')))
+        except OSError as e:
+            out.append((FAIL, f'{label} {path} cannot be written ({e.strerror}); set LCCACHE_ROOT / LCCACHE_BULK'))
+    return out
+
+
+def _reach(name, url, loss, timeout=15):
+    import requests
+    from . import __version__
+    t0 = time.time()
+    try:
+        r = requests.get(url, timeout=timeout, stream=True, headers={'User-Agent': f'diplo/{__version__} (check)'})
+        r.close()
+        secs = time.time() - t0
+        if r.status_code < 500 and r.status_code != 429:
+            return PASS, f'{name:<32} {secs:4.1f} s'
+        return FAIL, f'{name:<32} answered HTTP {r.status_code}: {loss}'
+    except Exception as e:
+        kind = 'SSL certificate problem' if 'SSL' in type(e).__name__ or 'CERTIFICATE' in str(e) else type(e).__name__
+        return FAIL, f'{name:<32} not reachable ({kind}): {loss}'
+
+
+def run(stream=None, colour=None):
+    """Print the check; returns 0 when everything a run needs works, 1 otherwise."""
+    stream = stream or sys.stdout
+    tty = hasattr(stream, 'isatty') and stream.isatty()
+    colour = (tty and not os.environ.get('NO_COLOR')) if colour is None else colour
+    from . import __version__
+
+    def show(outcome, text):
+        line = f'{SYMBOL[outcome]} {text}'
+        stream.write((f'\033[{COLOUR[outcome]}m{line}\033[0m' if colour else line) + '\n')
+        stream.flush()
+        return outcome
+
+    stream.write(f'DIPLO {__version__}: checking this computer (about 30 seconds; nothing is run or saved)\n')
+    seen = [show(*r) for r in _imports() + _folders()]
+    with cf.ThreadPoolExecutor(len(ARCHIVES)) as ex:
+        for r in ex.map(lambda a: _reach(*a), ARCHIVES):
+            seen.append(show(*r))
+    bad = seen.count(FAIL)
+    if bad:
+        show(FAIL, f'Not ready: {bad} problem{"s" if bad > 1 else ""} above. A run would still go, but the affected tests '
+                   'come out "not measured" (never a pass).')
+        return 1
+    show(PASS, 'Ready: everything DIPLO needs works on this computer.' +
+         (' (Optional LEO-Vetter is missing.)' if UNMEASURED in seen else ''))
+    return 0

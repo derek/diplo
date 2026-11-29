@@ -189,8 +189,13 @@ def run(tic, eph, depth, st, cal, cutouts=None, radius=None):
         return (Check('pixel.host', UNMEASURED, None, lab, 'no Gaia match for the target'),
                 Check('pixel.centroid', UNMEASURED, None, '', ''), {})
     try:
+        from .progress import note
+        if cutouts is None:
+            note('downloading TESS image cut-outs (slow the first time)')
         cutouts = cutouts if cutouts is not None else _data.lc.tesscut(int(tic), size=c['cutout_size'])
+        note('looking up nearby stars in Gaia')
         cone = _data.lc.gaia_cone(int(tic), radius_arcsec=radius)
+        note(f'fitting the dip in {len(cutouts)} sector images')
     except Exception as ex:
         return (Check('pixel.host', UNMEASURED, None, lab, f'cutout/Gaia fetch failed: {ex}'[:200]),
                 Check('pixel.centroid', UNMEASURED, None, '', ''), {})
