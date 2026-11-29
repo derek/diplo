@@ -23,8 +23,11 @@ identical to the toolkit in [derek/transit-trials](https://github.com/derek/tran
   `python3 scripts/drift.py <transit-trials folder>`: it must flag nothing unlisted.
 - Keep `diplo --check`, the install checks (`.github/workflows/tests.yml`) and the real-star check green;
   test install changes on Linux, Intel Mac and Apple-silicon Mac.
-- Bump `tools/transit/__init__.py` `__version__` and `CITATION.cff` `version` together, and add a
-  CHANGELOG.md section, for each release candidate.
+- Write commit messages as conventional commits (`feat:`, `fix:`, `docs:`, `deps:`, `ci:`, `chore:`, `test:`),
+  in plain words: release-please turns `feat:`, `fix:`, `docs:` and `deps:` lines into CHANGELOG.md. Never edit
+  the version (`tools/transit/__init__.py`, `CITATION.cff`, `.release-please-manifest.json`) or the generated
+  CHANGELOG sections by hand: release-please's release pull request does that, and Derek merging it is the
+  release.
 - Add each new install or run problem and its fix to [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 - Write for someone who is not an astronomer; open replies with the result. Ideas go to GitHub Discussions,
   problems to Issues; no Contributing section.

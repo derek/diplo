@@ -1,4 +1,5 @@
-# Publish DIPLO to PyPI. Runs only when a GitHub release is published (by Derek), never on a push.
+# Publish DIPLO to PyPI. Runs only for a GitHub release (Derek merges release-please's release PR, or publishes
+# one by hand), never on an ordinary push.
 # PyPI trusts this exact file through "trusted publishing" (project diplo, owner derek, repo diplo,
 # workflow workflow.yml, environment pypi), so no password or token is stored anywhere.
 # The `pypi` environment (repo Settings > Environments) can require Derek's approval before upload.
@@ -6,7 +7,8 @@ name: publish
 
 on:
   release:
-    types: [published]
+    types: [published]     # a release made by hand on GitHub
+  workflow_dispatch:         # started on the new tag by release-please.yml after its release PR is merged
 
 permissions:
   contents: read

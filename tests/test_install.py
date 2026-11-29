@@ -11,7 +11,8 @@ def test_calibration_ships_inside_the_package():
 
 
 def test_version_matches_the_installed_package():
-    assert md.version('diplo') == __version__
+    from packaging.version import Version      # '0.1.0-rc3' in the source is '0.1.0rc3' to pip (PEP 440)
+    assert Version(md.version('diplo')) == Version(__version__)
 
 
 def test_both_commands_are_installed():

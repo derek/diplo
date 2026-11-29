@@ -1,0 +1,31 @@
+# Keeps one open "Release x.y.z" pull request with the CHANGELOG written from conventional commits
+# (feat:, fix:, docs:, ...) and the version bumped. Merging that PR is Derek's "yes, release this":
+# release-please then tags it and publishes the GitHub release, and starts workflow.yml on the new tag,
+# which re-runs every check (incl. the real star) before uploading to PyPI.
+# (A release made with the built-in token does not start other workflows by itself; starting one by
+# workflow_dispatch is the exception GitHub allows, so the upload runs on the tag, as before.)
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - name: Upload the new release to PyPI (after all checks)
+        if: ${{ steps.rp.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run workflow.yml --repo "${{ github.repository }}" --ref "${{ steps.rp.outputs.tag_name }}"
