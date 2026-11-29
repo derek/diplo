@@ -34,6 +34,9 @@ later one) is merged by Derek only, after these:
 
 - DRIFT.md has no open rows and `scripts/drift.py` prints "identical"; the deep scorecard on DIPLO matches the
   Transit Trials toolkit star for star.
+- **Reviewed and useful for science** (Derek, 29 Nov 2026): 1.0 waits until professional astronomers have
+  reviewed the method and it is fit for a paper to cite. Until then DIPLO stays at 0.x: an honest attempt at
+  being accurate, not a reviewed tool. Passing every check above is not enough on its own.
 - Derek switches on Zenodo's GitHub link for **derek/diplo only** (not transit-trials) just before publishing 1.0,
   so 1.0 gets the first DOI (recommended 28 Nov 2026); then the DOI goes into CITATION.cff and the README.
 
