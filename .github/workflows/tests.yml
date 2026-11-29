@@ -4,8 +4,7 @@
 name: tests
 
 on:
-  push:
-  pull_request:
+  push:                # every branch; release pull requests get their full checks from release-please.yml
   workflow_dispatch:
     inputs:
       real_star:
