@@ -472,9 +472,8 @@ def main(argv=None):
     ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
     ap.add_argument('--check', action='store_true', help='check this computer is ready (about 30 s; runs no tests)')
     a = ap.parse_args(argv)
-    import warnings      # notices from libraries about their own internals, not about the star
-    warnings.filterwarnings('ignore', message='.*tpfmodel submodule is not available.*')
-    warnings.filterwarnings('ignore', message='.*pkg_resources is deprecated.*')
+    import warnings
+    _progress.hide_library_notices()     # notices from libraries about their own internals, not about the star
     if a.check:
         from . import selftest
         return selftest.run()

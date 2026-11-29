@@ -48,6 +48,16 @@ COLOUR = {PASS: '32', FAIL: '31', UNMEASURED: '33', INFO: '2'}     # green, red,
 _active = None          # the Progress now on screen, so long steps can report inside themselves (note())
 
 
+def hide_library_notices():
+    """Hide notices that libraries print about their own code, never about the star (display only): the
+    "invalid escape sequence" SyntaxWarnings Python 3.12+ prints the first time it compiles pytransit and
+    batman, the pkg_resources deprecation notice, and lightkurve's missing optional submodule."""
+    import warnings
+    warnings.filterwarnings('ignore', category=SyntaxWarning)
+    warnings.filterwarnings('ignore', message='.*pkg_resources is deprecated.*')
+    warnings.filterwarnings('ignore', message='.*tpfmodel submodule is not available.*')
+
+
 def note(text, done=None, step=None):
     """Report progress inside a long step, e.g. note('run 3 of 5', done=2/5, step='triceratops'): `done` is the
     part of the step already finished, which sharpens the percentage and minutes left. `step` names the step

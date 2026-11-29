@@ -49,6 +49,8 @@ def triceratops_ok():
 
 
 def main(argv=None):
+    from .progress import hide_library_notices
+    hide_library_notices()
     n, root = patch()
     print(f'patched {n} files in {root}')
     print('checking that TRICERATOPS imports (the first time can take a few minutes: '
