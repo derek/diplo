@@ -19,6 +19,18 @@ pip install --pre diplo && diplo-setup
 ```
 With pyenv older than 2.4, upgrade it first (`brew upgrade pyenv`): old versions don't know Python 3.13.
 
+### `pyenv install 3.13` fails ("symbol(s) not found for architecture arm64", `_libintl_textdomain`)
+pyenv builds Python from source, which breaks when Homebrew's libraries were built for the other kind of Mac.
+Skip the build: uv downloads a ready-made Python 3.13 in seconds.
+```
+curl -LsSf https://astral.sh/uv/install.sh | sh     # then open a new terminal; `uv --version` should work
+uv venv --python 3.13 ~/.venv13
+source ~/.venv13/bin/activate
+uv pip install --prerelease=allow "diplo[leo]" && diplo-setup
+```
+If `uv` is "command not found" in the new terminal, run `export PATH="$HOME/.local/bin:$PATH"`. uv ignores
+work package-index settings, so the override below is not needed with it.
+
 ### `401 Unauthorized` or "no matching distribution" from a company package server
 Your pip is set to use a work package index (often through `PIP_INDEX_URL` or `PIP_EXTRA_INDEX_URL` in your
 shell). Install from the public index for this one command:
