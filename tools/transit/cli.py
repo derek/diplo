@@ -1,9 +1,9 @@
 """DIPLO's command: check one TESS star for a transiting-planet signal and write a plain report.
 
-    diplo TIC 402710280                    search the star, then test what it finds
-    diplo TIC 402710280 --period 36.34     test a signal that is already known (period in days)
-    diplo TIC 402710280 --quick            skip TRICERATOPS (minutes instead of up to an hour)
-    diplo TIC 402710280 --quiet            no progress bar (for log files)
+    diplo TIC402710280                    search the star, then test what it finds
+    diplo TIC402710280 --period 36.34     test a signal that is already known (period in days)
+    diplo TIC402710280 --quick            skip TRICERATOPS (minutes instead of up to an hour)
+    diplo TIC402710280 --quiet            no progress bar (for log files)
 
 In plain words: this runs the project's own chain on one star, in the order a signal flows through it,
 with the same frozen cutoffs (docs/TOOLKIT.md, docs/STANDALONE.md):
@@ -406,18 +406,24 @@ def _dump(folder, res):
         json.dump(jsonable(clean(res)), fh, indent=1, default=str)
 
 
+def parse_tic(words):
+    """'TIC402710280', 'TIC-402710280', 'TIC 402710280', 'tic_402710280' or '402710280' -> '402710280' (else None)."""
+    m = re.fullmatch(r'(?:TIC)?[\s_-]*(\d+)', ' '.join(words).strip(), re.IGNORECASE)
+    return m.group(1) if m else None
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(prog='diplo', description='Check one TESS star for a transiting-planet signal (DIPLO).')
-    ap.add_argument('words', nargs='+', help='the star, e.g. "TIC 402710280" or 402710280')
+    ap.add_argument('words', nargs='+', help='the star: TIC402710280, TIC-402710280, TIC 402710280 or 402710280')
     ap.add_argument('--period', type=float, help='test a known signal at this period (days) instead of the strongest found')
     ap.add_argument('--out', help='output folder (default diplo-TIC<number>)')
     ap.add_argument('--quick', action='store_true', help='skip TRICERATOPS')
     ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
     a = ap.parse_args(argv)
-    digits = ''.join(w for w in a.words if w.upper() != 'TIC').strip()
-    if not digits.isdigit():
-        ap.error('give a TIC number, e.g. diplo TIC 402710280')
+    digits = parse_tic(a.words)
+    if digits is None:
+        ap.error('give a TIC number, e.g. diplo TIC402710280 (TIC-402710280, "TIC 402710280" and 402710280 also work)')
     import warnings      # LEO-Vetter divides by zero on empty bins and says so; its result already reports that
     warnings.filterwarnings('ignore', category=RuntimeWarning, module='leo_vetter')
     steps = _progress.SEARCH + _progress.DEEP + ([] if a.quick else ['triceratops'])

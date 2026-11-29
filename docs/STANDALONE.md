@@ -19,8 +19,8 @@ install it and run it on their own computer. Its home is [github.com/derek/diplo
 ```bash
 pip install --pre diplo         # Python 3.13 or newer
 diplo-setup                     # once: makes TRICERATOPS's pytransit import under numpy 2
-diplo TIC 38699429              # search a star, test its strongest signal, write diplo-TIC38699429/
-diplo TIC 278139343 --period 6.2016 --quick   # test a known signal; --quick skips TRICERATOPS
+diplo TIC38699429              # search a star, test its strongest signal, write diplo-TIC38699429/
+diplo TIC278139343 --period 6.2016 --quick   # test a known signal; --quick skips TRICERATOPS
 ```
 
 DIPLO needs Python 3.13 or newer: below 3.13, TRICERATOPS 1.1 requires numpy 1, so pip would fall back to
