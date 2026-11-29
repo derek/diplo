@@ -138,3 +138,33 @@ jobs:
         with:
           name: ember-full-report
           path: ember/
+
+  auto-release:
+    # Release candidates release themselves (Derek, 28 Nov 2026): when every check above passed on a
+    # release-please pull request for an rc version, merge it and let release-please tag and publish it.
+    # Official (non-rc) versions never merge themselves: Derek merges those after the 1.0 checklist
+    # (docs/STANDALONE.md "Before 1.0"), which includes testing outside CI.
+    if: ${{ inputs.full_star && startsWith(github.ref_name, 'release-please--') }}
+    needs: [install, old-python-refused, real-star, full-star]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Merge the release PR if this is a release candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(python3 -c "import json; print(json.load(open('.release-please-manifest.json'))['.'])")
+          case "$v" in
+            *-rc*) ;;
+            *) echo "$v is an official release: Derek merges it by hand"; exit 0 ;;
+          esac
+          n=$(gh pr list --repo "${{ github.repository }}" --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number')
+          [ -n "$n" ] || { echo "no open release PR"; exit 0; }
+          # merge only the commit the checks ran on
+          gh pr merge "$n" --repo "${{ github.repository }}" --merge --match-head-commit "${{ github.sha }}"
+          # a merge made with the built-in token starts no workflow by itself; start release-please on main
+          gh workflow run release-please.yml --repo "${{ github.repository }}" --ref main

@@ -16,6 +16,14 @@ install it and run it on their own computer. Its home is [github.com/derek/diplo
 
 ## Before 1.0
 
+Release candidates release themselves once every automatic check passes. An official version (1.0 and every
+later one) is merged by Derek only, after these:
+
+- The full automatic checks pass on its release pull request (installs on Linux, Intel Mac and Apple-silicon
+  Mac; the ruled-out star; Ember with all 20 TRICERATOPS runs).
+- Testing outside CI: a fresh install and full run on Derek's own computer, and the same stars giving the
+  same answers there.
+
 - DRIFT.md has no open rows and `scripts/drift.py` prints "identical"; the deep scorecard on DIPLO matches the
   Transit Trials toolkit star for star.
 - Derek switches on Zenodo's GitHub link for **derek/diplo only** (not transit-trials) just before publishing 1.0,

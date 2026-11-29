@@ -1,7 +1,8 @@
 # Keeps one open "Release x.y.z" pull request with the CHANGELOG written from conventional commits
 # (feat:, fix:, docs:, ...) and the version bumped, and starts the full checks on it (installs on three kinds
-# of computer, two real stars, one of them with all 20 TRICERATOPS runs). Merge it only when they are green.
-# Merging that PR is Derek's "yes, release this":
+# of computer, two real stars, one of them with all 20 TRICERATOPS runs). A release candidate (x.y.z-rcN)
+# merges itself when they all pass (Derek, 28 Nov 2026); an official version waits for Derek to merge it.
+# Merging the PR is the release:
 # release-please then tags it and publishes the GitHub release, and starts workflow.yml on the new tag,
 # which re-runs every check (incl. the real star) before uploading to PyPI.
 # (A release made with the built-in token does not start other workflows by itself; starting one by
@@ -11,6 +12,7 @@ name: release-please
 on:
   push:
     branches: [main]
+  workflow_dispatch:     # started by tests.yml after it merges a release-candidate PR
 
 permissions:
   contents: write

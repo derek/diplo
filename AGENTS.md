@@ -14,8 +14,10 @@ identical to the toolkit in [derek/transit-trials](https://github.com/derek/tran
 - **Never count an outage, timeout, empty input or missing value as a pass.** It is *not measured*.
 - **Never call a candidate a planet** or anything "validated". Tiers: Strong candidate, Vetted, Weak candidate,
   Unconfirmed signal, Ruled out.
-- **Never publish a release, push a tag, or switch on Zenodo** without Derek: he publishes GitHub releases
-  (which upload to PyPI) himself. Zenodo is switched on for derek/diplo only, just before 1.0.
+- **Never publish a release, push a tag, or switch on Zenodo** without Derek. Release candidates (x.y.z-rcN)
+  release themselves when every check on release-please's pull request passes (Derek, 28 Nov 2026); official
+  versions are merged by Derek only, after the "Before 1.0" checklist in docs/STANDALONE.md, which includes
+  testing outside CI. Zenodo is switched on for derek/diplo only, just before 1.0.
 - Never commit secrets or files over 5 MB; never force-push main.
 
 ## Always
@@ -26,7 +28,7 @@ identical to the toolkit in [derek/transit-trials](https://github.com/derek/tran
 - Write commit messages as conventional commits (`feat:`, `fix:`, `docs:`, `deps:`, `ci:`, `chore:`, `test:`),
   in plain words: release-please turns `feat:`, `fix:`, `docs:` and `deps:` lines into CHANGELOG.md. Never edit
   the version (`tools/transit/__init__.py`, `CITATION.cff`, `.release-please-manifest.json`) or the generated
-  CHANGELOG sections by hand: release-please's release pull request does that, and Derek merging it is the
+  CHANGELOG sections by hand: release-please's release pull request does that, and merging it is the
   release.
 - Add each new install or run problem and its fix to [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 - Write for someone who is not an astronomer; open replies with the result. Ideas go to GitHub Discussions,
