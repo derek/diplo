@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use DIPLO in work you publish, please cite it as below, and also credit the tools and data it relies on (see README: How to credit DIPLO)."
+title: "DIPLO: Dip Investigation Pipeline for Light-curve Observations"
+type: software
+authors:
+  - family-names: Gathright
+    given-names: Derek
+repository-code: "https://github.com/derek/diplo"
+url: "https://derek.io/transit-trials/"
+license: MIT
+version: 0.1.0rc3
+date-released: "2026-11-29"
+keywords:
+  - TESS
+  - exoplanets
+  - transit
+  - vetting
+  - light curves
+abstract: >-
+  DIPLO checks one TESS star for a transiting-planet signal: it searches the light curve (and the same light
+  curve upside down, to set this star's chance level), runs the Transit Trials vetting tests with frozen cutoffs,
+  scores false positives with TRICERATOPS, and writes a plain report with an automatic tier. Results are
+  candidates, never confirmed planets.
+references:
+  - type: article
+    authors:
+      - family-names: Giacalone
+        given-names: Steven
+      - name: "et al."
+    title: "Vetting of 384 TESS Objects of Interest with TRICERATOPS and Statistical Validation of 12 Planets"
+    journal: "The Astronomical Journal"
+    volume: 161
+    start: 24
+    year: 2021
+    notes: "TRICERATOPS"
+  - type: article
+    authors:
+      - family-names: Kunimoto
+        given-names: Michelle
+      - name: "et al."
+    title: "LEO-vetter: Fully Automated Flux- and Pixel-level Vetting of TESS Planet Candidates"
+    journal: "The Astronomical Journal"
+    volume: 170
+    start: 280
+    year: 2025
+    notes: "LEO-Vetter, 2025AJ....170..280K"

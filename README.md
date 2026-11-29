@@ -71,6 +71,17 @@ exactly the same results on every test star and every existing case. How the too
 Known limits in 0.1.0rc2: it reads NASA's SPOC and TESS-SPOC light curves only (stars with only QLP light curves
 come out "not found"), and its automatic tier can sit below a hand-checked tier (no own photometry yet).
 
+## How to credit DIPLO
+
+If you use DIPLO in work you publish, please cite it: GitHub's **Cite this repository** button (from
+[CITATION.cff](CITATION.cff)) gives the reference. Every report DIPLO writes ends with the same credit line, and
+`provenance.json` records the exact version. A DOI per release will come with 1.0. Please also credit what
+DIPLO relies on: TESS data from MAST, Gaia (ESA), TRICERATOPS (Giacalone et al. 2021, AJ 161, 24) and LEO-Vetter
+(Kunimoto et al. 2025, AJ 170, 280).
+
+DIPLO is MIT-licensed. Two of the packages it installs, batman and LEO-Vetter, are GPL-3.0: DIPLO uses them
+without copying their code, but anyone who bundles them into one combined program takes on the GPL's terms.
+
 ## Rules it follows
 
 - A result is a **candidate**, never a planet; nothing is called "validated". That takes follow-up

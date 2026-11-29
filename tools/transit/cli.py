@@ -45,6 +45,10 @@ TIERS = {  # tier -> (words shown, case.yaml key)
     'strong': ('Strong candidate', 'strong'), 'vetted': ('Vetted', 'survives'), 'weak': ('Weak candidate', 'weak'),
     'unconfirmed': ('Unconfirmed signal', 'lead'), 'ruled_out': ('Ruled out', 'convicted')}
 PERIODIC_GATES, DEEP = ('periodic_gates', 6), 'deep_tests_v6.yaml'
+# What every report and provenance.json says about crediting the result (CITATION.cff in the DIPLO repository).
+CITE = (f'Made with DIPLO {__version__} (Gathright, https://github.com/derek/diplo; how to cite: CITATION.cff there). '
+        'Please also credit what DIPLO relies on: TESS data from MAST, Gaia (ESA), TRICERATOPS (Giacalone et al. 2021) '
+        'and LEO-Vetter (Kunimoto et al. 2025).')
 SDE_FLOOR = 8.0            # peaks below this are not vetted (same floor as the project's searches, TTS-0061)
 MATCH_TOL = 0.01           # --period matches a found signal within 1%
 FPP_LINE_WORDS = 'assumes the dip is real and a typical target'
@@ -182,7 +186,7 @@ def _provenance(folder, argv, fetched, started):
     d = dict(tool='diplo', version=__version__, code_version=git_version(), command=' '.join(['diplo'] + list(argv)),
              started_utc=started, finished_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
              calibration={c: _sha(cal_path(c)) for c in cal}, calibration_dir=CAL_DIR, lists_fetched_utc=fetched,
-             python=platform.python_version(), packages=pk)
+             python=platform.python_version(), packages=pk, cite=CITE)
     with open(os.path.join(folder, 'provenance.json'), 'w') as fh:
         json.dump(jsonable(d), fh, indent=1)
 
@@ -245,6 +249,7 @@ def _report(folder, tic, sig, others, notes):
     if notes.get('sectors_without'):
         L[-1:] = [f"TESS also observed this star in sectors {', '.join(map(str, notes['sectors_without']))}, which have no "
                   'SPOC or TESS-SPOC light curve; DIPLO does not read those sectors yet.', '']
+    L += ['## How to credit this', '', CITE, '']
     with open(os.path.join(folder, 'REPORT.md'), 'w') as fh:
         fh.write('\n'.join(L))
 

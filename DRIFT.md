@@ -27,6 +27,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 | 0.1.0rc3 | `tools/transit/progress.py` | result lines per step (✓ ✗ ? ·) with times, running "so far" tier, header line, colour, `note()` for progress inside a step | no (display only) | same PR |
 | 0.1.0rc3 | `tools/transit/pipeline.py` | progress callback also gets the checks each step added; `checks += [host, cen]` moved above `lap('pixels')` (list order unchanged) | no | same PR |
 | 0.1.0rc3 | `tools/transit/pixels.py`, `tools/transit/vetters.py` | `note()` calls: cut-out download, Gaia lookup, TRICERATOPS run k of n | no (display only) | same PR |
+| 0.1.0rc3 | `tools/transit/cli.py` (credit) | "How to credit this" section in every REPORT.md, `cite` in provenance.json | no | same PR |
 | 0.1.0rc3 | `tools/transit/selftest.py`, `tools/transit/cli.py` | `diplo --check`: imports, folders, each archive reachable; result lines wired into the command; library notices hidden | no | same PR |
 | 0.1.0rc2 | `tests/test_progress.py`, `tests/test_install.py`, `tests/test_diplo_cli.py` | progress and install tests; CLI test takes the new name forms | n/a | same PR |
 | 0.1.0rc2 | `README.md`, `docs/STANDALONE.md` | Python 3.13 install, `--pre`, TIC38699429 examples | n/a | same PR (STANDALONE.md) |
@@ -41,7 +42,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 - `.github/workflows/tests.yml`: fresh installs on Linux, Intel Mac and Apple-silicon Mac; a real star before each PyPI upload.
 - `.github/workflows/workflow.yml`: PyPI publishing.
-- `scripts/drift.py`, this file, `assets/`, `README.md`.
+- `scripts/drift.py`, this file, `assets/`, `README.md`, `CITATION.cff`.
 
 ## Done (joined in both)
 
