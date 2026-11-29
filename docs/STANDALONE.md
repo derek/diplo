@@ -14,6 +14,13 @@ install it and run it on their own computer. Its home is [github.com/derek/diplo
 | 4 | Downloads kept in a folder on the user's own computer (first version in 0.1.0rc1); one copy of the data-cache code; the project's verdicts table optional | next |
 | 5 | Guide for newcomers, a worked example with its expected answer, a fresh-install test | planned |
 
+## Before 1.0
+
+- DRIFT.md has no open rows and `scripts/drift.py` prints "identical"; the deep scorecard on DIPLO matches the
+  Transit Trials toolkit star for star.
+- Derek switches on Zenodo's GitHub link for **derek/diplo only** (not transit-trials) just before publishing 1.0,
+  so 1.0 gets the first DOI (decided 28 Nov 2026); then the DOI goes into CITATION.cff and the README.
+
 ## Install
 
 ```bash
