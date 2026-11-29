@@ -10,20 +10,54 @@
       "include-v-in-tag": true,
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        { "type": "generic", "path": "tools/transit/__init__.py" },
-        { "type": "generic", "path": "CITATION.cff" }
+        {
+          "type": "generic",
+          "path": "tools/transit/__init__.py"
+        },
+        {
+          "type": "generic",
+          "path": "CITATION.cff"
+        }
       ],
       "changelog-sections": [
-        { "type": "feat", "section": "New" },
-        { "type": "fix", "section": "Fixed" },
-        { "type": "perf", "section": "Faster" },
-        { "type": "docs", "section": "Documentation" },
-        { "type": "deps", "section": "Dependencies" },
-        { "type": "chore", "section": "Other", "hidden": true },
-        { "type": "ci", "section": "Checks", "hidden": true },
-        { "type": "test", "section": "Tests", "hidden": true }
-      ]
+        {
+          "type": "feat",
+          "section": "New"
+        },
+        {
+          "type": "fix",
+          "section": "Fixed"
+        },
+        {
+          "type": "perf",
+          "section": "Faster"
+        },
+        {
+          "type": "docs",
+          "section": "Documentation"
+        },
+        {
+          "type": "deps",
+          "section": "Dependencies"
+        },
+        {
+          "type": "chore",
+          "section": "Other",
+          "hidden": true
+        },
+        {
+          "type": "ci",
+          "section": "Checks",
+          "hidden": true
+        },
+        {
+          "type": "test",
+          "section": "Tests",
+          "hidden": true
+        }
+      ],
+      "include-component-in-tag": false
     }
   },
-  "bootstrap-sha": "2745c76d59bc6f8a722e565fb7b82d438c43d678"
+  "bootstrap-sha": "dc6b8b893363b69c8725bcc4d33af8e1b94edeee"
 }
