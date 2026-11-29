@@ -31,7 +31,9 @@ def patch(root=None):
             s = re.sub(r'^(from numpy import\s*)\(([^)]*)\)', drop_int, s, flags=re.M)
             s = re.sub(r'^(from numpy import\s*)((?:[^\n\\]|\\\n)*)$', lambda m: drop_int(m) if re.search(r'\bint\b', m.group(2)) else m.group(0), s, flags=re.M)
             s = s.replace('from scipy.integrate import trapz', 'from scipy.integrate import trapezoid as trapz')
-            s = re.sub(r'^(from numpy import[^\n]*?)\btrapz\b(?! as)', r'\1trapezoid as trapz', s, flags=re.M)   # numpy 2 renamed it
+            s = re.sub(r'^(from numpy import[^\n]*?)(?<!as )\btrapz\b(?! as)', r'\1trapezoid as trapz', s, flags=re.M)   # numpy 2 renamed it
+            while 'trapezoid as trapezoid as' in s:       # undo a double edit by older diplo-setup runs
+                s = s.replace('trapezoid as trapezoid as', 'trapezoid as')
             if s != o:
                 open(p, 'w').write(s); n += 1
     return n, root

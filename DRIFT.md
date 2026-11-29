@@ -30,6 +30,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 | 0.1.0rc3 | `tools/transit/cli.py` (credit) | "How to credit this" section in every REPORT.md, `cite` in provenance.json | no | same PR |
 | 0.1.0rc3 | `tools/transit/selftest.py`, `tools/transit/cli.py` | `diplo --check`: imports, folders, each archive reachable; result lines wired into the command; library notices hidden | no | same PR |
 | 0.1.0rc4 | `tools/transit/progress.py`, `tools/transit/vetters.py` | `note(step=)` so a skipped step no longer holds the bar (it sat at 61% through TRICERATOPS); Gaia status page printed by astroquery on import hidden (not added to the outage log, so the outage rule is unchanged); `hide_library_notices()` (SyntaxWarnings from first compile, pkg_resources) used by `diplo` and `diplo-setup`; `diplo-setup` says it is checking TRICERATOPS | no (display only) | same PR |
+| 0.1.0rc4 | `tools/transit/fix_pytransit.py` | `diplo-setup` safe to run twice: the `trapz` edit no longer applies again to an already-edited line (it wrote `trapezoid as trapezoid as trapz`, so TRICERATOPS stopped importing and its test came out *not measured*), and repairs that line; the same bug is in Transit Trials | no (install only; bring into TT) | same PR |
 | 0.1.0rc2 | `tests/test_progress.py`, `tests/test_install.py`, `tests/test_diplo_cli.py` | progress and install tests; CLI test takes the new name forms | n/a | same PR |
 | 0.1.0rc2 | `README.md`, `docs/STANDALONE.md` | Python 3.13 install, `--pre`, TIC38699429 examples | n/a | same PR (STANDALONE.md) |
 
