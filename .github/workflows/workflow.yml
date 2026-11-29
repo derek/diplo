@@ -16,6 +16,12 @@ permissions:
 jobs:
   tests:                     # fresh installs on Linux and both kinds of Mac, plus one real star, must pass first
     uses: ./.github/workflows/tests.yml
+    # tests.yml's auto-release job asks for these; GitHub refuses to start the whole run unless the caller
+    # grants them, even though that job is skipped here (rc3's publish failed to start on 29 Nov 2026)
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
     with:
       real_star: true
 
