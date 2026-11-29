@@ -32,8 +32,8 @@ Full install notes: [docs/STANDALONE.md](docs/STANDALONE.md). Something not work
 ## What you will get
 
 ```
-diplo TIC402710280                  # search the star for repeating dips, then test them
-diplo TIC402710280 --period 36.34   # test a signal that is already known
+diplo TIC38699429                   # search the star for repeating dips, then test them
+diplo TIC38699429 --period 11.7181  # test a signal that is already known
 ```
 
 A folder per star with:

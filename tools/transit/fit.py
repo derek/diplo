@@ -91,6 +91,8 @@ def fit_periodic(t, f, sectors, sd, P, t0, dur, steps=1500, walkers=24, seed=3):
         pos[:, 3] = np.abs(pos[:, 3])
         pos = np.array([p if np.isfinite(lnl(p)) else best.x for p in pos])
         S = emcee.EnsembleSampler(walkers, 8, lnl)
+        S.random_state = np.random.RandomState(seed).get_state()   # emcee otherwise draws from numpy's global
+        # random state, so the same star gave a different shape fit on every run (29 Nov 2026)
         S.run_mcmc(pos, steps, progress=False)
         ch = S.get_chain(discard=steps // 2, flat=True)
     else:

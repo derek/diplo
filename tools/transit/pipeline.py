@@ -418,14 +418,17 @@ def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None
         m = np.abs(ph) < 3 * dur
         secs = sorted(set(int(x) for x in L['s']))[-3:]
         ct = cal_deep['triceratops']
+        px = {}
+        if ct.get('drop_pixel_excluded'):       # deep_tests_v7 on: neighbours our pixel test excluded are left out
+            px = dict(pixel_exclusion=dict(ct['drop_pixel_excluded'], host=host.outcome, pixels=pd_))
         if ct.get('use_final_fit'):             # deep_tests_v5 on: score the final fit, one cadence, many runs
             *args, kw = _triceratops_inputs(t, f, s, sd, V, fr, depth)
             checks.append(_vt.triceratops(tic, secs, *args, validate_below=ct['validate_below'],
                                           nfpp_below=ct.get('nfpp_below'), n_runs=ct.get('n_runs', 1),
-                                          parallel=bool(ct.get('parallel', False)), **kw))
+                                          parallel=bool(ct.get('parallel', False)), **kw, **px))
         else:
             checks.append(_vt.triceratops(tic, secs, ph[m], f[m], sd, P, depth,
-                                          validate_below=ct['validate_below']))
+                                          validate_below=ct['validate_below'], **px))
         lap('triceratops')
     return checks, det
 

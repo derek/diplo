@@ -766,6 +766,115 @@ def gaia_for_tic(tic, match_radius_arcsec=3.0):
     return row
 
 
+
+GAIA_DR4_SCHEMA = "gaiadr4"     # TAP schema name on GAIA_TAP (ARI Heidelberg); ESA uses the same name
+DR4_EPOCH = 2017.5               # DR4 reference epoch (DR3: 2016.0, TIC: 2000.0)
+
+
+def _dr4_tap(adql):
+    return _gaia_clean(_tap_csv(GAIA_TAP, adql))
+
+
+def _dr4_cone(ra, dec, radius_arcsec):
+    """DR4 sources near a J2017.5 position: gaia_source first, then all_source_astrometry (DR4's
+    gaia_source is only the ~2 of 2.8 billion sources with the best data)."""
+    for table in ("gaia_source", "all_source_astrometry"):
+        q = ("SELECT source_id, ra, dec, phot_g_mean_mag, DISTANCE(POINT('ICRS',ra,dec), POINT('ICRS',%.8f,%.8f))*3600 "
+             "AS sep_arcsec FROM %s.%s WHERE 1=CONTAINS(POINT('ICRS',ra,dec), CIRCLE('ICRS',%.8f,%.8f,%.8f)) "
+             "ORDER BY sep_arcsec" % (ra, dec, GAIA_DR4_SCHEMA, table, ra, dec, radius_arcsec / 3600.0))
+        if table == "all_source_astrometry":     # no combined photometry column there
+            q = q.replace(", phot_g_mean_mag", "")
+        c = _dr4_tap(q)
+        if len(c):
+            return c, table
+    return c, None
+
+
+def gaia_dr4_for_tic(tic, match_radius_arcsec=1.0, missing="raise"):
+    """The Gaia DR4 source of a TIC star (docs/gaia_dr4_release_day.md). Never reuses the DR3 number:
+    ESA says the same number may be a different star in DR4. Steps: DR3 row via gaia_for_tic() ->
+    gaiadr4.dr3_neighbourhood rows with probable_match (< 60 mas, -0.25 <= dG <= 0.35) -> one row =
+    match; several = 'ambiguous' (a split source: check by hand, record unmeasured); none = position
+    search at J2017.5 (gaia_source, then all_source_astrometry). The TIC's 2MASS id is checked against
+    gaiadr4.tmass_psc_xsc_best_neighbour; disagreement = 'ambiguous'.
+    Returns a dict: _dr4_source_id, _dr4_match ('dr3_neighbourhood' | 'position' | 'ambiguous' | 'none'),
+    _dr4_table, _dr4_angular_distance_mas, _dr4_magnitude_difference, _dr4_n_candidates, _dr3_source_id,
+    _dr4_tmass_check ('agrees' | 'disagrees' | 'no_2mass' | 'unmeasured'). An archive outage raises
+    FetchError (record unmeasured); missing='raise' raises KeyError when nothing matches, 'flag' returns
+    the row with _dr4_match='none'. Results other than 'none' are cached per TIC."""
+    def one(t):
+        out = dict(_tic=str(t), _dr4_source_id=None, _dr4_match="none", _dr4_table=None,
+                   _dr4_angular_distance_mas=None, _dr4_magnitude_difference=None, _dr4_n_candidates=0,
+                   _dr3_source_id=None, _dr4_tmass_check="unmeasured")
+        info = tic_info(t)
+        try:
+            d3 = gaia_for_tic(t)
+        except KeyError:
+            d3 = None
+        if d3 is not None and d3.get("source_id") is not None:
+            out["_dr3_source_id"] = str(int(d3["source_id"]))
+            nb = _dr4_tap("SELECT * FROM %s.dr3_neighbourhood WHERE dr3_source_id = %s"
+                          % (GAIA_DR4_SCHEMA, out["_dr3_source_id"]))
+            if len(nb) and "probable_match" in nb:
+                pm = nb[nb.probable_match.astype(str).str.lower().isin(["true", "1", "t"])]
+            else:
+                pm = nb.iloc[0:0]
+            if len(pm):
+                pm = pm.assign(_md=pm.magnitude_difference.map(lambda v: 99.0 if v is None else abs(float(v))))
+                pm = pm.sort_values(["angular_distance", "_md"])
+                r = pm.iloc[0]
+                out.update(_dr4_source_id=str(int(r.source_id)), _dr4_table="gaia_source",
+                           _dr4_match="dr3_neighbourhood" if len(pm) == 1 else "ambiguous",
+                           _dr4_angular_distance_mas=float(r.angular_distance),
+                           _dr4_magnitude_difference=None if r.magnitude_difference is None else float(r.magnitude_difference),
+                           _dr4_n_candidates=len(pm))
+        if out["_dr4_source_id"] is None:          # position search at the DR4 epoch
+            if d3 is not None and d3.get("ra") is not None:
+                ra, de, ep = float(d3["ra"]), float(d3["dec"]), 2016.0
+                pmra, pmde = float(d3.get("pmra") or 0.0), float(d3.get("pmdec") or 0.0)
+            else:
+                ra, de, ep = float(info["ra"]), float(info["dec"]), 2000.0
+                pmra, pmde = float(info.get("pmRA") or 0.0), float(info.get("pmDEC") or 0.0)
+            dt = DR4_EPOCH - ep
+            ra += pmra * dt / 3.6e6 / max(np.cos(np.radians(de)), 1e-6)
+            de += pmde * dt / 3.6e6
+            c, table = _dr4_cone(ra, de, match_radius_arcsec)
+            if table is not None:
+                c = c[c.sep_arcsec <= match_radius_arcsec]
+            if table is not None and len(c):
+                g = d3.get("phot_g_mean_mag") if d3 is not None else None
+                if g is not None and "phot_g_mean_mag" in c:
+                    c = c.assign(_dm=(c.phot_g_mean_mag.astype(float) - float(g)).abs().fillna(99)).sort_values(["sep_arcsec", "_dm"])
+                r = c.iloc[0]
+                out.update(_dr4_source_id=str(int(r.source_id)), _dr4_table=table,
+                           _dr4_match="position" if len(c) == 1 else "ambiguous",
+                           _dr4_angular_distance_mas=float(r.sep_arcsec) * 1000.0, _dr4_n_candidates=len(c))
+        tm = info.get("TWOMASS")
+        if not tm:
+            out["_dr4_tmass_check"] = "no_2mass"
+        elif out["_dr4_source_id"] is not None:
+            try:
+                b = _dr4_tap("SELECT source_id FROM %s.tmass_psc_xsc_best_neighbour WHERE original_ext_source_id = '%s'"
+                             % (GAIA_DR4_SCHEMA, re.sub(r"[^0-9+\-]", "", str(tm))))
+                if not len(b):
+                    out["_dr4_tmass_check"] = "unmeasured"
+                elif str(int(b.source_id.iloc[0])) == out["_dr4_source_id"]:
+                    out["_dr4_tmass_check"] = "agrees"
+                else:
+                    out["_dr4_tmass_check"] = "disagrees"
+                    out["_dr4_match"] = "ambiguous"
+            except FetchError:
+                out["_dr4_tmass_check"] = "unmeasured"
+        return out
+
+    got = _json_cached_many([tic], "gaia_dr4_for_tic", lambda ids: {i: one(int(i)) for i in ids},
+                            valid=lambda r: r.get("_dr4_match") not in (None, "none"))
+    row = next(iter(got.values()))
+    if row.get("_dr4_match") == "none" and missing == "raise":
+        raise KeyError("TIC %s: no Gaia DR4 source via dr3_neighbourhood or within %.1f arcsec"
+                       % (tic, match_radius_arcsec))
+    return row
+
 def _coords(tic):
     r = tic_info(tic)
     if r.get("_missing"):

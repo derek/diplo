@@ -179,6 +179,18 @@ def host_fit(images, stars, target_id):
     return s.sort_values('chi2'), used
 
 
+def _position(r):
+    """ra, dec (deg, Gaia DR3 epoch 2016.0) and proper motion (mas/yr) of a ranked star, None where missing."""
+    out = {}
+    for k in ('ra', 'dec', 'pmra', 'pmdec'):
+        try:
+            v = float(r[k])
+            out[k] = v if np.isfinite(v) else None
+        except (KeyError, TypeError, ValueError):
+            out[k] = None
+    return out
+
+
 def run(tic, eph, depth, st, cal, cutouts=None, radius=None):
     """Returns (Check pixel.host, Check pixel.centroid, details dict)."""
     c = cal['pixels']
@@ -269,6 +281,7 @@ def run(tic, eph, depth, st, cal, cutouts=None, radius=None):
                    control_best=ctrl_best, dmag_max=float(dmag_max),
                    ranking=res.head(8)[['source_id', gcol] + ([sepcol] if sepcol else []) + ['chi2', 'dchi2_vs_target', 'dchi2_vs_nodip']].to_dict('records'),
                    inside_limit=[dict(source_id=int(r['source_id']), G=float(r[gcol]), sep=float(r[sepcol]) if sepcol else None,
+                                      **_position(r),           # Gaia DR3 (epoch 2016) position: lets TRICERATOPS find the star
                                       dchi2_vs_target=float(r['dchi2_vs_target']),
                                       excluded=bool(r['dchi2_vs_target'] > c['min_dchi2_others'])) for _, r in inside.iterrows()])
     if det < c['min_detection_dchi2']:

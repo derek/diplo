@@ -19,26 +19,15 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 | Since | File | Change | Changes results? | Into TT by |
 | --- | --- | --- | --- | --- |
-| 0.1.0rc2 | `tools/transit/progress.py` | new: progress bar (step names, rough %, minutes left) | no (display only) | testing-flow PR after #188 |
-| 0.1.0rc2 | `tools/transit/pipeline.py` | `deep_periodic(progress=...)`: optional callback after each step | no (display only) | same PR |
-| 0.1.0rc2 | `tools/transit/cli.py` | progress bar on by default, `--quiet`; accepts TIC38699429 / TIC-38699429 / bare number; hides LEO-Vetter's divide-by-zero warnings | no | same PR |
-| 0.1.0rc2 | `tools/transit/__init__.py` | version 0.1.0rc2 | no | same PR (TT copy follows DIPLO's version) |
-| 0.1.0rc2 | `pyproject.toml` | Python >= 3.13, numpy >= 2.1, scipy >= 1.14, TRICERATOPS >= 1.1 (1.0.x uses TRILEGAL, whose certificate fails; on 3.12 pip fell back to it) | no for TT (its runs already use 3.13 and TRICERATOPS 1.1.0) | same PR |
-| 0.1.0rc3 | `tools/transit/progress.py` | result lines per step (✓ ✗ ? ·) with times, running "so far" tier, header line, colour, `note()` for progress inside a step | no (display only) | same PR |
-| 0.1.0rc3 | `tools/transit/pipeline.py` | progress callback also gets the checks each step added; `checks += [host, cen]` moved above `lap('pixels')` (list order unchanged) | no | same PR |
-| 0.1.0rc3 | `tools/transit/pixels.py`, `tools/transit/vetters.py` | `note()` calls: cut-out download, Gaia lookup, TRICERATOPS run k of n | no (display only) | same PR |
-| 0.1.0rc3 | `tools/transit/cli.py` (credit) | "How to credit this" section in every REPORT.md, `cite` in provenance.json | no | same PR |
-| 0.1.0rc3 | `tools/transit/selftest.py`, `tools/transit/cli.py` | `diplo --check`: imports, folders, each archive reachable; result lines wired into the command; library notices hidden | no | same PR |
-| 0.1.0rc4 | `tools/transit/progress.py`, `tools/transit/vetters.py` | `note(step=)` so a skipped step no longer holds the bar (it sat at 61% through TRICERATOPS); Gaia status page printed by astroquery on import hidden (not added to the outage log, so the outage rule is unchanged); `hide_library_notices()` (SyntaxWarnings from first compile, pkg_resources) used by `diplo` and `diplo-setup`; `diplo-setup` says it is checking TRICERATOPS | no (display only) | same PR |
-| 0.1.0rc4 | `tools/transit/fix_pytransit.py` | `diplo-setup` safe to run twice: the `trapz` edit no longer applies again to an already-edited line (it wrote `trapezoid as trapezoid as trapz`, so TRICERATOPS stopped importing and its test came out *not measured*), and repairs that line; the same bug is in Transit Trials | no (install only; bring into TT) | same PR |
-| 0.1.0rc2 | `tests/test_progress.py`, `tests/test_install.py`, `tests/test_diplo_cli.py` | progress and install tests; CLI test takes the new name forms | n/a | same PR |
-| 0.1.0rc2 | `README.md`, `docs/STANDALONE.md` | Python 3.13 install, `--pre`, TIC38699429 examples | n/a | same PR (STANDALONE.md) |
+| 0.1.0rc1 | `tools/transit/__init__.py` | the version line (DIPLO's release-please number; TT's copy still says 0.1.0rc1) | no | at the switch-over (TT pins DIPLO's version) |
+| 0.1.0rc5 | `tools/transit/fit.py` | the shape fit's sampler is seeded, so the same star gives the same numbers every run (it used numpy's global random state: TIC 278139343 read rho 1.46, 1.33, 1.31 in three runs); found by the 29 Nov live check | yes: fit numbers become repeatable (outcomes unchanged in the live check) | TT testing-flow PR from branch `claude/seed-shape-fit` (deep scorecard) |
+| 0.1.0rc5 | `tools/transit/cli.py` | examples use Ember (TIC 38699429, 11.7181 d) instead of Outpost, which has only 3 readable sectors and answers "not found" | no (wording) | same PR |
 
 ## Open: in Transit Trials, still to bring into DIPLO
 
 | Since | File | Change | Into DIPLO by |
 | --- | --- | --- | --- |
-| | | (none yet: add a row whenever a Transit Trials PR changes `tools/transit`, `tools/gates.py`, `tools/vetting_gates.py`, `tools/lccache.py` or `calibration/`) | |
+| | | (none: TT main as of 29 Nov 2026 16:00 UTC is copied in 0.1.0rc5; add a row whenever a Transit Trials PR changes `tools/transit`, `tools/gates.py`, `tools/vetting_gates.py`, `tools/lccache.py` or `calibration/`) | |
 
 ## DIPLO only, on purpose (never goes into Transit Trials)
 
@@ -51,3 +40,6 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 | Change | DIPLO | Transit Trials |
 | --- | --- | --- |
 | numba < 0.62 on Intel Macs (no wheels) | 0.1.0rc2 | branch of PR #188 |
+| rc2-rc4: result lines and progress bar, `diplo --check`, credit line, TIC name forms, hidden library notices, `diplo-setup` safe to run twice (`progress.py`, `selftest.py`, `cli.py`, `pipeline.py`, `pixels.py`, `vetters.py`, `fix_pytransit.py`, tests) | 0.1.0rc2-rc4 | PR #212 (29 Nov 2026; deep scorecard 23/23 same) |
+| TRICERATOPS leaves out neighbours the pixel test excluded (`calibration/deep_tests_v7.yaml`, `calibration/REGISTRY.csv`, `vetters.py`, `pipeline.py`, `pixels.py` star positions); the `diplo` command still uses `deep_tests_v6.yaml` | 0.1.0rc5 | PR #155 (28-29 Nov 2026) |
+| Gaia DR4 lookup by TIC (`lccache.gaia_dr4_for_tic`) | 0.1.0rc5 | PR #164 |

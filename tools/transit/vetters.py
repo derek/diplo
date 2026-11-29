@@ -90,7 +90,7 @@ TRICERATOPS_DEGRADED = ('TRILEGAL unavailable', 'No field-star population', 'Cou
 
 
 def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, ra=None, dec=None, validate_below=0.015,
-                n_runs=1, nfpp_below=None, exptime=None, nsamples=None, parallel=False, inputs=None):
+                n_runs=1, nfpp_below=None, exptime=None, nsamples=None, parallel=False, inputs=None, pixel_exclusion=None):
     """phase: time from mid-transit (days), flux near transit. Returns Check('fpp.triceratops').
 
     n_runs: calc_probs is repeated this many times on one target and the mean FPP and NFPP are judged
@@ -98,7 +98,12 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
     needs the mean NFPP below this (Giacalone et al. 2021: 0.001); None keeps the old FPP-only rule.
     exptime (days): the exposure time of the points given; None leaves the tool's 2-minute default.
     inputs: anything the caller wants written next to the score (which fit, which cadence ...).
-    A captured log that shows the tool lost a star list, or any outage phrase, makes the result unmeasured."""
+    A captured log that shows the tool lost a star list, or any outage phrase, makes the result unmeasured.
+    pixel_exclusion: dict(host=<pixel.host outcome>, pixels=<pixels.run details>, min_dchi2=..., match_arcsec=...,
+    max_dmag=..., raw_runs=...) from deep_tests_v7. Neighbours our pixel test excluded are taken out of the tool's
+    nearby-star scenarios (their required depth is set to 0 after calc_depths, so their light still dilutes the
+    target) and the judged FPP/NFPP are the mean of n_runs with them out; raw_runs more runs with every
+    neighbour in are recorded beside it. See pixel_drops() for when a star is dropped."""
     lab = f'FPP < {validate_below} validates (failing does not rule out)'
     if nfpp_below is not None:
         lab = f'FPP < {validate_below} and NFPP < {nfpp_below} validate (failing does not rule out)'
@@ -131,14 +136,29 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
                                                if np.hypot(cx + dx - tx, cy + dy - ty) < 1.5]))
             note('measuring how much light each nearby star adds', step='triceratops')
             T.calc_depths(tdepth=float(depth), all_ap_pixels=apertures)
+
+            def calc():
+                T.calc_probs(time=np.asarray(phase), flux_0=np.asarray(flux), flux_err_0=float(flux_err), P_orb=float(P),
+                             parallel=bool(parallel), **kw)
+                return float(T.FPP), float(T.NFPP)
+            more = {}
+            if pixel_exclusion is not None:
+                px = pixel_exclusion
+                drop, more['pixel_exclusion'] = pixel_drops(T.stars, px.get('pixels'), px.get('host'), px['min_dchi2'],
+                                                            px.get('match_arcsec', 2.0), px.get('max_dmag', 0.5))
+                if drop:
+                    raw = [calc() for _ in range(int(px.get('raw_runs', 0)))]
+                    more['pixel_exclusion']['raw_runs'] = raw
+                    T.stars.loc[T.stars['ID'].astype(str).isin(drop), 'tdepth'] = 0.0
             for k in range(int(n_runs)):
                 so_far = f' (FPP so far {100 * np.mean([r[0] for r in runs]):.2g}%)' if runs else ''
                 note(f'run {k + 1} of {int(n_runs)}{so_far}', done=k / int(n_runs), step='triceratops')
-                T.calc_probs(time=np.asarray(phase), flux_0=np.asarray(flux), flux_err_0=float(flux_err), P_orb=float(P),
-                             parallel=bool(parallel), **kw)
-                runs.append((float(T.FPP), float(T.NFPP)))
+                runs.append(calc())
+        if more.get('pixel_exclusion', {}).get('dropped'):
+            lab += '; neighbours the pixel test excluded are left out'
         return _triceratops_result(runs, log.getvalue(), validate_below, nfpp_below, lab, rec,
-                                   T.probs.sort_values('prob', ascending=False).head(5)[['ID', 'scenario', 'prob']].values.tolist())
+                                   T.probs.sort_values('prob', ascending=False).head(5)[['ID', 'scenario', 'prob']].values.tolist(),
+                                   more=more)
     except Exception as ex:
         from .outcome import outage_in
         bad = outage_in(log.getvalue())     # e.g. ESA's Gaia archive answering "Archive down for maintenance"
@@ -146,17 +166,19 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
         return Check('fpp.triceratops', UNMEASURED, None, lab, (why + f'{type(ex).__name__}: {ex}')[:300], extra=dict(inputs=rec))
 
 
-def _triceratops_result(runs, log, validate_below, nfpp_below, lab, rec, top):
-    """Turn the per-run (FPP, NFPP) pairs and the captured log into one Check. Split out so tests can reach it."""
+def _triceratops_result(runs, log, validate_below, nfpp_below, lab, rec, top, more=None):
+    """Turn the per-run (FPP, NFPP) pairs and the captured log into one Check. Split out so tests can reach it.
+    more: extra fields to keep (the pixel_exclusion record), whatever the outcome."""
     from .outcome import outage_in
+    more = dict(more or {})
     bad = outage_in(log, extra=TRICERATOPS_DEGRADED)
     if bad:
         return Check('fpp.triceratops', UNMEASURED, None, lab,
                      f'not measured: the tool\'s log says a service was down or a star list was missing ("{bad}")',
-                     extra=dict(inputs=rec, runs=runs, log_tail=log[-400:]))
+                     extra=dict(inputs=rec, runs=runs, log_tail=log[-400:], **more))
     a = np.array(runs, float).reshape(-1, 2)
     if not len(a) or not np.all(np.isfinite(a)):
-        return Check('fpp.triceratops', UNMEASURED, None, lab, 'FPP or NFPP not finite', extra=dict(inputs=rec, runs=runs))
+        return Check('fpp.triceratops', UNMEASURED, None, lab, 'FPP or NFPP not finite', extra=dict(inputs=rec, runs=runs, **more))
     fpp, nfpp = float(a[:, 0].mean()), float(a[:, 1].mean())
     sd = lambda v: float(np.std(v, ddof=1)) if len(v) > 1 else None
     good = fpp < validate_below and (nfpp_below is None or nfpp < nfpp_below)
@@ -164,10 +186,87 @@ def _triceratops_result(runs, log, validate_below, nfpp_below, lab, rec, top):
     if len(a) > 1:
         why = (f'mean of {len(a)} runs: FPP {fpp:.3g} (range {a[:, 0].min():.3g} to {a[:, 0].max():.3g}), '
                f'NFPP {nfpp:.2g} (range {a[:, 1].min():.2g} to {a[:, 1].max():.2g})')
+    pe = more.get('pixel_exclusion')
+    if pe:
+        if pe.get('dropped'):
+            why += f"; {len(pe['dropped'])} neighbour(s) the pixel test excluded left out"
+            r = np.array(pe.get('raw_runs') or [], float).reshape(-1, 2)
+            if len(r) and np.all(np.isfinite(r)):
+                pe['raw_FPP'], pe['raw_NFPP'] = float(r[:, 0].mean()), float(r[:, 1].mean())
+                why += f" (with every neighbour in: FPP {pe['raw_FPP']:.3g}, NFPP {pe['raw_NFPP']:.2g}, {len(r)} runs)"
+        else:
+            why += f"; no neighbour left out ({pe.get('reason')})"
     if not good:
         need = f'< {validate_below}' + ('' if nfpp_below is None else f' and NFPP < {nfpp_below}')
         why += f'; not validated (needs {need}); not a rejection'
     return Check('fpp.triceratops', PASS if good else INFO, fpp, lab, why,
                  extra=dict(NFPP=nfpp, top=top, runs=runs, FPP_sd=sd(a[:, 0]), NFPP_sd=sd(a[:, 1]),
                             FPP_range=[float(a[:, 0].min()), float(a[:, 0].max())],
-                            NFPP_range=[float(a[:, 1].min()), float(a[:, 1].max())], inputs=rec))
+                            NFPP_range=[float(a[:, 1].min()), float(a[:, 1].max())], inputs=rec, **more))
+
+
+def _sep_arcsec(ra1, de1, ra2, de2):
+    d1, d2 = np.radians(de1), np.radians(de2)
+    a = np.sin((d2 - d1) / 2) ** 2 + np.cos(d1) * np.cos(d2) * np.sin(np.radians(ra2 - ra1) / 2) ** 2
+    return np.degrees(2 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))) * 3600
+
+
+def _at_epoch(r, years):
+    """Gaia DR3 position (epoch 2016.0) moved by `years` with its proper motion; no motion known = not moved."""
+    ra, de = float(r['ra']), float(r['dec'])
+    pmra, pmde = r.get('pmra'), r.get('pmdec')
+    if pmra is None or pmde is None or not np.isfinite(pmra) or not np.isfinite(pmde):
+        return ra, de
+    return (ra + pmra * years / 3.6e6 / max(np.cos(np.radians(de)), 1e-6), de + pmde * years / 3.6e6)
+
+
+def pixel_drops(stars, pix, host, min_dchi2, match_arcsec=2.0, max_dmag=0.5, tic_epoch=2000.0):
+    """Which of TRICERATOPS's nearby stars our pixel test has excluded as the dip's source.
+
+    stars: the tool's T.stars after calc_depths (row 0 = target; TIC positions at epoch 2000.0, GAIAmag = DR2 G).
+    pix: pixels.run details; host: the pixel.host outcome. Returns (TIC IDs to drop as str, record).
+    A star is dropped only if all of these hold, otherwise it stays in (the tool's own judgement):
+      - pixel.host PASSED (the dip is on the target and the planted control dip came back on the target);
+      - the star is one the pixel test fitted as the sole source (pixels' inside_limit list) and fitted worse than
+        the target by more than min_dchi2 (stricter than the test's own 9, so a borderline star stays in);
+      - it is the same star: the Gaia DR3 position moved back to 2000.0 lies within match_arcsec of the TIC
+        position, the two are each other's nearest match, and G agrees with the TIC's GAIAmag within max_dmag;
+      - the tool would otherwise consider it (required depth > 0, i.e. bright enough to make the dip)."""
+    rec = dict(applied=False, min_dchi2=float(min_dchi2), match_arcsec=float(match_arcsec), max_dmag=float(max_dmag),
+               dropped=[], kept=[])
+    if host != PASS:
+        rec['reason'] = f'pixel test outcome is {host!r}, not pass'
+        return [], rec
+    gl = [g for g in (pix or {}).get('inside_limit', []) if g.get('ra') is not None and g.get('dec') is not None]
+    if not gl:
+        rec['reason'] = 'the pixel test lists no neighbour with a position'
+        return [], rec
+    yrs = tic_epoch - 2016.0
+    gpos = np.array([_at_epoch(g, yrs) for g in gl])
+    cand = stars.iloc[1:]
+    cand = cand[cand['tdepth'] > 0] if 'tdepth' in cand else cand
+    if not len(cand):
+        rec['reason'] = 'the tool considers no neighbour'
+        return [], rec
+    tra, tde = cand['ra'].astype(float).values, cand['dec'].astype(float).values
+    D = _sep_arcsec(gpos[:, 0][:, None], gpos[:, 1][:, None], tra[None, :], tde[None, :])   # gaia x tic
+    drop = []
+    for j, (_, row) in enumerate(cand.iterrows()):
+        tid = str(row['ID'])
+        i = int(np.argmin(D[:, j]))
+        g = gl[i]
+        gm = row.get('GAIAmag')
+        info = dict(tic=tid, gaia=int(g['source_id']), match_arcsec=round(float(D[i, j]), 2), G=g.get('G'),
+                    tic_G=None if gm is None or not np.isfinite(gm) else float(gm), sep=g.get('sep'),
+                    dchi2_vs_target=float(g['dchi2_vs_target']), tdepth=float(row.get('tdepth', np.nan)))
+        if D[i, j] > match_arcsec or int(np.argmin(D[i, :])) != j:
+            continue                               # the pixel test never looked at this star: not ours to judge
+        if info['tic_G'] is None or g.get('G') is None or abs(info['tic_G'] - float(g['G'])) > max_dmag:
+            rec['kept'].append(dict(info, why='brightness does not match'))
+        elif info['dchi2_vs_target'] > min_dchi2:
+            drop.append(tid); rec['dropped'].append(info)
+        else:
+            rec['kept'].append(dict(info, why=f'pixel fit only {info["dchi2_vs_target"]:.1f} worse than the target'))
+    rec['applied'] = bool(drop)
+    rec['reason'] = f'{len(drop)} dropped' if drop else 'no excluded neighbour matched a star the tool considers'
+    return drop, rec
