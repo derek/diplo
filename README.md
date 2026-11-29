@@ -11,7 +11,7 @@ whether a dip in a star's brightness looks like a planet passing in front of it.
 public data and writes a plain-language report.
 
 It is the vetting toolkit of [Transit Trials](https://derek.io/transit-trials/), packaged so that anyone can
-run it on their own computer. **Version 0.1.0rc1 is a release candidate (29 Nov 2026): try it, but expect changes.**
+run it on their own computer. **0.x versions are test releases for working out install and packaging problems: don't use them for real science yet.** The Transit Trials project keeps using its own copy of the toolkit until DIPLO gives identical results.
 
 ## Install
 
