@@ -1,9 +1,11 @@
 """DIPLO's command: check one TESS star for a transiting-planet signal and write a plain report.
 
-    diplo TIC38699429                     search the star, then test what it finds
-    diplo TIC38699429 --period 11.7181    test a signal that is already known (period in days)
-    diplo TIC38699429 --quick             skip TRICERATOPS (minutes instead of up to an hour)
-    diplo TIC38699429 --quiet             no progress bar (for log files)
+    diplo TIC259377017                    search the star, then test what it finds (TOI-270: a known planet
+                                          system; expect P = 5.66 d, Vetted)
+    diplo TIC229738635                    a Sun-like star with no known planet (expect nothing that passes)
+    diplo TIC259377017 --period 5.66051   test a signal that is already known (period in days)
+    diplo TIC259377017 --quick            skip TRICERATOPS (minutes instead of up to an hour)
+    diplo TIC259377017 --quiet            no progress bar (for log files)
     diplo --check                         is this computer ready? (about 30 s, runs no tests)
 
 In plain words: this runs the project's own chain on one star, in the order a signal flows through it,
@@ -465,7 +467,7 @@ def parse_tic(words):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(prog='diplo', description='Check one TESS star for a transiting-planet signal (DIPLO).')
-    ap.add_argument('words', nargs='*', help='the star: TIC38699429, TIC-38699429, TIC 38699429 or 38699429')
+    ap.add_argument('words', nargs='*', help='the star: TIC259377017, TIC-259377017, TIC 259377017 or 259377017')
     ap.add_argument('--period', type=float, help='test a known signal at this period (days) instead of the strongest found')
     ap.add_argument('--out', help='output folder (default diplo-TIC<number>)')
     ap.add_argument('--quick', action='store_true', help='skip TRICERATOPS')
@@ -479,7 +481,7 @@ def main(argv=None):
         return selftest.run()
     digits = parse_tic(a.words)
     if digits is None:
-        ap.error('give a TIC number, e.g. diplo TIC38699429 (TIC-38699429, "TIC 38699429" and 38699429 also work)')
+        ap.error('give a TIC number, e.g. diplo TIC259377017 (TIC-259377017, "TIC 259377017" and 259377017 also work)')
     # LEO-Vetter divides by zero on empty bins and says so; its result already reports that
     warnings.filterwarnings('ignore', category=RuntimeWarning, module='leo_vetter')
     steps = _progress.SEARCH + _progress.DEEP + ([] if a.quick else ['triceratops'])

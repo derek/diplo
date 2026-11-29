@@ -20,8 +20,8 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 | Since | File | Change | Changes results? | Into TT by |
 | --- | --- | --- | --- | --- |
 | 0.1.0rc1 | `tools/transit/__init__.py` | the version line (DIPLO's release-please number; TT's copy still says 0.1.0rc1) | no | at the switch-over (TT pins DIPLO's version) |
-| 0.1.0rc5 | `tools/transit/fit.py` | the shape fit's sampler is seeded, so the same star gives the same numbers every run (it used numpy's global random state: TIC 278139343 read rho 1.46, 1.33, 1.31 in three runs); found by the 29 Nov live check | yes: fit numbers become repeatable (outcomes unchanged in the live check) | TT testing-flow PR from branch `claude/seed-shape-fit` (deep scorecard) |
-| 0.1.0rc5 | `tools/transit/cli.py` | examples use Ember (TIC 38699429, 11.7181 d) instead of Outpost, which has only 3 readable sectors and answers "not found" | no (wording) | same PR |
+| 0.1.0rc5 | `tools/transit/fit.py` | the shape fit's sampler is seeded, so the same star gives the same numbers every run (it used numpy's global random state: TIC 278139343 read rho 1.46, 1.33, 1.31 in three runs); found by the 29 Nov live check | yes: fit numbers become repeatable (outcomes unchanged in the live check) | TT PR #244 (deep scorecard identical on every line) |
+| 0.1.0rc5 | `tools/transit/cli.py` | examples use stars that are not Transit Trials finds (Derek, 29 Nov): TOI-270 (TIC 259377017, a known planet system) and TIC 229738635 (a Sun-like star with no known planet). Outpost, the old example, has only 3 readable sectors and answers "not found" | no (wording) | TT PR #244 |
 
 ## Open: in Transit Trials, still to bring into DIPLO
 
@@ -39,6 +39,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 | Change | DIPLO | Transit Trials |
 | --- | --- | --- |
+| shared-cache tidying: one tidier at a time (lease file), and copies left by a race are merged (housekeeping; no result change) | 0.1.0rc5 | PR #238 |
 | numba < 0.62 on Intel Macs (no wheels) | 0.1.0rc2 | branch of PR #188 |
 | rc2-rc4: result lines and progress bar, `diplo --check`, credit line, TIC name forms, hidden library notices, `diplo-setup` safe to run twice (`progress.py`, `selftest.py`, `cli.py`, `pipeline.py`, `pixels.py`, `vetters.py`, `fix_pytransit.py`, tests) | 0.1.0rc2-rc4 | PR #212 (29 Nov 2026; deep scorecard 23/23 same) |
 | TRICERATOPS leaves out neighbours the pixel test excluded (`calibration/deep_tests_v7.yaml`, `calibration/REGISTRY.csv`, `vetters.py`, `pipeline.py`, `pixels.py` star positions); the `diplo` command still uses `deep_tests_v6.yaml` | 0.1.0rc5 | PR #155 (28-29 Nov 2026) |

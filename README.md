@@ -32,8 +32,9 @@ Full install notes: [docs/STANDALONE.md](docs/STANDALONE.md). Something not work
 ## What you will get
 
 ```
-diplo TIC38699429                   # search the star for repeating dips, then test them
-diplo TIC38699429 --period 11.7181  # test a signal that is already known
+diplo TIC259377017                  # TOI-270, a known planet system: finds P = 5.66 d, rates it Vetted
+diplo TIC229738635                  # a Sun-like star with no known planet: nothing passes
+diplo TIC259377017 --period 5.66051 # test a signal that is already known
 ```
 
 A folder per star with:

@@ -179,6 +179,51 @@ def _read_json(path, tries=3):
     return None
 
 
+# ----------------------------------------------------------------------------
+# one tidier at a time. On 29 Nov 2026 eight processes saw "too many index parts" in the same
+# second and each wrote its own full merged copy (8 x 103 MB), which put the shared folder at
+# 0.98 GB against its 0.5 GB cap. Merging stays lock-free and safe (nothing can be lost), but a
+# writer that merely *notices* a merge is due now first claims a lease file; while another
+# process holds a fresh lease it skips. The folder is a network mount where the last write
+# wins, so the claim is checked again after a short pause. Copies left by a race anyway are
+# merged by the next writer (see the "leftover" triggers below).
+# ----------------------------------------------------------------------------
+TIDY_LEASE_SECONDS = 1800      # a lease older than this is from a crashed process: take it over
+TIDY_SETTLE_SECONDS = 3.0      # pause before re-reading the lease (last write wins on the mount)
+
+
+def _claim_tidy(lease: str):
+    """Claim the lease file `lease`. Returns our token, or None if another process holds it."""
+    try:
+        if time.time() - os.path.getmtime(lease) < TIDY_LEASE_SECONDS:
+            return None
+    except OSError:
+        pass                                     # no lease (or it vanished): free
+    token = "%s-%d-%06x" % (socket.gethostname()[:20], os.getpid(), random.getrandbits(24))
+    try:
+        _atomic_write(lease, token.encode())
+    except Exception:
+        return None                              # cannot claim (e.g. cap): tidy another time
+    time.sleep(TIDY_SETTLE_SECONDS)
+    try:
+        with open(lease, "rb") as f:
+            if f.read().decode(errors="replace") != token:
+                return None                      # someone else's claim landed last
+    except OSError:
+        return None
+    return token
+
+
+def _release_tidy(lease: str, token: str) -> None:
+    try:
+        with open(lease, "rb") as f:
+            mine = f.read().decode(errors="replace") == token
+        if mine:
+            os.remove(lease)
+    except OSError:
+        pass
+
+
 def _age_days(path: str) -> float:
     return (time.time() - os.path.getmtime(path)) / 86400.0
 
@@ -360,14 +405,22 @@ class _PackStore:
     def _maybe_compact(self):
         d = _pack_dir(self.kind)
         try:
-            n = sum(1 for x in os.listdir(d) if x.startswith("part-") and x.endswith(".sqlite"))
+            names = os.listdir(d)
         except OSError:
             return
-        if n > PACK_COMPACT_PARTS:
+        n = sum(1 for x in names if x.startswith("part-") and x.endswith(".sqlite"))
+        bases = sum(1 for x in names if x.startswith("base-") and x.endswith(".sqlite"))
+        if n > PACK_COMPACT_PARTS or bases > 1:  # bases > 1: leftovers of two merges at once
+            lease = os.path.join(d, "compact.lease")
+            token = _claim_tidy(lease)
+            if token is None:
+                return                          # another process is merging this kind now
             try:
                 self.compact()
             except Exception as e:              # compaction is housekeeping: never fail a look-up
                 print("lccache: packing %s look-ups skipped (%r)" % (self.kind, e))
+            finally:
+                _release_tidy(lease, token)
 
     def compact(self):
         """Merge every pack file into one new base. Returns (rows, files merged)."""
@@ -554,14 +607,22 @@ def compact_index(min_part_age_hours=0.0):
 def _maybe_compact_index():
     pdir = _p("index", "parts")
     try:
-        n = sum(1 for x in os.listdir(pdir) if x.endswith(".csv"))
+        names = [x for x in os.listdir(pdir) if x.endswith(".csv")]
     except OSError:
         return
-    if n > INDEX_COMPACT_PARTS:
+    n = len(names)
+    merged = sum(1 for x in names if "-merged-" in x)
+    if n > INDEX_COMPACT_PARTS or merged > 1:   # merged > 1: leftovers of two merges at once
+        lease = _p("index", "compact.lease")
+        token = _claim_tidy(lease)
+        if token is None:
+            return                          # another process is merging the index now
         try:
             compact_index()
         except Exception as e:              # housekeeping: never fail a download over it
             print("lccache: index merge skipped (%r)" % (e,))
+        finally:
+            _release_tidy(lease, token)
 
 
 # ----------------------------------------------------------------------------
