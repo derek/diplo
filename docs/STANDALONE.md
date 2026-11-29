@@ -16,6 +16,8 @@ install it and run it on their own computer. Its home is [github.com/derek/diplo
 | 6 | `diplo inject TIC...`: plant fake planets in the star's own light curves and report how many the search and vetting tests recover, by size and period, with the 95% range | planned (Derek, 28 Nov 2026) |
 | 7 | `diplo survey stars.txt`: a list of stars with one upside-down cutoff for the group, the vetting tests and an optional fake-planet pass, summed up as stars searched, signals, tiers and recovery rate | planned (Derek, 28 Nov 2026) |
 | 8 | `diplo scorecard`: the "never get worse" check (known planets, upside-down stars, planted planets); also the star-for-star comparison with the Transit Trials toolkit | planned (Derek, 28 Nov 2026) |
+| 9 | `diplo timing TIC...`: eclipse timing for eclipsing pairs, to find a third star from the eclipses arriving early and late | planned (Derek agreed, 28 Nov 2026) |
+| 10 | Older eclipse times from AAVSO's ground-based brightness database (read-only), to stretch a triple's timing record back years, as ASAS did for Trinity's 16-year orbit; nothing is uploaded to AAVSO | planned, after step 9 (Derek, 29 Nov 2026) |
 
 Steps 6 to 8 are built in Transit Trials' toolkit first and copied here, so both projects run the same commands.
 Blind tests with sealed answer keys, the verdicts table and the website stay in Transit Trials.
