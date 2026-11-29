@@ -31,7 +31,7 @@ Full install notes: [docs/STANDALONE.md](docs/STANDALONE.md).
 ## What you will get
 
 ```
-diplo TIC402710280                   # search the star for repeating dips, then test them
+diplo TIC402710280                  # search the star for repeating dips, then test them
 diplo TIC402710280 --period 36.34   # test a signal that is already known
 ```
 
