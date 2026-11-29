@@ -59,5 +59,6 @@
       "include-component-in-tag": false
     }
   },
-  "bootstrap-sha": "dc6b8b893363b69c8725bcc4d33af8e1b94edeee"
+  "bootstrap-sha": "dc6b8b893363b69c8725bcc4d33af8e1b94edeee",
+  "always-update": true
 }
