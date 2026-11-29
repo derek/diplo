@@ -36,7 +36,7 @@ STEPS = {
     'gaia_flags': ('Gaia', 'Gaia checks', 3),
     'kepler': ('Kepler/K2', 'Kepler/K2 check', 50),
     'ffi_tce': ('NASA reports', "NASA's detection reports", 1),
-    'triceratops': ('TRICERATOPS', 'TRICERATOPS false-positive score', 600),
+    'triceratops': ('TRICERATOPS', 'TRICERATOPS false-positive score', 3000),   # 20 runs of ~2.5 min (deep_tests n_runs)
     'report': ('report', 'writing the report', 5),
 }
 SEARCH = ['download', 'search', 'search_null', 'quick']
@@ -48,11 +48,14 @@ COLOUR = {PASS: '32', FAIL: '31', UNMEASURED: '33', INFO: '2'}     # green, red,
 _active = None          # the Progress now on screen, so long steps can report inside themselves (note())
 
 
-def note(text):
-    """Report progress inside a long step, e.g. note('run 3 of 5'). Does nothing when no bar is shown."""
+def note(text, done=None):
+    """Report progress inside a long step, e.g. note('run 3 of 5', done=2/5): `done` is the part of the step
+    already finished, which sharpens the percentage and minutes left. Does nothing when no bar is shown."""
     bar = _active
     if bar is not None:
         bar.sub = text
+        if done is not None:
+            bar.step_done = max(0.0, min(1.0, float(done)))
         bar._draw()
 
 
@@ -114,6 +117,7 @@ class Progress:
         self.finished = set()
         self.start = self.step_start = time.time()
         self.sub = ''
+        self.step_done = 0.0     # part of the current step finished, when the step reports it (note(done=...))
         self.seen = []           # every check shown so far, for the "so far" line
         self.ceiling = None      # a cap on the tier known before the deep tests (e.g. below this star's cutoff)
         self._lock = threading.RLock()
@@ -132,15 +136,25 @@ class Progress:
     def current(self):
         return next((s for s in self.steps if s not in self.finished), None)
 
+    def _done_weight(self):
+        cur = self.current()
+        return (sum(STEPS[s][2] for s in self.steps if s in self.finished)
+                + (STEPS[cur][2] * self.step_done if cur else 0))
+
     def fraction(self):
         total = sum(STEPS[s][2] for s in self.steps)
-        done = sum(STEPS[s][2] for s in self.steps if s in self.finished)
-        return done / total if total else 1.0
+        return self._done_weight() / total if total else 1.0
 
     def seconds_left(self):
+        cur = self.current()
+        later = sum(STEPS[s][2] for s in self.steps if s not in self.finished and s != cur)
         done = sum(STEPS[s][2] for s in self.steps if s in self.finished)
-        left = sum(STEPS[s][2] for s in self.steps if s not in self.finished)
-        return left if done <= 0 else left * (time.time() - self.start) / done
+        pace = (self.step_start - self.start) / done if done > 0 else 1.0     # real seconds per typical second
+        if cur and self.step_done > 0:          # the step says how far it is: finish it at its own pace
+            here = (time.time() - self.step_start) * (1 - self.step_done) / self.step_done
+        else:
+            here = max(0.0, STEPS[cur][2] * pace - (time.time() - self.step_start)) if cur else 0.0
+        return here + later * pace
 
     # --- printing --------------------------------------------------------------------------------------------
     def _paint(self, text, code):
@@ -205,6 +219,7 @@ class Progress:
                     self.finished.add(s)
             self.step_start = time.time()
             self.sub = ''
+            self.step_done = 0.0
         label = STEPS.get(name, (name,))[0]
         checks = [c for c in (checks or []) if c is not None]
         self.seen += checks

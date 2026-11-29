@@ -132,7 +132,7 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
             T.calc_depths(tdepth=float(depth), all_ap_pixels=apertures)
             for k in range(int(n_runs)):
                 so_far = f' (FPP so far {100 * np.mean([r[0] for r in runs]):.2g}%)' if runs else ''
-                note(f'run {k + 1} of {int(n_runs)}{so_far}')
+                note(f'run {k + 1} of {int(n_runs)}{so_far}', done=k / int(n_runs))
                 T.calc_probs(time=np.asarray(phase), flux_0=np.asarray(flux), flux_err_0=float(flux_err), P_orb=float(P),
                              parallel=bool(parallel), **kw)
                 runs.append((float(T.FPP), float(T.NFPP)))
