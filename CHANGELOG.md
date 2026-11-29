@@ -6,6 +6,22 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.1.0-rc4](https://github.com/derek/diplo/compare/v0.1.0-rc3...v0.1.0-rc4) (2026-11-29)
+
+
+### Fixed
+
+* diplo-setup is safe to run twice (a second run stopped TRICERATOPS importing) and repairs that ([79c23c2](https://github.com/derek/diplo/commit/79c23c246e0092a712b06c873fd15a80d7edde54))
+* diplo-setup says it is checking TRICERATOPS instead of sitting silent for minutes ([0a35be0](https://github.com/derek/diplo/commit/0a35be009c727194c9010020475a38eae6f5caee))
+* hide library warnings (invalid escape sequence, pkg_resources) in diplo-setup and diplo --check ([6b458d3](https://github.com/derek/diplo/commit/6b458d38279f75bfd99be7c9f1acb2f781bb6d04))
+* progress bar no longer stuck during TRICERATOPS; Gaia maintenance pages hidden from the output ([fbcd8b3](https://github.com/derek/diplo/commit/fbcd8b3e85d3c24558502511b3a8e01f528b4aba))
+
+
+### Documentation
+
+* install Python 3.13 with uv when pyenv cannot build it ([1ec903f](https://github.com/derek/diplo/commit/1ec903fb164f7a66386c3ceaeb6207cedad99891))
+* plan diplo inject, diplo survey and diplo scorecard as steps 6 to 8 ([bcb44fe](https://github.com/derek/diplo/commit/bcb44feced522d925c7ca2ae3931836074d3754c))
+
 ## [0.1.0-rc3](https://github.com/derek/diplo/compare/v0.1.0-rc2...v0.1.0-rc3) (2026-11-29)
 
 
