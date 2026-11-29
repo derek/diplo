@@ -1,0 +1,25 @@
+# Periodic-transit triage gates, version 1: exactly as used in planet search run 2
+# (discovery-tess-planets/candidate2/scripts/gatelib.py, 2026-11-26).
+# FROZEN. Never edit this file. To change a cutoff, add periodic_gates_v2.yaml (or v3, ...)
+# and a new row in REGISTRY.csv. tests/test_frozen.py fails if this file changes.
+name: periodic_gates
+version: 1
+status: superseded            # by v2; kept so run 2's results can be reproduced
+used_by: [planets-run2-mdwarfs-10-19sec]
+known_object_match:
+  harmonics: [1, 2, 0.5, 3, 0.3333333333]   # ratios tried; v2 widens this (bug found in run 3)
+  tolerance: 0.003                          # fractional period match
+gates:                                       # applied in this order; the first non-pass is reported
+  - {id: G0b_known, label: "G0b not TOI/CTOI/known planet"}
+  - {id: G0b_tce,   label: "G0b not SPOC TCE"}
+  - {id: G1_depth,  label: "G1 depth>0",                 field: depth,       op: ">",  cut: 0}
+  - {id: G1_snr,    label: "G1 SNR>7",                   field: snr,         op: ">",  cut: 7}
+  - {id: G1_oe,     label: "G1 odd-even<3sig",           field: oe_sig,      op: "<",  cut: 3}
+  - {id: G1_sec,    label: "G1 secondary<3sig",          field: sec_sig,     op: "<",  cut: 3}
+  - {id: G1_oot,    label: "G1 OOT chi2<3",              field: oot_chi2,    op: "<",  cut: 3}
+  - {id: G1_rot,    label: "G1 not rotation",            rot_tolerance: 0.01, rot_min_power: 0.05}
+  - {id: G1_single, label: "G1 no single event>30%",     field: max_ev_frac, op: "<",  cut: 0.3}
+  - {id: G1_seasons,label: "G1 >=2 seasons, each SNR>2", min_seasons: 2, cut: 2}
+  - {id: G2_ntr,    label: "G2 >=3 transits",            field: ntr,         op: ">=", cut: 3}
+  - {id: G3_size,   label: "G3 Rp<8 Re",                 field: rp_re,       op: "<",  cut: 8}
+  - {id: G4_dur,    label: "G4 duration ratio 0.25-2",   field: dur_ratio,   op: "between", cut: [0.25, 2.0]}

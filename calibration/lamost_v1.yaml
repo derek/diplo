@@ -1,0 +1,28 @@
+# LAMOST spectra as a second opinion on survivors' stars, version 1.
+# FROZEN once registered. Never edit; add v2 instead.
+#
+# In plain words: LAMOST is a Chinese survey telescope that took low-resolution spectra of about 9 million stars
+# in the northern sky. A spectrum measures the star's temperature and surface gravity directly; surface gravity
+# tells a small dwarf star from a big puffed-up one, which changes how big the planet must be. Several spectra
+# taken on different nights also show whether the star's speed changes, a sign of a companion star.
+# INFORMATION ONLY in v1: outcome 'info', extra.flag True / False / None (not measured). No verdict changes.
+name: lamost
+version: 1
+status: current
+mode: info_only
+source: "LAMOST DR5 AFGK stellar parameters (Luo et al. 2019, VizieR V/164/stellar5) via lccache.lamost_cone, Harvard VizieR mirror"
+match_radius_arcsec: 3        # around the Gaia DR3 position
+min_snr_g: 20                 # spectra with lower g-band S/N are ignored
+checks:
+  teff:
+    test: stellar.lamost_teff
+    rule: "flag if |Teff_TIC - Teff_LAMOST| > max(max_diff_k, 3 x LAMOST error), best-S/N spectrum"
+    max_diff_k: 400
+  logg:
+    test: stellar.lamost_logg
+    rule: "flag if |logg_ours - logg_LAMOST| > max_diff_dex and > 3 sigma; logg_ours = 4.438 + log10(M / R^2) from transit/star.py"
+    max_diff_dex: 0.3          # LAMOST DR5 logg scatter is ~0.1-0.25 dex for dwarfs
+  rv:
+    test: stellar.lamost_rv
+    rule: "with >= 2 usable spectra: flag if the largest radial-velocity difference exceeds max(min_kms, 3 x combined error)"
+    min_kms: 20                # LAMOST low-resolution velocities are good to a few km/s, with ~5 km/s offsets between plates

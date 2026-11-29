@@ -1,0 +1,26 @@
+# Second opinion on the star's size and temperature for survivors of the shared toolkit, version 1.
+# FROZEN once registered. Never edit; add v2 instead.
+#
+# In plain words: a planet's size comes from the depth of the dip times the star's size. If our star size is
+# wrong, a big object can look planet-sized (or the reverse). transit/star.py measures the radius from the Gaia
+# parallax plus 2MASS (cool stars) or Gaia G and the TIC temperature (hotter stars). Gaia DR3 publishes its own
+# estimates: FLAME radius and mass, a temperature from the blue/red prisms (GSP-Phot), and for bright stars a
+# temperature from Gaia's spectrometer (GSP-Spec). These checks show where the numbers disagree.
+# INFORMATION ONLY in v1: outcome 'info', extra.flag True / False / None (not measured). No verdict changes.
+name: star_params
+version: 1
+status: current
+mode: info_only
+source: "Gaia DR3 astrophysical_parameters via lccache.gaia_table (one batched, cached query per survivor)"
+checks:
+  gaia_radius:
+    test: stellar.gaia_radius
+    rule: "flag if |R_ours - R_flame| > max_sigma x combined error, and the fractional difference exceeds min_frac"
+    max_sigma: 3
+    min_frac: 0.10            # ignore differences under 10% even if formally significant
+    note: "FLAME uses the same Gaia G and parallax as our hot-star method, so agreement is not fully independent; disagreement is still worth seeing"
+  gaia_teff:
+    test: stellar.gaia_teff
+    rule: "flag if |Teff_TIC - Teff_gaia| > max_diff_k; Teff_gaia = GSP-Spec when its first 13 quality flags are all 0, else GSP-Phot"
+    max_diff_k: 400           # ~3x the typical GSP-Phot scatter for dwarfs (Andrae et al. 2023, A&A 674, A27)
+    gspspec_good_flag_chars: 13

@@ -1,0 +1,24 @@
+# Transit-timing-variation (TTV) search gates, version 1, as used in the TTV search of 2026-11-26
+# (searches/ttv-search-2026-11-26/). FROZEN once registered. Never edit; add v2 instead.
+name: ttv_gates
+version: 1
+status: current
+used_by: [ttv-tess-toi-2026-11-26]
+statistic: >-
+  Transit mid-times measured with a fixed trapezoid template (quadratic local baseline, exposure-integrated).
+  Outlier rule before any fit: drop times with error > 5x the median, then up to 3 passes dropping single times
+  > 5 robust sigma from the straight line. delta-chi2 = chi2(straight line) - chi2(line + best sinusoid, TTV periods
+  2.05P .. 2x span) or - chi2(quadratic). Each star's errors are scaled by beta = sqrt(max(1, median reduced chi2
+  of its own noise-baseline fakes)); "_cal" = delta-chi2 / beta^2.
+noise_baseline: >-
+  The planet's own fitted transit shape injected into its own light curve at 6 other orbital phases
+  (0.2, 0.3, 0.4, 0.6, 0.7, 0.8; real transits of every TOI on the star masked), timed with identical code.
+  1,634 fake series on 343 planets. beta for each fake is computed leaving that fake out.
+cutoffs:
+  dchi2_sin_cal: 430.195     # maximum over the 1,634 fakes (99th percentile 33.0, median 10.6)
+  dchi2_quad_cal: 119.420    # maximum over the 1,634 fakes (99th percentile 8.6)
+  own_ratio: 5.0             # wobble (or quadratic term) > 5x the largest fitted to the star's own fakes (step 8 rule)
+  spot_r: 0.5                # |correlation(timing shift, transit depth)| below this
+min_transits: 8
+min_fakes: 3
+source: /mnt/project-files/discovery-tess-planets/ttv/data/null_calibration.json

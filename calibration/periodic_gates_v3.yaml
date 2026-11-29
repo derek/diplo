@@ -1,0 +1,33 @@
+# Periodic-transit triage gates, version 3: v2 with the detection statistic and cutoff actually used in run 3 (K dwarfs).
+# FROZEN once registered. Never edit; add v3 instead.
+name: periodic_gates
+version: 3
+status: current for K dwarfs (run 3); v2 stays current for SDE-based M-dwarf searches
+sample: K-dwarfs (4,557 TESS-SPOC stars, Teff 3900-5200 K, d < 150 pc, >= 10 sectors)
+changes_from_v2:
+  - "G0_stat uses the dip/bump ratio instead of SDE: SDE broke on active K dwarfs (its noise estimate fell to ~0, values up to 1e12 in both real and null runs)."
+  - "Cutoff 37.2 = maximum bump/dip ratio of the upside-down null over all 4,557 stars (fair-clipped null v2 maximum: 36.7). Source: searches/kdwarf-planet-search-2026-11-26/data/headline_numbers.txt."
+changes_from_v1:
+  - "Known-object match tries every ratio n/m with n, m <= 10 (run 3 found TOI 409.01 at 5x its period slipping through)."
+  - "New first gate G0_stat: search statistic above the inverted-light-curve null (SDE 9 was far too low; ~26 for a 0.1% false-alarm rate over 4,028 stars). Re-derive for each new sample and record the number here in a new version."
+  - "New gate G1b_consistency: median / mean single-transit depth > 0.5 (signals built from a few glitches give 0.1-0.46)."
+  - "Odd/even errors must come from the scatter of individual transit depths (field oe_sig_scatter), not white-noise errors."
+known_object_match:
+  max_n_m: 10
+  tolerance: 0.003
+gates:
+  - {id: G0_stat,   label: "G0 dip/bump ratio above null max", field: dip_bump_ratio, op: ">", cut: 37.2}
+  - {id: G0b_known, label: "G0b not TOI/CTOI/known planet"}
+  - {id: G0b_tce,   label: "G0b not SPOC TCE"}
+  - {id: G1_depth,  label: "G1 depth>0",                 field: depth,          op: ">",  cut: 0}
+  - {id: G1_snr,    label: "G1 SNR>7",                   field: snr,            op: ">",  cut: 7}
+  - {id: G1_oe,     label: "G1 odd-even<3sig (scatter errors)", field: oe_sig_scatter, op: "<", cut: 3}
+  - {id: G1_sec,    label: "G1 secondary<3sig",          field: sec_sig,        op: "<",  cut: 3}
+  - {id: G1_oot,    label: "G1 OOT chi2<3",              field: oot_chi2,       op: "<",  cut: 3}
+  - {id: G1_rot,    label: "G1 not rotation",            rot_tolerance: 0.01, rot_min_power: 0.05}
+  - {id: G1_single, label: "G1 no single event>30%",     field: max_ev_frac,    op: "<",  cut: 0.3}
+  - {id: G1b_consistency, label: "G1b median/mean transit depth>0.5", field: depth_med_over_mean, op: ">", cut: 0.5}
+  - {id: G1_seasons,label: "G1 >=2 seasons, each SNR>2", min_seasons: 2, cut: 2}
+  - {id: G2_ntr,    label: "G2 >=3 transits",            field: ntr,            op: ">=", cut: 3}
+  - {id: G3_size,   label: "G3 Rp<8 Re",                 field: rp_re,          op: "<",  cut: 8}
+  - {id: G4_dur,    label: "G4 duration ratio 0.25-2",   field: dur_ratio,      op: "between", cut: [0.25, 2.0]}

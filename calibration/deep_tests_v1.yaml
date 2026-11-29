@@ -1,0 +1,27 @@
+# Deep (expensive) tests, version 1: cutoffs for the shared toolkit's tools/transit deep tests.
+# Values follow what runs 1-3, the paper run and the single-transit run actually used (process guide step 7).
+# FROZEN once registered. Never edit; add v2 instead.
+name: deep_tests
+version: 1
+status: current
+pixels:
+  radius_arcsec: 60          # every Gaia star this close is tried as the host
+  cutout_size: 15            # TESScut pixels
+  min_detection_dchi2: 25    # dip must be seen in the difference images (vs no dip) to be located at all
+  min_dchi2_others: 9        # every other star must fit worse than the target by more than this
+  scene_radius_arcsec: 160   # Gaia stars used to register each image (whole 15x15 cutout)
+  scene_gmax: 19             # ... down to this G magnitude (plus the target)
+  max_registration_shift_pix: 1.0  # a sector whose image sits > 1 px from its WCS is skipped
+density_match:
+  max_sigma: 3               # transit-fit density within 3 sigma of the measured star
+  max_b: 0.9                 # and not grazing
+shape:
+  min_dchi2_large_k: 9       # bigger objects (k >= 0.3, any dilution and grazing angle) fit worse by > 9
+  min_v_minus_flat: 0        # a flat-bottomed transit fits at least as well as a V
+  fail_large_k_at_or_below: 0  # FAIL only if a big body (k >= 0.3) fits as well as or better than the best fit,
+                               # or a V fits better than a flat bottom. Between 0 and 9 the light curve is too
+                               # noisy to tell: UNMEASURED (still blocks a pass).
+triceratops:
+  validate_below: 0.015      # FPP below this validates; above it means "needs more evidence", not "ruled out"
+kill_tests: [pixel.host, stellar.density_match, shape.radius_ratio, vet.leo]
+validate_tests: [fpp.triceratops]

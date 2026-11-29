@@ -1,0 +1,34 @@
+# Circumbinary "corrected clock" search (tools/transit/circumbinary.py), gates v1.
+# Frozen once registered: never edit; add v2.
+#
+# What was set when (2026-11-26/27, searches/circumbinary-method-2026-11-26/):
+#   - K0, C_ntr, C_depth, C_consistency, C_missing, C_phase and the two passage-count classes of C_stat
+#     (3-4 passages, 5 or more): before any real or upside-down light curve was searched.
+#   - C_single: its measure (excess over the share a passage's length and noise entitle it to) was
+#     chosen on synthetic light curves, before the null.
+#   - C_seen: added after the first upside-down pass. The strongest null signals were two big
+#     brightenings plus an empty third passage; three passages are not three sightings.
+#   - K1: added after the first real pass, which re-found strictly periodic signals that NASA's
+#     pipeline already lists (a second eclipsing binary in a quadruple, blended binaries).
+#   Every gate was applied to the upside-down run and the real run identically, and the cutoffs
+#   below were re-derived after each addition (they did not move).
+#   - C_stat: strict maximum of the upside-down (null) run of the same search on the same 282
+#     eclipsing binaries, over signals passing every other gate, rounded up to 0.01.
+#       3-4 passages: 51.69 (TIC 238196979, P = 59.68 d; flare-like brightenings seen upside down)
+#       5+  passages: 19.37 (TIC 260128333, P = 184.46 d)
+#     Source: searches/circumbinary-method-2026-11-26/data/numbers.json ("null_max", "cut").
+# Known limits: needs 3 passages; flares turn into fake dips in the upside-down run, which makes the
+# 3-4 passage cutoff very high; upside-down runs understate dips caused by spots and eclipse leftovers.
+name: circumbinary_gates
+version: 1
+gates:
+  - {id: K0, kind: not_known, field: host, label: star not already a TOI/CTOI host}
+  - {id: K1, kind: not_tce_multiple, field: tce_periods, max_multiple: 10, step: 0.5, tolerance: 0.003, label: 'not a strictly periodic signal at a whole or half multiple (0.5-10 x) of the period of a SPOC TCE on this star'}
+  - {id: C_ntr, field: ntr, op: '>=', cut: 3, label: at least 3 passages in the data}
+  - {id: C_seen, field: n_seen, op: '>=', cut: 3, label: "at least 3 passages each show their own dip of 3 sigma or more"}
+  - {id: C_depth, field: depth, op: between, cut: [0, 0.05], label: dip between 0 and 5% deep}
+  - {id: C_single, field: max_ev_excess, op: <, cut: 0.2, label: no single passage carries 20 points more of the signal than its length and noise entitle it to}
+  - {id: C_consistency, field: depth_med_over_mean, op: '>', cut: 0.5, label: median / mean passage depth above 0.5}
+  - {id: C_missing, field: frac_missing, op: <=, cut: 0.34, label: at most a third of predicted passages show no dip}
+  - {id: C_phase, field: phase_spread, op: '>', cut: 0.2, label: crossings spread over the binary's cycle (not the binary's own eclipse leftovers)}
+  - {id: C_stat, field: snr, op: '>', cut_by_ntr: [[3, 51.7], [5, 19.38]], label: 'combined signal above the upside-down null of the 282 binaries, per class of passage count'}

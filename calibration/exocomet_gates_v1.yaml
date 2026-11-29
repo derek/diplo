@@ -1,0 +1,23 @@
+# Exocomet (asymmetric single-dip) search, gates v1. Frozen once registered: never edit; add v2.
+# Set 2026-11-26 before the real sample was examined, except where noted. Source of the SES cutoff:
+# upside-down null run of the same search on the same 12,351 A/F stars (see searches/exocomets-2026-11-26/).
+comet:
+  metrics_ses_min: 6.5        # events below this are not measured further
+  common_mode_win_d: 0.5      # C1: other stars' events (SES>=5) on the same sector+camera within +-0.5 d
+  common_mode_p_min: 0.01     # C1: Poisson p of that many coincidences must be >= 0.01
+  coverage_min: 0.6           # C2: >= 60% of 30-min bins filled in the day before and the day after
+  edge_min_d: 0.5             # C3: >= 0.5 d from a sector edge or a gap > 0.5 d
+  desat_min_d: 0.25           # C4: no momentum dump within 0.25 d of the dip's start
+  flag_frac_max: 0.1          # C4: <= 10% of cadences in the dip flagged (pointing, scattered light...)
+  bkg_z_max: 4                # C5: background shift during the dip < 4x scatter of dip-length averages
+  cen_z_max: 5                # C6: centroid shift < 5x scatter of dip-length averages
+  sap_ratio: [0.5, 2.0]       # C7: dip also in the raw SAP flux (SAP/PDC, crowding-corrected)
+  bump_sig_max: 5             # C8: no upward spike (flare) > 5 sigma within 1 d
+  depth_max: 0.05             # P1: depth <= 5% (comet dips seen so far: 0.03%-20%; RZ Psc up to 20% is a K star)
+  dchi2_rev_min: 9            # S1: comet shape beats its own time-reverse by dchi2 >= 9 (sharp ingress, slow egress)
+  repeat_ses_frac: 0.5        # R1: other dips on the same star with the same shape and >= 50% of this SES...
+  repeat_max: 1               # R1: ... at most 1 (a train of similar dips is an eclipsing binary, not a comet).
+                              # Added after the first combined real+null pass: an eclipsing A star (HIP 101260)
+                              # passed every other gate. Applied to the null run identically.
+  ses_min: 52.1               # detection cutoff = maximum SES of the upside-down null after all gates (52.06,
+                              # TIC 231061242 s3, a flipped flare). Conservative: flipped flares look comet-shaped.

@@ -1,0 +1,28 @@
+# Noise test for a signal whose ephemeris was made public BEFORE the data it is tested on (tools/transit/prereg.py).
+# FROZEN once registered. Never edit; add v2 instead.
+name: prereg_null
+version: 1
+status: current
+motivated_by: TIC 4206066 (Duet, TTC-0008; TOI-7930.01 and .02)
+why: "The whole-range upside-down null (best fake dip at ANY period) is the right bar for a blind search, where
+  thousands of periods are tried. A signal whose period and transit times were publicly fixed before the data
+  existed has no look-elsewhere: only one ephemeris is tested. This test asks the narrower question: on data taken
+  after the prediction, is the dip at the predicted times stronger than every fake dip at the same period and
+  duration, at other phases of the real light curve and at all phases of the same light curve turned upside down?
+  It adds to the whole-range null and never replaces it for blind finds. Prompted by Duet (Derek chose to add it,
+  28 Nov 2026), so Duet's result is reported under both rules and no verdict moves on this test until data newer
+  than the rule (the Sector 110 2-minute light curve) agrees."
+eligibility:
+  # The prediction must be a dated public record (DOI, ExoFOP upload, TOI alert) made before the first point used.
+  # Only points taken after that date are used: the data the period was chosen from are not an independent test.
+  requires_public_record: true
+statistic:
+  # box statistic: mean drop inside a box of the transit duration / (robust scatter / sqrt(points in box))
+  phase_step_durations: 1.0     # null phases are one transit duration apart (independent boxes)
+  exclude_durations: 1.5        # null boxes keep this many durations away from the predicted dips (real copy only)
+cutoffs:
+  min_transits: 2               # fewer predicted dips with data: not measured
+  min_points_in_transit: 10     # fewer points inside the predicted dips: not measured
+  min_null_draws: 40            # fewer null boxes: not measured (the maximum of a handful means little)
+  min_snr: 3.0                  # and the predicted dip must also be at least this strong
+  # pass = box S/N at the predicted times above the largest null box S/N AND at least min_snr

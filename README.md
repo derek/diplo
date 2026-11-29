@@ -11,7 +11,17 @@ whether a dip in a star's brightness looks like a planet passing in front of it.
 public data and writes a plain-language report.
 
 It is the vetting toolkit of [Transit Trials](https://derek.io/transit-trials/), packaged so that anyone can
-run it on their own computer. **It is being built now (28 Nov 2026); it is not ready to use yet.**
+run it on their own computer. **Version 0.1.0rc1 is a release candidate (29 Nov 2026): try it, but expect changes.**
+
+## Install
+
+```
+pip install diplo==0.1.0rc1     # Python 3.10 or newer; about 1 GB of scientific packages
+diplo-setup                     # one-time fix for TRICERATOPS's pytransit on numpy 2
+```
+
+Downloads are kept in `~/.cache/diplo` and `~/.cache/lccache` (set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them).
+Full install notes: [docs/STANDALONE.md](docs/STANDALONE.md).
 
 ## What you will get
 
@@ -35,10 +45,10 @@ A folder per star with:
 
 | Step | What | State |
 | --- | --- | --- |
-| 1 | Installable package, frozen cutoff files shipped inside it | in progress |
-| 2 | The `diplo` command and the automatic tier | next |
-| 3 | Slow real-star check that results are unchanged | next |
-| 4 | Downloads kept in a folder on your own computer | planned |
+| 1 | Installable package, frozen cutoff files shipped inside it | done (0.1.0rc1) |
+| 2 | The `diplo` command and the automatic tier | done (0.1.0rc1) |
+| 3 | Slow real-star check that results are unchanged | under review in Transit Trials |
+| 4 | Downloads kept in a folder on your own computer | first version in 0.1.0rc1; one copy of the download code next |
 | 5 | Guide and a worked example with its expected answer | planned |
 
 Later: `diplo selftest`, `diplo inject` (planting fake planets to see what a search would miss), our own
@@ -46,10 +56,14 @@ photometry from the raw images, `diplo timing` (eclipse timing for triple stars)
 
 ## Where the code is
 
-Until step 5 the code lives in [derek/transit-trials](https://github.com/derek/transit-trials) (`tools/transit`,
-with the frozen cutoffs in `calibration/`), where every change has to pass that project's tests and its
-"never get worse" scorecard. It moves here once it is stable. How the toolkit works:
+This release candidate is a copy of the toolkit in [derek/transit-trials](https://github.com/derek/transit-trials)
+(`tools/transit`, with the frozen cutoffs in `calibration/`), where every change still has to pass that project's
+tests and its "never get worse" scorecard. Transit Trials switches to installing DIPLO only once both give
+exactly the same results on every test star and every existing case. How the toolkit works:
 [docs/TOOLKIT.md](https://github.com/derek/transit-trials/blob/main/docs/TOOLKIT.md) in that repo.
+
+Known limits in 0.1.0rc1: it reads NASA's SPOC and TESS-SPOC light curves only (stars with only QLP light curves
+come out "not found"), and its automatic tier can sit below a hand-checked tier (no own photometry yet).
 
 ## Rules it follows
 

@@ -1,0 +1,18 @@
+# Hipparcos-Gaia proper-motion anomaly for survivors, version 1.
+# FROZEN once registered. Never edit; add v2 instead.
+#
+# In plain words: Hipparcos measured how bright stars move across the sky around 1991, Gaia around 2016. If the
+# star's motion changed between the two, something unseen is tugging it: a companion on an orbit of years.
+# A heavy companion (another star) could also be what makes or dilutes the dip. Only Hipparcos stars (roughly
+# V < 11) have it. INFORMATION ONLY in v1: outcome 'info', extra.flag True / False / None (not measured).
+name: pma
+version: 1
+status: current
+mode: info_only
+source: "Kervella et al. 2022, A&A 657, A7 (VizieR J/A+A/657/A7/tablea1) via lccache.kervella_pma"
+checks:
+  pm_anomaly:
+    test: gaia.pm_anomaly
+    rule: "flag if snrPMaH2EG3b > snr_cut (the catalogue's own binary flag BinH2EG3b uses 3)"
+    snr_cut: 3
+    note: "M23au / M25au (companion mass if it orbits at 3 or 5 au, Jupiter masses) are reported, not judged"

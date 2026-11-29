@@ -1,0 +1,15 @@
+# Crumbling (disintegrating) planet search, gates v1. Frozen once registered: never edit; add v2.
+# Sample: 1,795 K dwarfs from planet run 3 with Tmag < 11 and >= 10 TESS sectors. Search 0.33-3 d.
+crumble:
+  ratio_min: 4.33           # G0: dip/bump ratio above the upside-down null maximum (4.326, TIC 240181989; next 2.14)
+  secondary_sigma_max: 3    # G1: no eclipse at phase 0.5 (> 3 sigma means an eclipsing binary)
+  oot_chi2r_max: 10         # G1: fold flat outside the dip. Looser than planet runs (3) because crumbling
+                            #     planets have forward-scattering bumps and leading tails; BD+05 4868 Ab gives 4.5
+  single_share_max: 0.3     # G1: no single transit gives >= 30% of the signal's SNR^2 (same as the planet runs).
+                            #     Added after the first pass: all 13 stars that passed the other gates were
+                            #     single deep events folded at many periods. BD+05 4868 Ab gives 0.11.
+  n_tr_min: 3               # G2
+  depth_max: 0.03           # G3: mean depth <= 3% (known crumbling planets 0.1-2%)
+  dur_ratio: [0.25, 3.0]    # G4: duration / expected for this star (tails lengthen the dip: upper end 3, not 2)
+  var_chi2r_min: 3          # class 'variable' if transit-to-transit or sector-to-sector depth chi2/dof > 3
+  tail_sigma_min: 3         #   ... or a trailing tail after egress > 3 sigma

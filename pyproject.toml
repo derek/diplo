@@ -1,0 +1,55 @@
+# Packaging for DIPLO (working name: Dip Investigation Pipeline for Light-curve Observations), the
+# project's transit-vetting toolkit as a stand-alone download. Plan: docs/STANDALONE.md.
+#
+#   pip install "git+https://github.com/derek/transit-trials"
+#
+# The code stays in tools/ and is tested here like every other change; the frozen cutoff files in
+# calibration/ are shipped inside the package, unchanged, as transit/_calibration (transit/paths.py).
+# The project's own runs keep using requirements.lock; this file does not change them.
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "diplo"
+dynamic = ["version"]
+description = "Transit vetting toolkit from the Transit Trials project: search a TESS star for repeating dips and run the vetting tests"
+readme = "docs/STANDALONE.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy", "scipy", "pandas", "pyarrow", "astropy", "astroquery", "numba", "wotan",
+    "batman-package", "emcee", "matplotlib", "requests", "pyyaml",
+    "setuptools<81",   # batman imports distutils (3.12+ only via setuptools); pytransit needs pkg_resources
+    "triceratops",     # false-positive score, run on every signal not already ruled out
+]
+
+[project.optional-dependencies]
+leo = ["leo-vetter"]   # second-opinion vetter; without it that test is "not measured"
+test = ["pytest"]
+
+[project.scripts]
+diplo = "transit.cli:main"
+# TRICERATOPS pins an old pytransit that does not import under numpy 2; run once after installing.
+diplo-setup = "transit.fix_pytransit:main"
+
+[project.urls]
+Homepage = "https://github.com/derek/diplo"
+Project = "https://derek.io/transit-trials/"
+Source = "https://github.com/derek/transit-trials"
+
+[tool.hatch.version]
+path = "tools/transit/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tools/transit"]
+only-include = ["tools/transit", "tools/gates.py", "tools/vetting_gates.py", "tools/lccache.py"]
+sources = ["tools"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"calibration" = "transit/_calibration"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["pyproject.toml", "LICENSE", "docs/STANDALONE.md", "tools/transit", "tools/gates.py",
+                "tools/vetting_gates.py", "tools/lccache.py", "calibration"]

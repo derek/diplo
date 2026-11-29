@@ -1,0 +1,38 @@
+# Single-dip gates, version 2: the v1 gates of the single-transit run as a structured file the
+# shared toolkit (tools/transit/sgates.py) reads, with two MEASUREMENT fixes (no cutoff loosened):
+#   C10 quiet star: the dip itself is left out of the scatter (a deep real dip failed its own star as "not quiet");
+#   C8 nearby bump: bin noise from the measured scatter of 30-min averages, not white noise.
+# The SES cutoff is re-derived from the upside-down null with these gates (see `ses_null` below).
+# FROZEN once registered. Never edit; add v3 instead.
+name: single_transit_gates
+version: 2
+status: current
+changes_from_v1:
+  - "Structured gate list read by tools/transit/sgates.py (v1 was a text record of gatelib.py)."
+  - "C10 leaves out +-1 duration around the dip; C8 uses red-noise bin errors (tools/transit/single.py)."
+  - "SES cutoff re-derived from the null with the v2 measurements per duration class (2-4 h: 30.93, as v1; 6 h and longer: 11.03)."
+gates:
+  - {id: K0,  test: novelty.known_object, kind: not_known, field: host,      label: "star not a TOI/CTOI host"}
+  - {id: K1,  test: novelty.spoc_tce,     kind: not_known, field: tce_epoch, label: "no SPOC TCE transit within 0.3 d"}
+  - {id: C0,  test: single.metrics,       kind: computed,  label: "metrics computed"}
+  - {id: C1,  test: single.common_mode,   field: cm_p,       op: ">=", cut: 0.01}
+  - {id: C2,  test: single.coverage,      field: cov_score,  op: ">=", cut: 1.0}      # min(cov_in/0.7, cov_L/0.6, cov_R/0.6)
+  - {id: C3,  test: single.edge,          field: edge_d,     op: ">=", cut: 0.5}
+  - {id: C4,  test: single.quality_flags, field: n_badflag,  op: "==", cut: 0}
+  - {id: C5,  test: single.background,    field: bkg_z,      op: "abs<", cut: 4}
+  - {id: C6,  test: single.centroid,      field: cen_z,      op: "<",  cut: 5}
+  - {id: C7,  test: single.symmetry,      field: asym_z,     op: "<",  cut: 3}
+  - {id: C8,  test: single.bump,          kind: flag, field: flare_n, cut: 0, label: "no bump (2 bins >4 sig or 1 >6 sig) within 1 d"}
+  - {id: C10, test: single.quiet_star,    field: var_ratio,  op: "<",  cut: 2.5}
+  - {id: C9,  test: single.local_depth,   field: dep_z,      op: ">=", cut: 5}
+  - {id: P1,  test: vet.size,             field: rp_re,      op: "<",  cut: 24}
+  - {id: P2,  test: vet.duration,         field: pmin,       op: "<",  cut: 3000}
+  - {id: A1,  test: single.asteroid,      kind: asteroid,    label: "no known asteroid V<=19 within 3' (SkyBoT VOTable, C57; geocentric 20' fallback)"}
+  - {id: SES, test: search.ses,           kind: ses_by_duration, cuts: [[0, 30.93], [6, 11.03]]}   # [min duration (h), SES must exceed]
+ses_null:
+  rule: "SES must exceed the maximum SES of the upside-down null after ALL other gates (incl. A1), separately for each duration class"
+  sample: "single-transit run, 12,820 Sun-like dwarfs (cases/TIC193980106/data/targets.csv); null events re-gated with v2 code"
+  short_2_to_4h: {cut: 30.93, null_max_event: "TIC 344319320 BTJD 1388.38, 2 h, SES 30.93 (same as v1)"}
+  long_6h_plus: {cut: 11.03, null_max_event: "TIC 395737678 BTJD 2358.81, 15 h, SES 11.03; every long null event with SES 11.03-60 is removed by a gate or a known asteroid"}
+  why_two_classes: "Asteroid crossings, which dominate the null, make dips of 2-4 h. Long (>= 6 h) null dips that survive the gates are far weaker, so one cutoff set by the short ones threw away most long real dips. Two classes double the look-elsewhere count; each cutoff still sits above its own null maximum."
+  source: "searches/toolkit-validation-2026-11-26 (data/single_events.csv, single_events_long.csv, single_a1.csv, single_a1_long.csv)"

@@ -1,0 +1,41 @@
+# Kepler and K2 light curves as a second look at a survivor, version 2 (tools/transit/kepler.py).
+# INFORMATION ONLY: every check has outcome 'info'; nothing here can change a verdict.
+# FROZEN once registered. Never edit; add v3 instead.
+name: kepler
+version: 2
+status: current
+why: "Data-sources plan step 7 (docs/DATA_SOURCES.md). Kepler (2009-2013) and K2 (2014-2018) watched a few % of
+  TESS stars with 4 arcsec pixels (TESS: 21). The same dips seen years earlier at the same depth support an
+  on-target signal; a much shallower dip in Kepler's sharper pixels points to a neighbour; a second dip half an
+  orbit later, or alternating depths, points to an eclipsing pair. Cutoffs are conventional round numbers, not
+  tuned: this version only shows the numbers."
+changes_from_v1: "Version 1 flagged most bright real planets when run on the 144 settled Kepler-field TOIs
+  (searches/kepler-check-2026-11-27, numbers_v1.md: alternating depths 65 of 100 planets, second dip 16 of 100).
+  At Kepler's precision a 1-2% depth difference from instrument effects is already many sigma, a hot giant
+  planet's own eclipse is real but tiny, and a box over the whole dip reads shallower than TESS's fitted depth.
+  Version 2 adds core_frac, min_frac_of_primary and min_frac. These were chosen after seeing that run; both runs
+  are reported."
+search:
+  period_range_frac: 0.002     # look for the TESS period within +-0.2% (the TESS period drifts over the years in between)
+  phase_step_frac: 0.25        # phase grid step, as a fraction of the transit duration
+  detrend_window_durations: 3  # running-median window = 3 transit durations ...
+  detrend_window_min_days: 0.75  # ... but at least this long
+  min_points_in_transit: 20    # fewer good Kepler points in the dips: not measured
+checks:
+  transit:
+    test: kepler.transit
+    detect_snr: 7              # a dip this strong counts as seen
+    core_frac: 0.5             # depth = mean of the middle half of the dip, comparable to TESS's fitted depth
+    expect_snr_for_missing: 10 # flag "missing" only if TESS's depth would have given at least this S/N in Kepler ...
+    missing_snr: 5             # ... and Kepler's best dip is weaker than this
+    depth_ratio_low: 0.5       # flag if Kepler's depth is below half of TESS's ...
+    sigma: 3                   # ... by more than 3 sigma
+  secondary:
+    test: kepler.secondary
+    snr: 5                     # a dip at phase 0.5 this strong ...
+    min_frac_of_primary: 0.05  # ... and at least 5% of the main dip's depth is flagged (a hot giant planet's own
+                               # eclipse is about 1% of its transit, and Kepler sees it, e.g. HAT-P-7)
+  odd_even:
+    test: kepler.odd_even
+    sigma: 3                   # odd and even dips differing by more than this ...
+    min_frac: 0.1              # ... and by more than 10% of their depth are flagged

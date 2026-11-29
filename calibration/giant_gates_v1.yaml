@@ -1,0 +1,30 @@
+# Giant-planet triage gates, version 1: periodic_gates_v6 with the size gate replaced.
+# FROZEN once registered. Never edit; add giant_gates_v2 instead.
+name: giant_gates
+version: 1
+status: "current for giant-sized repeating dips (8-22.4 Earth radii if on the target) from 2026-11-27. periodic_gates_v6 stays the gate set for everything else; a signal is judged by one set or the other by its size, never both."
+why: "periodic_gates v1-v6 reject anything over 8 Earth radii (G3_size). The limit came from the small-planet searches (planet run 2, 25 Nov), where a dip that big almost always means two stars eclipsing each other and a real giant planet is already a NASA TOI. The Gaia DR3 transit-candidate check (searches/gaia-transit-candidates-2026-11-27) found two giant-sized dips that NASA never listed and that failed nothing but G3, so giant planets need their own gate set instead of a looser small-planet limit (Derek, 27 Nov)."
+changes_from_periodic_gates_v6:
+  - "G3_size: planet size must be between 8 and 22.4 Earth radii (2.05 Jupiter radii) instead of under 8. The upper end is physical, not tuned: the largest known transiting planets are about 2 Jupiter radii (very hot, inflated hot Jupiters), so anything bigger on the target is a star. Fixed before scoring on any answer key (lesson 19)."
+  - "Size alone cannot tell a giant planet from a brown dwarf or a very small star (all about 1 Jupiter radius). Passing these gates makes a giant-sized signal a candidate for the deep tests (pixels, star density, shape, LEO-Vetter, TRICERATOPS, egg-shape) and, in the end, radial velocities; it never makes it a planet."
+  - "Every other gate and cutoff is copied unchanged from periodic_gates_v6, including the null-derived G0_stat, which each search must re-derive on its own sample."
+known_object_match:
+  max_n_m: 10
+  tolerance: 0.003
+gates:
+  - {id: G0_stat,   label: "G0 search statistic above null", field: sde,   op: ">",  cut_by: {key: search_mode, cuts: {semi: 12.0, coherent: 14.86}}}
+  - {id: G0b_known, label: "G0b not TOI/CTOI/known planet"}
+  - {id: G0b_tce,   label: "G0b not SPOC TCE"}
+  - {id: G1_depth,  label: "G1 depth>0",                 field: depth,          op: ">",  cut: 0}
+  - {id: G1_snr,    label: "G1 SNR>7",                   field: snr,            op: ">",  cut: 7}
+  - {id: G1_oe,     label: "G1 odd-even<3sig (scatter errors)", field: oe_sig_scatter, op: "<", cut: 3}
+  - {id: G1_sec,    label: "G1 secondary<3sig",          field: sec_sig,        op: "<",  cut: 3}
+  - {id: G1_oot,    label: "G1 OOT chi2<3",              field: oot_chi2,       op: "<",  cut: 3}
+  - {id: G1_rot,    label: "G1 not rotation",            rot_tolerance: 0.01, rot_min_power: 0.05}
+  - {id: G1_echo,   label: "G1 not a starspot echo (n x or 1/n x spin)", multiples: [3, 25], fractions: [3, 4], tolerance: 0.0005, min_power: 0.05}
+  - {id: G1_single, label: "G1 no single event>max(30%,1.5/N)", field: max_ev_frac, op: "<",  cut: 0.3, cut_per_transit: 1.5}
+  - {id: G1b_consistency, label: "G1b median/mean transit depth>0.5", field: depth_med_over_mean, op: ">", cut: 0.5}
+  - {id: G1_seasons,label: "G1 >=2 seasons, each SNR>2", min_seasons: 2, cut: 2}
+  - {id: G2_ntr,    label: "G2 >=3 transits",            field: ntr,            op: ">=", cut: 3}
+  - {id: G3_size,   label: "G3 giant size 8-22.4 Re",    field: rp_re,          op: "between", cut: [8.0, 22.4]}
+  - {id: G4_dur,    label: "G4 duration ratio 0.25-2",   field: dur_ratio,      op: "between", cut: [0.25, 2.0]}

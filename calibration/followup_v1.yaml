@@ -1,0 +1,18 @@
+# Amateur follow-up selection, version 1 (2026-11-26, T16 study thread).
+# Selection, not a gate: it chooses which stars a batch looks at and labels survivors; it never rules a signal out.
+# S/N model: ExoClock III (Kokori et al. 2023, arXiv 2209.09673) eqs. C5-C7, see tools/transit/followup.py.
+# FROZEN. Never edit; add v2 instead.
+name: followup
+version: 1
+status: current
+stars:                         # before the search
+  tmag_max: 12.5               # TESS mag; roughly V 13 for Sun-like stars
+  dec_min_northern: -30        # deg; only applied when selecting for northern observers
+signal:                        # after the search, info only
+  depth_min_ppm: 3000          # about 3 mmag
+  dur_max_h: 6                 # full dip plus 1 h each side must fit in one night
+  snr_min: 6                   # ExoClock scheduler's target S/N for one transit
+  ref_aperture_inch: 12        # 0.3 m, a typical well-equipped amateur
+  x_detrend: 0.85              # ExoClock x-factor for airmass detrending
+  oot_hours: 2                 # one hour before and one after the transit
+r_minus_t: 0.5                 # approximate R_C - TESS mag for Sun-like colours

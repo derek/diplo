@@ -1,0 +1,50 @@
+# Gaia DR3 companion and variability flags for survivors of the shared toolkit, version 1.
+# FROZEN once registered. Never edit; add v2 instead.
+#
+# In plain words: Gaia measured almost every star TESS looks at. Some of its numbers hint that a "star" is
+# really two stars (a wobble, a blurred double image, a measured orbit) or that it varies on its own. These
+# flags are INFORMATION ONLY in version 1: they are shown on every survivor's report and written to the
+# verdicts table, but they never rule a candidate out and never count as a pass. Promoting one to a kill test
+# needs a new version validated on the settled-TOI answer key (planet loss <= 2% on held-out stars) and the
+# never-get-worse scorecard.
+name: gaia_flags
+version: 1
+status: current
+mode: info_only           # every check is recorded with outcome 'info'; extra.flag says flagged / not flagged
+source: "Gaia DR3 via the shared cache (lccache.gaia_for_tic, gaia_table, gaia_eb_cone); ARI Heidelberg TAP"
+flags:
+  ruwe:
+    test: gaia.ruwe
+    column: ruwe
+    flag_above: 1.5754     # dev-half cut from searches/vetting-tests-2026-11-26 (code/write_verdicts.py N4b_ruwe)
+    held_out: "planet loss 1.9-4.4% (numbers.md N4b_ruwe): too high for a kill test"
+  ipd_multi_peak:
+    test: gaia.ipd_multi_peak
+    column: ipd_frac_multi_peak
+    flag_above: 16         # percent of scans with a double-peaked image (N4c, same study)
+    held_out: "planet loss 1.9-3.0% (numbers.md N4c)"
+  ipd_harmonic:
+    test: gaia.ipd_harmonic
+    column: ipd_gof_harmonic_amplitude
+    flag_above: 0.0937     # image shape changes with scan angle: an unresolved pair (N4d, same study)
+    held_out: "planet loss 1.8-1.9% (numbers.md N4d)"
+  nss_orbit:
+    test: gaia.companion
+    rule: "flag if non_single_star > 0; look up nss_two_body_orbit and nss_acceleration_astro"
+    period_match_ratios: [1, 2, 0.5]   # orbit period / transit period
+    period_match_tolerance: 0.01       # fractional, or 3 x period_error if larger
+    note: "An SB1/EB orbit at the transit period is how TOI-7761.01 was ruled out by hand (PR #22). Not yet scored on the answer key."
+  eb_target:
+    test: gaia.eb_target
+    rule: "flag if the target itself is in vari_eclipsing_binary at period ratio 1, 2 or 1/2 within 0.5%"
+    ratios: [1, 2, 0.5]
+    tolerance: 0.005
+  eb_neighbour:
+    test: gaia.eb_neighbour
+    rule: "vetting_gates_v1 gaia_eb_neighbour, run here as information (it is validated, but not yet a deep-stage kill test)"
+  rv_scatter:
+    test: gaia.rv_epoch_scatter
+    rule: "vetting_gates_v1 gaia_rv_scatter, run here as information"
+  variability:
+    test: gaia.variability
+    rule: "Gaia DR3 vari_classifier_result best class, shown when phot_variable_flag == VARIABLE"

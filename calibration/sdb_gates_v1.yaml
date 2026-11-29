@@ -1,0 +1,13 @@
+# Hot-subdwarf periodic short-dip gates, version 1: as used in the hot-subdwarf search, 2026-11-27
+# (searches/hot-subdwarfs-2026-11-27/). FROZEN. Never edit; add v2 instead.
+name: sdb_gates
+version: 1
+status: current
+used_by: [hot-subdwarfs-culpan22-known-g145-2min]
+search: "FFA (riptide-ffa 0.2.7), P 0.05-5 d (peaks 0.053-4.7 d), 2-min SPOC PDCSAP, points capped at +-8 sigma, 4-sigma upward clip, 6-h running median; star M 0.47 Msun, R 0.20 Rsun"
+gates:
+  S1: "box length >= 0.9 x max(2, 8.4 P^(1/3)) min and <= min(84 P^(1/3) min, 25% of the period)"
+  S0r: "dip/bump ratio (summed S/N^2 real / upside-down at the same period) > 3"
+  S2: ">= 2 sectors and no sector > 60% of the summed S/N^2 (one sector = unmeasured)"
+  S0: "SDE (running median/MAD in log P) > 1354.10 = maximum of the upside-down run after S1-S2 (32 null peaks, 1,140 stars); set by the flipped 0.2666-d, +-20% wave of the known variable EC 21049-5649 (VSX DDE 98); next-highest null peak 227.24"
+  SES: "single dips (4-128 min boxes, depth <= 120%, >= 2 points): SES > 727.74 = upside-down maximum"

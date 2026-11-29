@@ -1,0 +1,31 @@
+# Kepler and K2 light curves as a second look at a survivor, version 1 (tools/transit/kepler.py).
+# INFORMATION ONLY: every check has outcome 'info'; nothing here can change a verdict.
+# FROZEN once registered. Never edit; add v2 instead.
+name: kepler
+version: 1
+status: current
+why: "Data-sources plan step 7 (docs/DATA_SOURCES.md). Kepler (2009-2013) and K2 (2014-2018) watched a few % of
+  TESS stars with 4 arcsec pixels (TESS: 21). The same dips seen years earlier at the same depth support an
+  on-target signal; a much shallower dip in Kepler's sharper pixels points to a neighbour; a second dip half an
+  orbit later, or alternating depths, points to an eclipsing pair. Cutoffs are conventional round numbers, not
+  tuned: this version only shows the numbers."
+search:
+  period_range_frac: 0.002     # look for the TESS period within +-0.2% (the TESS period drifts over the years in between)
+  phase_step_frac: 0.25        # phase grid step, as a fraction of the transit duration
+  detrend_window_durations: 3  # running-median window = 3 transit durations ...
+  detrend_window_min_days: 0.75  # ... but at least this long
+  min_points_in_transit: 20    # fewer good Kepler points in the dips: not measured
+checks:
+  transit:
+    test: kepler.transit
+    detect_snr: 7              # a dip this strong counts as seen
+    expect_snr_for_missing: 10 # flag "missing" only if TESS's depth would have given at least this S/N in Kepler ...
+    missing_snr: 5             # ... and Kepler's best dip is weaker than this
+    depth_ratio_low: 0.5       # flag if Kepler's depth is below half of TESS's ...
+    sigma: 3                   # ... by more than 3 sigma
+  secondary:
+    test: kepler.secondary
+    snr: 5                     # a dip at phase 0.5 this strong is flagged
+  odd_even:
+    test: kepler.odd_even
+    sigma: 3                   # odd and even dips differing by more than this are flagged

@@ -1,0 +1,33 @@
+# Deep (expensive) tests, version 2: cutoffs for the shared toolkit's tools/transit deep tests.
+# FROZEN once registered. Never edit; add v3 instead.
+name: deep_tests
+version: 2
+status: current
+changes_from_v1:
+  - "Shape test fails only on evidence: a big body or a V shape must fit BETTER by more than 9 (v1 failed at 0,
+     so on TIC 38699429 a difference of -0.0 vs +0.2 between two MCMC runs flipped fail/unmeasured). A pass
+     still needs the big body ruled out by more than 9; anything between is UNMEASURED, which blocks a pass."
+  - "Image registration uses only the 25 brightest Gaia stars in the cutout (plus the target), with fluxes >= 0
+     (a crowded field of 180 stars made the fit degenerate on TIC 193980106)."
+
+pixels:
+  radius_arcsec: 60          # every Gaia star this close is tried as the host
+  cutout_size: 15            # TESScut pixels
+  min_detection_dchi2: 25    # dip must be seen in the difference images (vs no dip) to be located at all
+  min_dchi2_others: 9        # every other star must fit worse than the target by more than this
+  scene_radius_arcsec: 160   # Gaia stars used to register each image (whole 15x15 cutout)
+  scene_gmax: 19             # ... down to this G magnitude (plus the target)
+  max_registration_shift_pix: 1.0  # a sector whose image sits > 1 px from its WCS is skipped
+  scene_max_stars: 25        # brightest stars used for registration
+density_match:
+  max_sigma: 3               # transit-fit density within 3 sigma of the measured star
+  max_b: 0.9                 # and not grazing
+shape:
+  min_dchi2_large_k: 9       # bigger objects (k >= 0.3, any dilution and grazing angle) fit worse by > 9
+  min_v_minus_flat: 0        # a flat-bottomed transit fits at least as well as a V
+  fail_large_k_below: -9     # FAIL if a big body (k >= 0.3) fits better than the best small one by > 9
+  fail_v_minus_flat_below: -9  # FAIL if a V fits better than a flat bottom by > 9
+triceratops:
+  validate_below: 0.015      # FPP below this validates; above it means "needs more evidence", not "ruled out"
+kill_tests: [pixel.host, stellar.density_match, shape.radius_ratio, vet.leo]
+validate_tests: [fpp.triceratops]

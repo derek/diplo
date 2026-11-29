@@ -1,0 +1,25 @@
+# Gaia vetting gates, version 1: validated 2026-11-26 on settled TOIs (searches/vetting-tests-2026-11-26/).
+# Cutoffs set on the dev half (<= 2% planet loss) and scored once on the held-out half; see that folder's prereg/.
+# FROZEN. Never edit; add v2 instead.
+name: vetting_gates
+version: 1
+status: current
+gates:
+  gaia_eb_neighbour:
+    label: "No Gaia DR3 eclipsing binary next door at the same period"
+    radius_arcsec: 120          # search radius around the target's Gaia DR3 position
+    min_sep_arcsec: 2           # closer than this counts as the target itself
+    ratios: [1, 2, 0.5]         # TOI period / Gaia EB period (1/frequency)
+    tolerance: 0.005            # fractional
+    brightness_rule: "depth <= 10**(-0.4 * (G_neighbour - G_target))"
+    held_out: "0/623 planets failed, 62/502 false positives caught (13 that pass every established test)"
+  gaia_rv_scatter:
+    label: "Gaia RV epoch scatter not larger than a planet allows"
+    applies_to: "rv_method_used == 1 (G_RVS <~ 12); otherwise unmeasured"
+    statistic: "radial_velocity_error * sqrt(2 * rv_nb_transits / pi)   [km/s]"
+    cut_kms: 8.4157             # fail if larger
+    held_out: "8/484 planets failed (mostly M dwarfs near the RVS limit, hot fast rotators, known binaries), 96/380 false positives caught"
+  gaia_rv_katz:
+    label: "Gaia RV not variable (Katz et al. 2023 cut); informational, borderline"
+    rule: "fail if rv_chisq_pvalue < 0.01 and rv_renormalised_gof > 4 and rv_nb_transits >= 10"
+    held_out: "13/477 planets failed (2.7%; 3.4% over both halves), 102/378 false positives caught"

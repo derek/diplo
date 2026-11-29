@@ -1,0 +1,25 @@
+# Single-transit (one dip only) gates, version 1: as used in the single-transit run, 2026-11-26
+# (discovery-tess-planets/single-transit/). FROZEN. Recorded here so the cutoffs are versioned;
+# the code that applies them lives with that run. Never edit; add v2 instead.
+name: single_transit_gates
+version: 1
+status: current
+used_by: [single-transit-sunlike]
+gates:
+  K0: "star not a TOI or CTOI host (ExoFOP lists, quote fetched_utc)"
+  K1: "no SPOC TCE with a transit within 0.3 d of the event"
+  C0: "metrics could be computed (data at event time); otherwise unmeasured"
+  C1: "common mode: Poisson p >= 0.01 for other stars on the same sector+camera with |SES| > 7 within 0.2 d"
+  C2: "coverage >= 70% inside, >= 60% in 1.5x duration each side"
+  C3: ">= 0.5 d from gaps and sector edges"
+  C4: "no QUALITY bits 1,2,4,8,32,128 within event +- 0.1 d"
+  C5: "background |z| < 4"
+  C6: "centroid z < 5"
+  C7: "not (asymmetry > 3 sigma AND > 30% of depth)"
+  C8: "no opposite-sign bump within 1 d: not (2 bins > 4 sigma or 1 bin > 6 sigma), 30-min bins"
+  C10: "duration-binned scatter < 2.5x white-noise expectation"
+  C9: "local depth re-measured >= 5 sigma"
+  P1: "Rp < 24 Re"
+  P2: "shortest circular period from duration and density < 3000 d"
+  A1: "no known asteroid V <= 19 within 3 arcmin at event time (SkyBoT VOTable, observer C57); service down = unmeasured"
+  SES: "SES > null maximum after all gates (30.9 for this sample; re-derive per sample)"

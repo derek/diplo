@@ -1,0 +1,414 @@
+"""DIPLO's command: check one TESS star for a transiting-planet signal and write a plain report.
+
+    diplo TIC 402710280                    search the star, then test what it finds
+    diplo TIC 402710280 --period 36.34     test a signal that is already known (period in days)
+    diplo TIC 402710280 --quick            skip TRICERATOPS (minutes instead of up to an hour)
+
+In plain words: this runs the project's own chain on one star, in the order a signal flows through it,
+with the same frozen cutoffs (docs/TOOLKIT.md, docs/STANDALONE.md):
+
+1. data      the star's TESS light curves and catalogue numbers (an outage or missing data stops the run
+             and is reported as *not measured*);
+2. search    the repeating-dip search on the light curve AND on the same light curve turned upside down.
+             The upside-down run sets this star's detection cutoff (never below the frozen one): a real dip
+             must beat anything noise produces when the star is flipped (pipeline.null_cutoffs);
+3. quick     the cheap gates (odd/even, second dip, seasons, size, duration, ...). Whether the signal is
+   tests   already known (TOI, CTOI, NASA detections, published lists) is reported, never used to drop it;
+4. deep      pixels, star density, shape, LEO-Vetter, Gaia flags, held-out check, ...; TRICERATOPS on every
+   tests   signal not already ruled out (pipeline.deep_periodic);
+5. report    the automatic tier, the signal, every test, plots, results.json, case.yaml, provenance.json.
+
+The automatic tier (rule proposed in the DIPLO plan, 28 Nov 2026), strictest first:
+- Ruled out: a quick test (other than the search strength) or a deep test that can rule a signal out fails.
+- Strong candidate: every such test passes and the TRICERATOPS mean FPP over 5 or more runs is under the
+  frozen line (validate_below, 1.5%).
+- Vetted: every such test passes; the FPP is not under the line (or was not run).
+- Weak candidate: nothing fails, but at least one test that can rule a signal out was not measured.
+- Unconfirmed signal: a dip that clears the cutoff, but most of the deep tests could not run, or one that
+  does not clear this star's upside-down cutoff. With --period such a dip still gets the deep tests (not
+  TRICERATOPS), so a failed deep test can rule it out, but nothing lifts it above Unconfirmed signal.
+Never "validated", never a planet: the tier is a candidate's standing on these tests only.
+"""
+import argparse, dataclasses, datetime, hashlib, re, json, os, platform, sys, time
+
+import numpy as np
+
+from . import __version__
+from .outcome import Check, PASS, FAIL, UNMEASURED, INFO, jsonable
+from .report import PLAIN
+from .paths import CAL_DIR, cal_path
+
+TIERS = {  # tier -> (words shown, case.yaml key)
+    'strong': ('Strong candidate', 'strong'), 'vetted': ('Vetted', 'survives'), 'weak': ('Weak candidate', 'weak'),
+    'unconfirmed': ('Unconfirmed signal', 'lead'), 'ruled_out': ('Ruled out', 'convicted')}
+PERIODIC_GATES, DEEP = ('periodic_gates', 6), 'deep_tests_v6.yaml'
+SDE_FLOOR = 8.0            # peaks below this are not vetted (same floor as the project's searches, TTS-0061)
+MATCH_TOL = 0.01           # --period matches a found signal within 1%
+FPP_LINE_WORDS = 'assumes the dip is real and a typical target'
+EARTH_PER_SUN = 109.1
+
+
+def _novelty(gid):
+    return gid.startswith('G0b')
+
+
+def _cheap_checks(row):
+    """Quick-test outcomes as Checks. The 'already known?' gates become information: DIPLO tests a known
+    signal like any other and only says that it is known."""
+    from . import record
+    out = []
+    for gid, o, v, c in row.get('outcomes', []):
+        test = record.PERIODIC_TEST.get(gid, gid)
+        val = v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+        if _novelty(gid):
+            known = o == FAIL
+            out.append(Check(test, INFO, val, str(c), 'already known: matches a catalogued signal' if known
+                             else ('not in the catalogues checked' if o == PASS else 'catalogue check not measured')))
+        else:
+            out.append(Check(test, o, val, str(c), ''))
+    return out
+
+
+def plain(test):
+    """The plain-language name of a test id (the id itself if it has none)."""
+    return PLAIN.get(test, (test,))[0]
+
+
+def plain_list(tests):
+    n = [plain(t) for t in tests]
+    return n[0] if len(n) == 1 else (', '.join(n[:-1]) + ' and ' + n[-1] if n else '')
+
+
+def tier(cheap, deep, above_cut, deep_cal):
+    """(tier key, one-line reason) from the quick and deep Checks. See the module docstring for the rule."""
+    from .pipeline import overall
+    fails = [c for c in cheap if c.outcome == FAIL and c.test != 'search.sde']
+    if fails:
+        return 'ruled_out', 'it failed ' + plain_list([c.test for c in fails])
+    if deep is not None:            # a deep test that rules a signal out does so however weak the signal is
+        verdict, why = overall(deep, deep_cal)
+        if verdict == 'fail':
+            out = set(deep_cal['kill_tests']) | set(deep_cal.get('rule_out_tests') or {})
+            failed = [c.test for c in deep if c.outcome == FAIL and c.test in out]
+            return 'ruled_out', ('it failed ' + plain_list(failed) + ' (details in the table below)') if failed else why
+    if any(c.outcome == FAIL for c in cheap) or not above_cut:   # too weak to tell, not ruled out
+        return 'unconfirmed', "the dip is not stronger than what this star's upside-down light curve produces by chance"
+    if any(c.outcome == UNMEASURED for c in cheap):
+        return 'unconfirmed', 'some quick tests could not be measured: ' + plain_list([c.test for c in cheap if c.outcome == UNMEASURED])
+    if deep is None:
+        return 'unconfirmed', 'deep tests not run'
+    kill = set(deep_cal['kill_tests'])
+    k = [c for c in deep if c.test in kill]
+    unm = [c for c in k if c.outcome == UNMEASURED]
+    if unm:
+        if len(unm) * 2 > len(k):
+            return 'unconfirmed', 'most deep tests could not be measured: ' + plain_list([c.test for c in unm])
+        return 'weak', 'nothing failed, but these could not be measured: ' + plain_list([c.test for c in unm])
+    tri = next((c for c in deep if c.test == 'fpp.triceratops'), None)
+    line = deep_cal['triceratops']['validate_below']
+    if tri is None or tri.outcome == UNMEASURED or tri.value is None:
+        return 'vetted', 'passed every vetting test; false-positive score not computed'
+    runs = len((tri.extra or {}).get('runs') or [])
+    if runs >= 5 and float(tri.value) < line:
+        return 'strong', f'passed every vetting test, and the false-positive score ({100 * tri.value:.2g}%) is under {100 * line:g}%'
+    return 'vetted', f'passed every vetting test; the false-positive score ({100 * float(tri.value):.2g}%) is not under {100 * line:g}%'
+
+
+def _size_earth(V, det):
+    R = ((det or {}).get('star') or {}).get('R')
+    k = ((det or {}).get('fit') or {}).get('k')
+    if R is None or not np.isfinite(R):
+        return None
+    if k is not None and np.isfinite(k):
+        return float(k * R * EARTH_PER_SUN)
+    d = V.get('depth')
+    return float(np.sqrt(d) * R * EARTH_PER_SUN) if d and d > 0 else None
+
+
+def _plots(folder, t, f, V):
+    """fold.png (the dip, folded on its period) and odd_even.png. Returns the file names written."""
+    try:
+        import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+    except Exception:
+        return []
+    P, t0, D = V['P'], V['t0'], V['dur_h'] / 24
+    x = (((t - t0) / P + 0.5) % 1 - 0.5) * P
+    m = np.abs(x) < 3 * D
+    out = []
+
+    def binned(xx, yy, n=60):
+        e = np.linspace(xx.min(), xx.max(), n + 1); i = np.digitize(xx, e) - 1
+        c = np.array([np.nanmedian(yy[i == j]) if np.any(i == j) else np.nan for j in range(n)])
+        return 0.5 * (e[1:] + e[:-1]), c
+    if m.sum() > 10:
+        fig, ax = plt.subplots(figsize=(7, 3.4))
+        ax.plot(x[m] * 24, f[m], '.', ms=1.5, color='0.65')
+        bx, by = binned(x[m] * 24, f[m]); ax.plot(bx, by, '-', color='#e0892f', lw=2)
+        ax.set_xlabel('hours from mid-dip'); ax.set_ylabel('relative brightness')
+        ax.set_title(f'Folded on {P:.4f} days'); fig.tight_layout(); fig.savefig(os.path.join(folder, 'fold.png'), dpi=130)
+        plt.close(fig); out.append('fold.png')
+        ep = np.round((t - t0) / P).astype(int)
+        fig, axs = plt.subplots(1, 2, figsize=(7, 3), sharey=True)
+        for ax, par, name in ((axs[0], 1, 'odd dips'), (axs[1], 0, 'even dips')):
+            mm = m & (ep % 2 == par)
+            if mm.sum() > 10:
+                ax.plot(x[mm] * 24, f[mm], '.', ms=1.5, color='0.65')
+                bx, by = binned(x[mm] * 24, f[mm], 40); ax.plot(bx, by, '-', color='#23395b', lw=2)
+            ax.axhline(1 - V.get('depth', 0), color='#e0892f', lw=1, ls=':')
+            ax.set_title(name); ax.set_xlabel('hours from mid-dip')
+        axs[0].set_ylabel('relative brightness'); fig.tight_layout()
+        fig.savefig(os.path.join(folder, 'odd_even.png'), dpi=130); plt.close(fig); out.append('odd_even.png')
+    return out
+
+
+def _sha(p):
+    with open(p, 'rb') as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def _provenance(folder, argv, fetched, started):
+    import importlib.metadata as md
+    pk = {}
+    for n in ('numpy', 'scipy', 'astropy', 'numba', 'batman-package', 'triceratops', 'leo-vetter', 'wotan', 'pandas'):
+        try:
+            pk[n] = md.version(n)
+        except Exception:
+            pk[n] = None
+    from .record import git_version
+    cal = [f'{PERIODIC_GATES[0]}_v{PERIODIC_GATES[1]}.yaml', DEEP]
+    d = dict(tool='diplo', version=__version__, code_version=git_version(), command=' '.join(['diplo'] + list(argv)),
+             started_utc=started, finished_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+             calibration={c: _sha(cal_path(c)) for c in cal}, calibration_dir=CAL_DIR, lists_fetched_utc=fetched,
+             python=platform.python_version(), packages=pk)
+    with open(os.path.join(folder, 'provenance.json'), 'w') as fh:
+        json.dump(jsonable(d), fh, indent=1)
+
+
+def _fmt_row(c):
+    o = {PASS: 'pass', FAIL: 'fail', UNMEASURED: 'not measured', INFO: 'info'}.get(c.outcome, c.outcome)
+    v = '' if c.value is None else (f'{c.value:.4g}' if isinstance(c.value, (int, float)) else str(c.value))
+    reason = (c.reason or '').replace('|', '/').replace('\n', ' ')
+    what = PLAIN.get(c.test, (c.test, ''))
+    return f'| {what[0]} | {what[1]} | {o} | {v} | {str(c.cut).replace("|", "/")} | {reason} | `{c.test}` |'
+
+
+def _report(folder, tic, sig, others, notes):
+    """REPORT.md: the result in the first sentence (it may be read aloud), then the signal, tests and plots."""
+    L = []
+    if sig is None:
+        L += [f'# TIC {tic}: no signal to test', '', notes.get('headline', ''), '']
+    else:
+        words = TIERS[sig['tier']][0]
+        L += [f"# TIC {tic}: {words} (automatic tier)", '',
+              f"**{words}:** {sig['why']}. This tier comes from DIPLO's automatic vetting tests only. Even the best tier means "
+              'a candidate, never a confirmed planet, and nothing here is "validated". A person still needs to check the points '
+              'under "What a person should still check".', '']
+        known_hits = [c for c in sig['checks'] if (c.test.startswith('novelty.') and (c.reason or '').startswith('already known'))
+                      or (c.test == 'known.ffi_tce' and 'already flagged' in (c.reason or ''))]
+        if known_hits:
+            where = {'novelty.known_object': 'the TOI and CTOI lists', 'novelty.spoc_tce': "NASA's 2-minute detection list (SPOC TCEs)",
+                     'known.ffi_tce': "NASA's full-frame detection list (TESS-SPOC)"}
+            hits = [where.get(c.test, c.test) for c in known_hits]
+            verb = 'holds' if len(hits) == 1 else 'hold'
+            L += [f"Not a new find: {' and '.join(hits)} already {verb} a signal at this period (or a simple multiple of it).", '']
+        V = sig['vet']
+        L += ['## The signal', '', '| Number | Value |', '| --- | --- |',
+              f"| Period | {V['P']:.5f} days |", f"| Dip depth | {1e6 * V.get('depth', float('nan')):.0f} ppm ({100 * V.get('depth', float('nan')):.3g}%) |",
+              f"| Dip length | {V['dur_h']:.2f} hours |", f"| Dips seen | {V.get('ntr', '?')} |",
+              f"| Search score (SDE) | {V.get('sde') or float('nan'):.1f} ({V.get('search_mode')}); this star's cutoff {sig['cut']:.1f} |"]
+        if sig.get('size_earth'):
+            L.append(f"| Estimated size | {sig['size_earth']:.1f} Earth radii (from the fitted dip shape and the star's size) |")
+        tri = sig.get('triceratops')
+        if tri:
+            L.append(f"| False-positive score (TRICERATOPS) | {tri} ({FPP_LINE_WORDS}) |")
+        L += [''] + [f'![{p}]({p})' for p in sig.get('plots', [])] + ['']
+        L += ['## Every test', '', 'Cheapest first. "Not measured" means the data or an archive was missing; it never counts as a pass. '
+              '"Info" lines are recorded but cannot change the tier.', '',
+              '| Test | What it checks | Outcome | Value | Cutoff | Note | Id |', '| --- | --- | --- | --- | --- | --- | --- |']
+        L += [_fmt_row(c) for c in sig['checks']] + ['']
+        L += ['## What a person should still check', '',
+              '- Whether anyone has already written about this star (NASA Exoplanet Archive, ADS, ExoFOP).',
+              '- Each dip by eye, and whether the dips line up in time with gaps or jumps in the data.',
+              '- A sharper image of the star: TESS pixels are 21 arcseconds wide, so a faint neighbour can hide inside one.',
+              ] + (['- The false-positive score again over more runs if it sits near the 1.5% line.'] if sig.get('triceratops') else []) + ['']
+    if others:
+        L += ['## Other signals the search found', '', '| Period (days) | Score (SDE) | Outcome |', '| --- | --- | --- |']
+        L += [f"| {o['P']:.4f} | {o['sde']:.1f} | {o['why']} |" for o in others] + ['']
+    L += ['## How this was made', '', f"DIPLO {__version__} (the Transit Trials toolkit). TESS sectors used: "
+          f"{', '.join(map(str, notes.get('sectors') or [])) or 'none'} (TESS-SPOC and SPOC light curves). Cutoffs: frozen files "
+          f"`{PERIODIC_GATES[0]}_v{PERIODIC_GATES[1]}.yaml` and `{DEEP}`. Catalogues fetched: "
+          + ', '.join(f'{k} {v}' for k, v in (notes.get('fetched') or {}).items()) + '. Every number is in `results.json`; '
+          'exact versions and file fingerprints are in `provenance.json`.', '']
+    if notes.get('sectors_without'):
+        L[-1:] = [f"TESS also observed this star in sectors {', '.join(map(str, notes['sectors_without']))}, which have no "
+                  'SPOC or TESS-SPOC light curve; DIPLO does not read those sectors yet.', '']
+    with open(os.path.join(folder, 'REPORT.md'), 'w') as fh:
+        fh.write('\n'.join(L))
+
+
+def _case_yaml(folder, tic, sig, today):
+    import yaml
+    from .report import case_yaml
+    if sig is None:
+        return
+    V = sig['vet']
+    nums = [('Period', f"{V['P']:.5f} days", 'results.json'), ('Dip depth', f"{1e6 * V.get('depth', float('nan')):.0f} ppm", 'results.json'),
+            ('Dip length', f"{V['dur_h']:.2f} hours", 'results.json')]
+    if sig.get('size_earth'):
+        nums.append(('Size', f"{sig['size_earth']:.1f} Earth radii", 'results.json'))
+    why = sig['why'].replace(' (details in the table below)', '')
+    summary = dict(title=f"{TIERS[sig['tier']][0]} (automatic tier): {why}.", plain=why + '.', numbers=nums)
+    overall = {'ruled_out': FAIL, 'unconfirmed': UNMEASURED, 'weak': UNMEASURED}.get(sig['tier'], PASS)
+
+    def worded(c):                  # a test with no written reason gets its value and cutoff on the website card
+        if c.reason or c.value is None:
+            return c
+        v = f'{c.value:.4g}' if isinstance(c.value, (int, float)) else str(c.value)
+        return dataclasses.replace(c, reason=f'{plain(c.test)}: {v} (cutoff {c.cut})')
+    d = case_yaml(tic, 'periodic', [worded(c) for c in sig['checks']], summary, f'diplo-{__version__}', today, overall)
+    d['verdict'] = TIERS[sig['tier']][1]
+    d['status_line'] = f"{TIERS[sig['tier']][0]} on DIPLO's automatic tests. Not confirmed, not validated, not submitted anywhere."
+    d['history'] = [dict(date=today, verdict=d['verdict'], why=f'DIPLO {__version__} automatic tier: {why}.')]
+    d['versions'] = [dict(version='1.0', date=today, verdict=d['verdict'], pipeline='v' + re.match(r'\d+\.\d+(\.\d+)?', __version__).group(0),   # DIPLO's own version, not a Transit Trials release
+                          why='First automatic run.')]
+    # number (TTC-NNNN) and code_name belong to the Transit Trials site: python3 site/tools/new_case_ids.py adds them
+    # when a case joins it. Everything else here already matches site/case.schema.json.
+    with open(os.path.join(folder, 'case.yaml'), 'w') as fh:
+        yaml.safe_dump(d, fh, sort_keys=False, allow_unicode=True, width=110)
+
+
+def run(tic, period=None, out=None, quick=False, log=print, argv=()):
+    """Run DIPLO on one star; returns the result dict also written to results.json."""
+    import yaml, gates
+    from . import data, known, pipeline, periodic
+    started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
+    tic = int(tic)
+    folder = out or f'diplo-TIC{tic}'
+    os.makedirs(folder, exist_ok=True)
+    cal = gates.load(*PERIODIC_GATES)
+    with open(cal_path(DEEP)) as fh:
+        dcal = yaml.safe_load(fh)
+    res = dict(tic=tic, diplo_version=__version__, period_asked=period, quick=bool(quick))
+    clock = time.time()
+    try:
+        log(f'TIC {tic}: downloading light curves and star data'); L = data.load(tic); st = data.star(tic)
+    except data.Unavailable as e:
+        res.update(result='not measured', why=f'no data: {e}')
+        notes = dict(headline=f'Not measured: the light curve or the star\'s catalogue data could not be fetched ({e}). '
+                              'This is not a result about the star; try again later.')
+        _report(folder, tic, None, [], notes); _dump(folder, res); _provenance(folder, argv, {}, started)
+        return res
+    try:
+        kn = known.for_star(tic); fetched = known.fetched()
+    except Exception as e:      # the lists could not be read: novelty is not measured, the tests still run
+        kn, fetched = dict(tce_periods=[], known_periods=[]), {'lists': f'not measured ({type(e).__name__})'}
+    log('searching the light curve, and the same light curve upside down')
+    sectors = sorted(set(int(x) for x in L['s']))
+    try:
+        without = sorted(set(int(x) for x in data.lc.sectors_observed(int(tic))) - set(sectors))
+    except Exception:               # the sector list could not be read: say nothing rather than guess
+        without = []
+    res.update(sectors_without_light_curve=without)
+    res.update(sectors=sectors, source='TESS-SPOC and SPOC light curves (QLP-only stars are not covered yet)')
+    rec = pipeline.search_star(tic); inv = pipeline.search_star(tic, invert=True)
+    top_peaks = [dict(P=p['P'], sde=p['sde'], why=f"search peak ({p['mode']} score), below the level worth vetting ({SDE_FLOOR:g})")
+                 for p in sorted(rec.get('peaks', []), key=lambda p: -p['sde'])[:5]]
+    rows = pipeline.triage_star(rec, cal, sde_floor=SDE_FLOOR, kn=kn)
+    inv_rows = pipeline.triage_star(inv, cal, invert=True, sde_floor=SDE_FLOOR)
+    cuts, null_pass = pipeline.null_cutoffs([inv_rows], cal)
+    cands = pipeline.candidate_rows(rows)
+    res.update(cutoffs=cuts, null_signals_passing_other_gates=len(null_pass), seconds_search=round(time.time() - clock))
+    if period:
+        match = [r for r in cands if abs(r['vet']['P'] / period - 1) < MATCH_TOL]
+        if not match:
+            best = sorted(cands, key=lambda r: -(r['vet'].get('sde') or 0))[:5]
+            notes = dict(headline=f'Not found: the search does not find a repeating dip within 1% of {period} days in the TESS light '
+                                  f"curves it could fetch (sectors {', '.join(map(str, sectors))}), so there is nothing to test. "
+                                  'That is not evidence against the signal: with few sectors a long-period signal may show only one or two '
+                                  'dips, and stars with light curves only from other pipelines (QLP) are not covered yet. '
+                                  'The strongest signals the search did find are listed below.', fetched=fetched, sectors=sectors, sectors_without=without)
+            others = [dict(P=r['vet']['P'], sde=r['vet'].get('sde') or 0, why='not the period asked for') for r in best] or top_peaks
+            res.update(result='not found', others=others)
+            _report(folder, tic, None, others, notes); _dump(folder, res); _provenance(folder, argv, fetched, started)
+            return res
+        cands = match
+    def strength(r):
+        mode = r['vet'].get('search_mode')
+        return (r['vet'].get('sde') or 0) / max(cuts.get(mode, 1e9), 1e-9)
+    cands = sorted(cands, key=strength, reverse=True)
+    if not cands:
+        notes = dict(headline=f"No signal: the search found no repeating dip strong enough to test in sectors {', '.join(map(str, sectors))}.",
+                     fetched=fetched, sectors=sectors, sectors_without=without)
+        res.update(result='no signal'); _report(folder, tic, None, top_peaks, notes); _dump(folder, res)
+        _provenance(folder, argv, fetched, started)
+        return res
+    t, f, sd, _ = periodic.prep(L, star=st)
+    lead, others, sigs = None, [], []
+    for i, r in enumerate(cands):
+        V = r['vet']; mode = V.get('search_mode')
+        cheap = _cheap_checks(r)
+        above = (V.get('sde') or 0) > cuts.get(mode, 1e9)
+        sig = dict(vet=V, cut=cuts.get(mode, float('nan')), above_cut=above)
+        deep, det = None, None
+        cheap_ok = all(c.outcome == PASS for c in cheap if c.outcome != INFO and c.test != 'search.sde')
+        # A signal below this star's cutoff still gets the deep tests when the user named its period (one may rule it
+        # out), but never TRICERATOPS and never a tier above Unconfirmed signal.
+        if i == 0 and cheap_ok and (above or period):
+            fpp = not quick and above
+            log(f"P = {V['P']:.4f} d passes the quick tests; running the deep tests"
+                + (' and TRICERATOPS (this can take up to an hour)' if fpp else ''))
+            deep, det = pipeline.deep_periodic(tic, V, dcal, run_triceratops='survivors' if fpp else False, L=L, st=st)
+            sig['details'] = det
+        key, why = tier(cheap, deep, above, dcal)
+        sig.update(tier=key, why=why, checks=cheap + (deep or []), size_earth=_size_earth(V, det))
+        tri = next((c for c in (deep or []) if c.test == 'fpp.triceratops'), None)
+        if tri is not None and tri.value is not None:
+            n = len((tri.extra or {}).get('runs') or [])
+            sig['triceratops'] = f"FPP {100 * tri.value:.2g}% ({tri.reason}; {n} runs)"
+        if i == 0:
+            lead = sig
+            sig['plots'] = _plots(folder, t, f, V)
+        else:
+            others.append(dict(P=V['P'], sde=V.get('sde') or 0, why=f'{TIERS[key][0]} on the quick tests: {why}'))
+        sigs.append(sig)
+    res.update(result=TIERS[lead['tier']][0], tier=lead['tier'], why=lead['why'], signals=sigs,
+               lists_fetched_utc=fetched, seconds_total=round(time.time() - clock))
+    _report(folder, tic, lead, others, dict(fetched=fetched, sectors=sectors, sectors_without=without))
+    _case_yaml(folder, tic, lead, datetime.date.today().isoformat())
+    _dump(folder, res); _provenance(folder, argv, fetched, started)
+    return res
+
+
+def _dump(folder, res):
+    def clean(o):
+        if isinstance(o, Check):
+            return o.as_dict()
+        if isinstance(o, dict):
+            return {k: clean(v) for k, v in o.items() if not str(k).startswith('_')}
+        if isinstance(o, (list, tuple)):
+            return [clean(v) for v in o]
+        return o
+    with open(os.path.join(folder, 'results.json'), 'w') as fh:
+        json.dump(jsonable(clean(res)), fh, indent=1, default=str)
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    ap = argparse.ArgumentParser(prog='diplo', description='Check one TESS star for a transiting-planet signal (DIPLO).')
+    ap.add_argument('words', nargs='+', help='the star, e.g. "TIC 402710280" or 402710280')
+    ap.add_argument('--period', type=float, help='test a known signal at this period (days) instead of the strongest found')
+    ap.add_argument('--out', help='output folder (default diplo-TIC<number>)')
+    ap.add_argument('--quick', action='store_true', help='skip TRICERATOPS')
+    a = ap.parse_args(argv)
+    digits = ''.join(w for w in a.words if w.upper() != 'TIC').strip()
+    if not digits.isdigit():
+        ap.error('give a TIC number, e.g. diplo TIC 402710280')
+    res = run(int(digits), a.period, a.out, a.quick, argv=argv)
+    folder = a.out or f'diplo-TIC{int(digits)}'
+    print(f"{res.get('result')}: {res.get('why', '')}".rstrip(': '))
+    print(f'Report: {os.path.join(folder, "REPORT.md")}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
