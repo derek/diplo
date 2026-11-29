@@ -13,6 +13,12 @@ install it and run it on their own computer. Its home is [github.com/derek/diplo
 | 3 | Slow real-star scorecard for steps 1 and 2 | done: identical to the in-repo toolkit on every line (29 Nov) |
 | 4 | Downloads kept in a folder on the user's own computer (first version in 0.1.0rc1); one copy of the data-cache code; the project's verdicts table optional | next |
 | 5 | Guide for newcomers, a worked example with its expected answer, a fresh-install test | planned |
+| 6 | `diplo inject TIC...`: plant fake planets in the star's own light curves and report how many the search and vetting tests recover, by size and period, with the 95% range | planned (Derek, 28 Nov 2026) |
+| 7 | `diplo survey stars.txt`: a list of stars with one upside-down cutoff for the group, the vetting tests and an optional fake-planet pass, summed up as stars searched, signals, tiers and recovery rate | planned (Derek, 28 Nov 2026) |
+| 8 | `diplo scorecard`: the "never get worse" check (known planets, upside-down stars, planted planets); also the star-for-star comparison with the Transit Trials toolkit | planned (Derek, 28 Nov 2026) |
+
+Steps 6 to 8 are built in Transit Trials' toolkit first and copied here, so both projects run the same commands.
+Blind tests with sealed answer keys, the verdicts table and the website stay in Transit Trials.
 
 ## Before 1.0
 
