@@ -1,0 +1,54 @@
+# Periodic-transit triage gates, version 7: v6 plus a way through the flatness gate G1_oot for a dip that dwarfs the leftovers.
+# FROZEN once registered. Never edit; add v8 instead.
+name: periodic_gates
+version: 7
+status: current for searches run with tools/transit from 2026-11-29. v6 stays the record for searches run before.
+sample: 500 random red dwarfs from run 2's 3,821 (10-19 TESS sectors); list in searches/toolkit-validation-2026-11-26/data/null500.csv (G0_stat cutoffs unchanged)
+motivated_by:
+  - "pi Men c (TOI-144.01, TIC 261136679), a confirmed planet: oot_chi2 3.86 against 3 (19 sectors), so v6 rules it out. Red-noise version 2.33, leftovers 1.9% of the dip. Found by the DIPLO thread on 29 Nov 2026."
+  - "TTS-0076 (subgiants, 29 Nov): 16 of 35 found realistic fakes failed G1_oot first; replayed, 10 of them have red-noise version under 3 and leftovers 0.4-2.6% of the dip."
+  - "Older notes: G-dwarf slice 2 (43 of 49 found short-period fakes), USP GJ 806 b (3.2), process guide known issues."
+changes_from_v6:
+  - "G1_oot: a signal still fails when oot_chi2 >= 3, UNLESS both (a) the red-noise version oot_chi2_red < 3 and (b) the leftovers are small next to the dip, sqrt(oot_chi2) / snr < rel_cut = 0.03 (the rms of the out-of-transit folded bins is under 3% of the depth; each bin is about one transit long, so its white-noise error is about depth / snr). Either number missing: fail, as before."
+  - "Why both: (a) alone lets through a settled false positive and 2 extra upside-down signals; (b) alone with a higher cut too. With both, on every frozen measurement in the repo: 5,680 upside-down signals from 13 searches (incl. TTS-0077 from PR #220): 2 pass every gate before and after (unchanged); 24-TOI triage 10 before and after; settled small-TOI answer key (development half) planets kept 52 -> 52, false positives caught 38 -> 38. pi Men c passes; of the 16 TTS-0076 fakes that failed G1_oot first, replayed with the same draws, 10 pass G1_oot now. Replay scripts and numbers: docs/MOTIVATED_BY.md row and the pull request body."
+  - "rel_cut 0.03 sits below the closest settled false positive that fails only G1_oot (TOI-1047.01, red 2.01, leftovers 3.3%). That margin is thin; it is the development half of the answer key, so the locked half is the honest check (reported in the PR)."
+  - "The spot-echo gate G1_echo (v6) was the condition set for loosening G1_oot; it stays."
+  - "Code that goes with it, outside the gates (tools/transit/periodic.py, same PR): strongly variable stars are cleaned with a notch filter instead of the running median when that leaves under 0.8 x the scatter. Not a cutoff; scored on the deep scorecard."
+  - "All other gates and cutoffs unchanged, including the null-derived G0_stat."
+changes_from_v5:
+  - "New gate G1_echo (starspot echo): fails when the period is a whole multiple of the star's spin (3 to 25 x) or a fraction of it (1/3, 1/4) to within 0.05%, and the spin signal has Lomb-Scargle power > 0.05. G1_rot already covers 1x, 2x and 1/2x. A spotted star repeats its pattern every spin, so folding at n x spin stacks the spot dimming like a transit. Hourly runs found such echoes at 4, 7, 11, 13, 17 and 19 x spin (hourly-searches/LEDGER.md), caught so far only by the flatness gate G1_oot; this gate must exist before G1_oot can be loosened."
+  - "Tolerance 0.0005 and n up to 25 from searches/spot-echo-gate-2026-11-27 (development data: the frozen upside-down null and 24-TOI triage of searches/toolkit-validation-2026-11-26). It catches 17 of 17 upside-down signals that failed only G1_oot, every one within 0.01% of n x spin; no known-TOI signal that passes the quality gates is hit; the chance that a planet at a random 1-30 d period lands in an echo window is 0.24% averaged over the 142 null stars with vetted signals, 0.53% on the 64 clearly spotted ones. TOI-2267 c (about 5.02 x its star's spin, 0.5% away) is outside the window, as it must be."
+  - "Code change that goes with it (tools/transit/vet.py): the spin period is measured with the candidate's own transit windows cut out, and its peak is polished on a fine grid. Without the cut, short-period dips put Lomb-Scargle power at P, P/2, P/3, ..., so planted sub-day planets failed G1_rot as their own spin: replaying the 13 USP slice-1 fakes that first failed G1_rot, all 13 failed it the old way and none the new way. The 415 upside-down USP signals still give 0 false alarms. Deep scorecard on the branch: planted fakes passing every gate 42 -> 51 (10 of 60 failed G1_rot through their own dips before, 1 now), every other number unchanged. Frozen records measured before 2026-11-27 keep their old spin values."
+  - "All other gates and cutoffs unchanged, including the null-derived G0_stat."
+changes_from_v4:
+  - "G1_single (no single event carries too much of the signal) cut is now max(0.3, 1.5 / N transits). With exactly 3 equal transits each carries 1/3 = 0.33, so v4 (cut 0.3) rejected every 3-transit planet by arithmetic (vetting-test study: 22-24% of settled TOI planets failed this gate). 1.5/N gives 0.5 at N=3, 0.375 at N=4, 0.3 from N=5; a single glitch among 3 transits still carries ~1.0. Scored with tools/scorecard.py before/after (PR body). All other cutoffs unchanged, including the null-derived G0_stat."
+changes_from_v2:
+  - "G0_stat has one cutoff per search score: semi (per season) and coherent (all data at once, new). Each = the highest SDE of any upside-down (null) signal that passes every other gate. Source: searches/toolkit-validation-2026-11-26/data/periodic_cutoffs.json."
+  - "semi 12.0: no null signal above the vetting floor of 12 passed the other gates (238 vetted), so 12 is conservative. coherent 14.86: one null signal passed the other gates (TIC 236936321, 28.6 d)."
+  - "These are for 500 stars. Expect roughly (stars searched / 500) false alarms at this cutoff in a bigger sample, so every new search must run its own null on its own full sample and record the cutoff in a new version."
+  - "SDE uses a running-median baseline over 2% of the spectrum with linear end padding (no blanked end of the period range) and a floor, so it cannot blow up the way run 3 saw on active K dwarfs."
+changes_from_v1:
+  - "Known-object match tries every ratio n/m with n, m <= 10 (run 3 found TOI 409.01 at 5x its period slipping through)."
+  - "New first gate G0_stat: search statistic above the inverted-light-curve null (SDE 9 was far too low; ~26 for a 0.1% false-alarm rate over 4,028 stars). Re-derive for each new sample and record the number here in a new version."
+  - "New gate G1b_consistency: median / mean single-transit depth > 0.5 (signals built from a few glitches give 0.1-0.46)."
+  - "Odd/even errors must come from the scatter of individual transit depths (field oe_sig_scatter), not white-noise errors."
+known_object_match:
+  max_n_m: 10
+  tolerance: 0.003
+gates:
+  - {id: G0_stat,   label: "G0 search statistic above null", field: sde,   op: ">",  cut_by: {key: search_mode, cuts: {semi: 12.0, coherent: 14.86}}}
+  - {id: G0b_known, label: "G0b not TOI/CTOI/known planet"}
+  - {id: G0b_tce,   label: "G0b not SPOC TCE"}
+  - {id: G1_depth,  label: "G1 depth>0",                 field: depth,          op: ">",  cut: 0}
+  - {id: G1_snr,    label: "G1 SNR>7",                   field: snr,            op: ">",  cut: 7}
+  - {id: G1_oe,     label: "G1 odd-even<3sig (scatter errors)", field: oe_sig_scatter, op: "<", cut: 3}
+  - {id: G1_sec,    label: "G1 secondary<3sig",          field: sec_sig,        op: "<",  cut: 3}
+  - {id: G1_oot,    label: "G1 OOT chi2<3 (or red<3 and leftovers <3% of dip)", field: oot_chi2, op: "<", cut: 3, rel_cut: 0.03}
+  - {id: G1_rot,    label: "G1 not rotation",            rot_tolerance: 0.01, rot_min_power: 0.05}
+  - {id: G1_echo,   label: "G1 not a starspot echo (n x or 1/n x spin)", multiples: [3, 25], fractions: [3, 4], tolerance: 0.0005, min_power: 0.05}
+  - {id: G1_single, label: "G1 no single event>max(30%,1.5/N)", field: max_ev_frac, op: "<",  cut: 0.3, cut_per_transit: 1.5}
+  - {id: G1b_consistency, label: "G1b median/mean transit depth>0.5", field: depth_med_over_mean, op: ">", cut: 0.5}
+  - {id: G1_seasons,label: "G1 >=2 seasons, each SNR>2", min_seasons: 2, cut: 2}
+  - {id: G2_ntr,    label: "G2 >=3 transits",            field: ntr,            op: ">=", cut: 3}
+  - {id: G3_size,   label: "G3 Rp<8 Re",                 field: rp_re,          op: "<",  cut: 8}
+  - {id: G4_dur,    label: "G4 duration ratio 0.25-2",   field: dur_ratio,      op: "between", cut: [0.25, 2.0]}

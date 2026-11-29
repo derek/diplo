@@ -161,6 +161,22 @@ def evaluate(V, star, tce_periods, known_periods, cal, disabled=()):
                 out.append((gid, 'fail' if hit else 'pass', round(P / rp, 5),
                             f"P not n x or 1/n x spin (n {g['multiples'][0]}-{g['multiples'][1]}, "
                             f"1/n {g['fractions'][0]}-{g['fractions'][1]}) within {g['tolerance']} with power>{g['min_power']}"))
+        elif gid == 'G1_oot' and 'rel_cut' in g:  # v7: flatness, with a way through for a dip that dwarfs the leftovers
+            c2, cr, snr = _num(V.get('oot_chi2')), _num(V.get('oot_chi2_red')), _num(V.get('snr'))
+            if not _ok(c2):
+                out.append((gid, 'unmeasured', c2, f"< {g['cut']}"))
+            elif c2 < g['cut']:
+                out.append((gid, 'pass', c2, f"< {g['cut']}"))
+            else:
+                # Not flat by the white-noise measure. Long light curves (20-70 sectors) make the folded error bars so
+                # small that a leftover of a few percent of a strong dip counts as "not flat" (pi Men c: 3.86). The
+                # signal still passes when (a) allowing for slow (red) noise the leftovers are not significant, AND
+                # (b) they are small next to the dip: rms of the out-of-transit fold / depth ~ sqrt(oot_chi2) / snr
+                # below rel_cut. Either piece missing: stays a fail (never let through on a missing number).
+                rel = math.sqrt(c2) / snr if _ok(snr) and snr > 0 else math.nan
+                ok = _ok(cr) and cr < g['cut'] and _ok(rel) and rel < g['rel_cut']
+                out.append((gid, 'pass' if ok else 'fail', c2,
+                            f"< {g['cut']}, or red-noise version < {g['cut']} and leftovers < {g['rel_cut']:.0%} of the dip"))
         elif gid == 'G1_seasons':
             ss = D['season_snr']
             if len(ss) < g['min_seasons'] or not all(_ok(s) for s in ss):

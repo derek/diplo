@@ -25,7 +25,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 | Since | File | Change | Into DIPLO by |
 | --- | --- | --- | --- |
-| | | (none: TT main as of 29 Nov 2026 16:00 UTC is copied in 0.1.0rc5; add a row whenever a Transit Trials PR changes `tools/transit`, `tools/gates.py`, `tools/vetting_gates.py`, `tools/lccache.py` or `calibration/`) | |
+| | | (none: TT main as of 29 Nov 2026 23:35 UTC (bb6319a) is copied in 0.1.0rc6; add a row whenever a Transit Trials PR changes `tools/transit`, `tools/gates.py`, `tools/vetting_gates.py`, `tools/lccache.py` or `calibration/`) | |
 
 ## DIPLO only, on purpose (never goes into Transit Trials)
 
@@ -38,6 +38,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 | Change | DIPLO | Transit Trials |
 | --- | --- | --- |
+| flatness test fix (periodic_gates_v7: `G1_oot` passes when red-noise chi2 < 3 and the leftovers are under 3% of the dip) and notch cleaning for strongly variable stars (`gates.py`, `periodic.py`, `cli.py` uses v7, `calibration/periodic_gates_v7.yaml`, `tests/test_flatness_v7.py`) | 0.1.0rc6 | PR #250 (deep scorecard in that PR) |
 | the shape fit's sampler is seeded, so the same star gives the same numbers every run (`fit.py`) | 0.1.0rc5 | PR #244 (deep scorecard identical on every line) |
 | `diplo` examples: TOI-270 (TIC 259377017) and a Sun-like star with no known planet (TIC 229738635), not Transit Trials finds (`cli.py`) | 0.1.0rc5 | PR #244 |
 | shared-cache tidying: one tidier at a time (lease file), and copies left by a race are merged (housekeeping; no result change) | 0.1.0rc5 | PR #238 |

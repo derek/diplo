@@ -46,7 +46,7 @@ from . import progress as _progress
 TIERS = {  # tier -> (words shown, case.yaml key)
     'strong': ('Strong candidate', 'strong'), 'vetted': ('Vetted', 'survives'), 'weak': ('Weak candidate', 'weak'),
     'unconfirmed': ('Unconfirmed signal', 'lead'), 'ruled_out': ('Ruled out', 'convicted')}
-PERIODIC_GATES, DEEP = ('periodic_gates', 6), 'deep_tests_v6.yaml'
+PERIODIC_GATES, DEEP = ('periodic_gates', 7), 'deep_tests_v6.yaml'
 # What every report and provenance.json says about crediting the result (CITATION.cff in the DIPLO repository).
 CITE = (f'Made with DIPLO {__version__} (Gathright, https://github.com/derek/diplo; how to cite: CITATION.cff there). '
         'Please also credit what DIPLO relies on: TESS data from MAST, Gaia (ESA), TRICERATOPS (Giacalone et al. 2021) '

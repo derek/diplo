@@ -87,6 +87,86 @@ def detrend(t, f, win, cad, mask=None):
     return out
 
 
+YOUNG_SD_RATIO = 0.8     # the notch cleaning (below) replaces the running median only where it leaves this much less scatter
+NOTCH_GAP = 0.5          # x ref_duration: half-width of the gap left around each point (keeps a transit out of its own baseline)
+NOTCH_WIN = 2.0          # x ref_duration: half-width of the stretch the local curve is fitted to
+NOTCH_PASSES = 3         # fits; points more than 3 sigma from the previous fit are left out of the next
+
+
+@njit(cache=True)
+def _notch_fit(t, f, w, gap_half, win_half):
+    """For each point: a weighted quadratic fitted to the points between gap_half and win_half away from it
+    (both sides), evaluated at the point. Fewer than 3 points on a side (the ends of a stretch of data): NaN, and
+    the point is dropped; a one-sided fit on a star whose light is changing fast is far off (DS Tuc A)."""
+    n = len(t)
+    out = np.full(n, np.nan)
+    lo = 0
+    hi = 0
+    for i in range(n):
+        while lo < n and t[lo] < t[i] - win_half:
+            lo += 1
+        while hi < n and t[hi] <= t[i] + win_half:
+            hi += 1
+        S = np.zeros(5)
+        Y = np.zeros(3)
+        nl = 0
+        nr = 0
+        for j in range(lo, hi):
+            x = t[j] - t[i]
+            if abs(x) <= gap_half or w[j] == 0:
+                continue
+            if x < 0:
+                nl += 1
+            else:
+                nr += 1
+            p = 1.0
+            for k in range(5):
+                S[k] += w[j] * p
+                if k < 3:
+                    Y[k] += w[j] * p * f[j]
+                p *= x
+        if nl >= 3 and nr >= 3:
+            A = np.empty((3, 3))
+            for a in range(3):
+                for b in range(3):
+                    A[a, b] = S[a + b]
+            out[i] = np.linalg.solve(A, Y)[0]
+    return out
+
+
+def detrend_notch(t, f, gap_half, win_half, mask=None, passes=NOTCH_PASSES):
+    """Cleaning for strongly spotted (young) stars. The running median assumes the star's light is roughly level
+    over its window; on a young star whose light swings by percents within a day it is not, and the median
+    either leaves big leftovers (long window) or eats the dip (short window). TTS-0077: DS Tuc A b kept ~20% of
+    its depth, HIP 94235 b ~20%. Here the baseline at each point is a local curve (quadratic) through the points
+    on both sides, with a gap of +-gap_half left out around the point itself, so a dip up to about 2 x gap_half long
+    does not pull its own baseline down (the "notch" idea of Rizzuto et al. 2017, AJ 154, 224, for young K2 stars).
+    `mask` (True = in a known transit) is bridged first, as in detrend()."""
+    if mask is not None and mask.any() and (~mask).sum() > 10:
+        f_in = f
+        f = f.copy()
+        f[mask] = np.interp(t[mask], t[~mask], f[~mask])
+    else:
+        f_in = None
+    out = np.full_like(f, np.nan)
+    br = np.where(np.diff(t) > 0.3)[0]
+    for seg in np.split(np.arange(len(t)), br + 1):
+        if len(seg) < 20:
+            continue
+        ts, fs = t[seg], f[seg]
+        w = np.ones(len(seg))
+        base = None
+        for _ in range(passes):
+            base = _notch_fit(ts, fs, w, gap_half, win_half)
+            r = fs - base
+            if not np.isfinite(r).any():                   # stretch too short for a fit on both sides
+                break
+            s = 1.4826 * np.nanmedian(np.abs(r - np.nanmedian(r)))
+            w = (np.abs(r) < 3 * s).astype(np.float64)
+        out[seg] = (f if f_in is None else f_in)[seg] / base
+    return out
+
+
 ROT_MAX_P = 3.0          # days: slower spot signals are already removed by the running median
 ROT_MIN_POWER = 0.2      # Lomb-Scargle power: only a dominant, clean rotation signal is removed
 ROT_BINS = 40
@@ -155,9 +235,20 @@ def remove_rotation(t, f, chunk=7.0, passes=None):
                      skipped_narrow_dips=skipped)
 
 
-def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask=None):
+def _rsd(x):
+    x = x[np.isfinite(x)]
+    return 1.4826 * float(np.median(np.abs(x - np.median(x)))) if len(x) else np.nan
+
+
+def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask=None, notch=None):
     """Good cadences -> 15-min bins -> detrended -> clipped (flares up, wild points down).
-    For the null, the flux is flipped FIRST, so clipping treats both runs the same way."""
+    For the null, the flux is flipped FIRST, so clipping treats both runs the same way.
+
+    Cleaning: the running median (after removing a fast spinner's spot pattern), except on strongly variable stars,
+    where the notch cleaning (detrend_notch, no spot-pattern removal) leaves less than YOUNG_SD_RATIO of the running
+    median's scatter: then the notch cleaning is used. The choice is made on the light curve without `mask`, so the
+    search and the vetting of its signals use the same cleaning, and the upside-down null is treated the same way.
+    `notch`: None = automatic (only when the window and spot removal are left at their defaults), False = never."""
     g = _data.good(L)
     if g.sum() < 100:
         raise _data.Unavailable('fewer than 100 good cadences')
@@ -167,8 +258,10 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
     auto_win = win is None
     if auto_win:
         win = max(0.5, 5 * ref_duration(star or {}) * 1.6)   # >= ~5x the longest trial duration at 10 d
+    win0 = win
     b = bin_min / 1440.
     tb, fb, _ = binlc(t, f, b)
+    fb0 = fb
     rot = None
     if derotate:
         fb, rot = remove_rotation(tb, fb)
@@ -187,6 +280,19 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
         mP, mt0, md = mask
         mk = np.abs((((tb - mt0) / mP + 0.5) % 1 - 0.5) * mP) < 0.75 * md
     fl = detrend(tb, fb, win, b, mask=mk)
+    method = 'median'
+    if notch is None:
+        notch = auto_win and derotate
+    if notch:
+        D0 = ref_duration(star or {})
+        gh, wh = NOTCH_GAP * D0, NOTCH_WIN * D0
+        fn = detrend_notch(tb, fb0, gh, wh)
+        # compared with the running median at its full window: the shortened window (above) lowers the scatter
+        # partly by eating dips, which is the very thing the notch cleaning avoids
+        fm = fl if (mk is None and win == win0) else detrend(tb, fb, win0, b)
+        if _rsd(fn) < YOUNG_SD_RATIO * _rsd(fm):
+            fl = fn if mk is None else detrend_notch(tb, fb0, gh, wh, mask=mk)
+            method = 'notch'
     ok = np.isfinite(fl)
     # a stretch whose detrended scatter is 0 (flat-lined or repeated values: the running median then returns
     # the point itself) is broken data; left in, it pulls the noise estimate to 0 and the clipping below then
@@ -204,7 +310,8 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
     if not sd > 0:
         raise _data.Unavailable('zero scatter after detrending')
     keep = (fl < 1 + 4 * sd) & (fl > 1 - 20 * sd)
-    return tb[keep], fl[keep], float(sd), dict(win=win, bin_min=bin_min, invert=invert, rotation=rot, dead_points=int(dead.sum()))
+    return tb[keep], fl[keep], float(sd), dict(win=win, bin_min=bin_min, invert=invert, rotation=rot, dead_points=int(dead.sum()),
+                                              cleaning=method)
 
 
 @njit(cache=True, fastmath=True, parallel=True)
