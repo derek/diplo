@@ -5,7 +5,7 @@
 
 # DIPLO
 
-**D**ip **I**nvestigation **P**ipeline for **L**ight-curve **O**bservations) checks
+**DIPLO** (**D**ip **I**nvestigation **P**ipeline for **L**ight-curve **O**bservations) checks
 whether a dip in a star's brightness looks like a planet passing in front of it. You give it a star from
 [NASA's TESS mission](https://science.nasa.gov/mission/tess/) (a TIC number), and optionally a period, and it runs a fixed list of vetting tests on
 public data and writes a plain-language report.
