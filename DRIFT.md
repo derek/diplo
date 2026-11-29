@@ -42,7 +42,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 - `.github/workflows/tests.yml`: fresh installs on Linux, Intel Mac and Apple-silicon Mac; a real star before each PyPI upload.
 - `.github/workflows/workflow.yml`: PyPI publishing.
-- `scripts/drift.py`, this file, `assets/`, `README.md`, `CITATION.cff`.
+- `scripts/drift.py`, this file, `assets/`, `README.md`, `CITATION.cff`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `docs/TROUBLESHOOTING.md`, `.github/ISSUE_TEMPLATE/`.
 
 ## Done (joined in both)
 

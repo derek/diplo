@@ -1,0 +1,79 @@
+# Troubleshooting
+
+Start with `diplo --check`. In about 30 seconds it checks Python, the compiled parts, the download folders and
+every archive DIPLO uses, and says what each failure would mean for a run. A problem it finds is never a result
+about a star: the affected tests come out *not measured*, which never counts as a pass.
+
+When asking for help, paste the output of `diplo --check` and the exact command you ran.
+
+## Installing
+
+### `ERROR: Package 'diplo' requires a different Python: 3.12.x not in '>=3.13'`
+DIPLO needs Python 3.13 or newer. On older Pythons, TRICERATOPS 1.1 needs numpy 1, so pip would quietly install
+TRICERATOPS 1.0.x instead, which fails with SSL errors (below). Install 3.13 and make a fresh environment:
+```
+pyenv install 3.13                        # or python.org / Homebrew
+~/.pyenv/versions/3.13.*/bin/python -m venv .venv13
+source .venv13/bin/activate
+pip install --pre diplo && diplo-setup
+```
+With pyenv older than 2.4, upgrade it first (`brew upgrade pyenv`): old versions don't know Python 3.13.
+
+### `401 Unauthorized` or "no matching distribution" from a company package server
+Your pip is set to use a work package index (often through `PIP_INDEX_URL` or `PIP_EXTRA_INDEX_URL` in your
+shell). Install from the public index for this one command:
+```
+env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null \
+  pip install --index-url https://pypi.org/simple --pre diplo
+```
+
+### llvmlite or numba fails to build on an Intel Mac
+Newer numba versions publish no Intel-Mac builds, so pip tries to compile them and fails. DIPLO 0.1.0rc2 and
+later hold numba below 0.62 on Intel Macs, which has ready-made builds. With an older DIPLO:
+`pip install "numba==0.61.2" "llvmlite==0.44.0"`.
+
+### `A module that was compiled using NumPy 1.x cannot be run in NumPy 2.x` (batman)
+batman, the dip-shape model, was compiled against numpy 1 (this happened on Python 3.12, where its build
+setup picks an old numpy). The search and quick tests work; the run stops at the first deep test. Rebuild it
+against the numpy you have:
+```
+pip install --no-build-isolation --no-cache-dir --force-reinstall --no-deps batman-package
+```
+Python 3.13 avoids this.
+
+### `diplo-setup` does not say "TRICERATOPS imports: yes"
+TRICERATOPS asks for an old part (pytransit 2.2) that does not import under numpy 2; `diplo-setup` edits the
+installed copy so it does. Run it again after any reinstall of TRICERATOPS. Without it the false-positive score
+is *not measured*.
+
+## Running
+
+### TRICERATOPS fails with `CERTIFICATE_VERIFY_FAILED` / SSL errors
+That is TRICERATOPS 1.0.x, which asks the TRILEGAL server (stev.oapd.inaf.it) for background stars; that
+server's certificate fails. TRICERATOPS 1.1 uses Gaia instead. `pip show triceratops` should say 1.1 or newer;
+DIPLO 0.1.0rc2 and later require it (and Python 3.13).
+
+### A test says "not measured: an archive the tool needs was down"
+An archive did not answer (ESA's Gaia archive has maintenance windows; NASA's archives are sometimes busy).
+DIPLO already uses the Heidelberg copy of Gaia and NASA's download service as fallbacks. Run `diplo --check`,
+then the same command again later: downloads are kept, so a second run is faster.
+
+### "Not found" for a known signal
+DIPLO reads NASA's SPOC and TESS-SPOC light curves only. A star with only QLP light curves, or a long period
+with fewer than two or three dips in the sectors available, comes out "not found". That is not evidence
+against the signal; the report lists the sectors it could and could not read.
+
+### The tier is lower than a published or hand-checked result
+DIPLO's automatic tier is cautious by design: any test it could not measure caps the tier at Weak candidate,
+and a signal not clearly stronger than this star's upside-down light curve is at most an Unconfirmed signal.
+A hand check can measure things DIPLO cannot yet (for example the dip-shape test on light curves with
+2-minute data).
+
+### It seems stuck
+Some steps are slow: the pixel test downloads TESS image cut-outs for every sector (several minutes the first
+time) and TRICERATOPS runs several times. The bar at the bottom shows the step running and how long it has
+taken. `--quick` skips TRICERATOPS.
+
+### Where do downloads go? Can I move them?
+`~/.cache/diplo` and `~/.cache/lccache`. Set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them. Deleting them is
+safe: DIPLO downloads again when needed.

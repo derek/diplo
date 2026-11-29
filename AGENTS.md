@@ -1,0 +1,37 @@
+# Runbook for AI helpers working in derek/diplo
+
+DIPLO is the Transit Trials toolkit packaged for anyone to install ([README](README.md)). Its results must stay
+identical to the toolkit in [derek/transit-trials](https://github.com/derek/transit-trials), whose
+[AGENTS.md](https://github.com/derek/transit-trials/blob/main/AGENTS.md) rules also apply here. Read
+[DRIFT.md](DRIFT.md) and [docs/STANDALONE.md](docs/STANDALONE.md) before changing anything.
+
+## Never
+- **Never change how a signal is found, measured or judged here first.** Science changes are made in Transit
+  Trials (testing-flow PR, deep scorecard, nothing worse) and copied here. A change here that touches
+  `tools/` or `calibration/` must not change a result; record it in DRIFT.md and bring it into Transit Trials
+  through a testing-flow PR with the deep scorecard.
+- **Never edit a frozen cutoff file** in `calibration/`; new versions are added in Transit Trials.
+- **Never count an outage, timeout, empty input or missing value as a pass.** It is *not measured*.
+- **Never call a candidate a planet** or anything "validated". Tiers: Strong candidate, Vetted, Weak candidate,
+  Unconfirmed signal, Ruled out.
+- **Never publish a release, push a tag, or switch on Zenodo** without Derek: he publishes GitHub releases
+  (which upload to PyPI) himself. Zenodo is switched on for derek/diplo only, just before 1.0.
+- Never commit secrets or files over 5 MB; never force-push main.
+
+## Always
+- Add a DRIFT.md row for every difference from the Transit Trials toolkit, in either direction, and run
+  `python3 scripts/drift.py <transit-trials folder>`: it must flag nothing unlisted.
+- Keep `diplo --check`, the install checks (`.github/workflows/tests.yml`) and the real-star check green;
+  test install changes on Linux, Intel Mac and Apple-silicon Mac.
+- Bump `tools/transit/__init__.py` `__version__` and `CITATION.cff` `version` together, and add a
+  CHANGELOG.md section, for each release candidate.
+- Add each new install or run problem and its fix to [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+- Write for someone who is not an astronomer; open replies with the result. Ideas go to GitHub Discussions,
+  problems to Issues; no Contributing section.
+
+## Tests
+```
+pip install . pytest && diplo-setup
+cd /tmp && python -m pytest -q /path/to/diplo/tests   # against the installed package
+diplo --check
+```

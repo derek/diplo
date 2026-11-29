@@ -27,7 +27,7 @@ security certificate fails) only works with numpy 2 from Python 3.13 on. On olde
 "requires a different Python". A progress bar shows each step and a rough time left; `--quiet` turns it off.
 
 Downloads are kept in `~/.cache/diplo` and `~/.cache/lccache` (set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them).
-Full install notes: [docs/STANDALONE.md](docs/STANDALONE.md).
+Full install notes: [docs/STANDALONE.md](docs/STANDALONE.md). Something not working? [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ## What you will get
 

@@ -1,0 +1,36 @@
+name: Something went wrong
+description: An install problem, a crash, or a result that looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying DIPLO. 0.x versions are test releases, so problem reports are exactly what they are for.
+        Many install problems have a fix in [docs/TROUBLESHOOTING.md](https://github.com/derek/diplo/blob/main/docs/TROUBLESHOOTING.md).
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of `diplo --check`
+      description: Run `diplo --check` (about 30 seconds) and paste everything it prints. Needs 0.1.0rc3 or later; with older versions paste `pip show diplo triceratops numpy` instead.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: The command you ran
+      placeholder: diplo TIC38699429 --quick
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: Paste the error or the last lines it printed. For a result that looks wrong, attach REPORT.md and results.json from the output folder.
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      placeholder: e.g. Intel Mac, macOS 15, Python 3.13.1 from pyenv
