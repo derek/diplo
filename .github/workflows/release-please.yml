@@ -33,7 +33,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for b in $(gh api "repos/${{ github.repository }}/branches?per_page=100" --jq '.[].name | select(startswith("release-please--"))'); do
+          for b in $(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq '.[].head.ref | select(startswith("release-please--"))'); do
             gh workflow run tests.yml --repo "${{ github.repository }}" --ref "$b" -f real_star=true -f full_star=true
           done
       - name: Upload the new release to PyPI (after all checks)
