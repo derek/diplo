@@ -12,13 +12,19 @@ permissions:
   contents: read
 
 jobs:
+  tests:                     # fresh installs on Linux and both kinds of Mac, plus one real star, must pass first
+    uses: ./.github/workflows/tests.yml
+    with:
+      real_star: true
+
   build:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
       - name: Check there is a package to build
         run: |
           test -f pyproject.toml || { echo "No pyproject.toml in derek/diplo yet: the code still lives in derek/transit-trials (step 5 moves it here)."; exit 1; }
