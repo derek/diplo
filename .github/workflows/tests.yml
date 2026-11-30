@@ -139,13 +139,63 @@ jobs:
           name: ember-full-report
           path: ember/
 
+  known-answers:
+    # Run on every release pull request, beside full-star: ten stars whose answer is known
+    # (tests/data/known_answers.csv): planets that must pass, honest known misses, a giant ruled out by design
+    # and a star with no planet. Each must give exactly the expected tier: a change either way is noticed and the
+    # file is updated on purpose, never to make a release go through (Derek, 29 Nov 2026).
+    if: ${{ inputs.full_star }}
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        row: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env:
+      NUMBA_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install (with LEO-Vetter)
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+          python -m pip install "$(ls dist/*.whl)[leo]"
+          diplo-setup
+      - name: Known answer ${{ matrix.row }}
+        run: |
+          python - <<'PY'
+          import csv, json, subprocess, sys
+          rows = list(csv.DictReader(open('tests/data/known_answers.csv')))
+          assert len(rows) == 10, 'update the matrix in tests.yml to match tests/data/known_answers.csv'
+          r = rows[${{ matrix.row }}]
+          cmd = ['diplo', 'TIC' + r['tic'], '--quick', '--quiet', '--out', 'ka']
+          if r['period_d']:
+              cmd += ['--period', r['period_d']]
+          print(' '.join(cmd)); subprocess.run(cmd, cwd='/tmp')
+          try:
+              got = json.load(open('/tmp/ka/results.json')).get('result')
+          except (OSError, ValueError):
+              got = None                       # no result is not measured, never the expected answer
+          print(f"{r['name']} ({r['kind']}): expected {r['expect']!r}, got {got!r} - {r['why']}")
+          sys.exit(0 if got == r['expect'] else 1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: known-answer-${{ matrix.row }}
+          path: /tmp/ka/
+
   auto-release:
     # Release candidates release themselves (Derek, 28 Nov 2026): when every check above passed on a
     # release-please pull request for an rc version, merge it and let release-please tag and publish it.
     # Official (non-rc) versions never merge themselves: Derek merges those after the 1.0 checklist
     # (docs/STANDALONE.md "Before 1.0"), which includes testing outside CI.
     if: ${{ inputs.full_star && startsWith(github.ref_name, 'release-please--') }}
-    needs: [install, old-python-refused, real-star, full-star]
+    needs: [install, old-python-refused, real-star, full-star, known-answers]
     runs-on: ubuntu-latest
     permissions:
       contents: write
