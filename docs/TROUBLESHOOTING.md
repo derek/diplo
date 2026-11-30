@@ -88,7 +88,8 @@ out "not found". Neither is evidence against the signal; the report lists the se
 read.
 
 ### The tier is lower than a published or hand-checked result
-DIPLO's automatic tier is cautious by design: any test it could not measure caps the tier at Weak candidate,
+The tier comes from the rule file given with `--rules`. The Transit Trials project's rules (gauntlet.yaml) are
+cautious by design: any test it could not measure caps the tier at Weak candidate,
 and a signal not clearly stronger than this star's upside-down light curve is at most an Unconfirmed signal.
 A hand check can measure things DIPLO cannot yet (for example the dip-shape test on light curves with
 2-minute data).

@@ -42,7 +42,8 @@ Open the folder `diplo-TIC259377017/` and read `REPORT.md`:
 
 - **The first lines say what was measured**: how many tests came out within their cutoffs, which came out
   outside, and which could not be measured. DIPLO gives no verdict of its own. To also get the Transit
-  Trials project's automatic tier, run `diplo TIC259377017 --quick --rules transit-trials`: for TOI-270 it
+  Trials project's automatic tier, download its rule file once (`curl -LO https://raw.githubusercontent.com/derek/transit-trials/main/rules/gauntlet.yaml`) and run
+  `diplo TIC259377017 --quick --rules gauntlet.yaml`: for TOI-270 it
   says `Vetted: passed every vetting test`. From best to worst the tiers are Strong candidate, Vetted, Weak
   candidate, Unconfirmed signal, Ruled out. Even "Strong candidate" means a candidate, never a confirmed
   planet. The measurements are the same with or without `--rules`.
@@ -76,7 +77,7 @@ This is a Sun-like star about 36 parsecs (120 light years) away, which TESS watc
 about four weeks). Nobody has reported a planet around it. It takes longer than example 1, because there
 is much more data.
 
-**Expected answer:** several tests outside their cutoffs (with `--rules transit-trials`: `Ruled out`). DIPLO always reports the strongest thing its search found, and on a
+**Expected answer:** several tests outside their cutoffs (with `--rules gauntlet.yaml`: `Ruled out`). DIPLO always reports the strongest thing its search found, and on a
 quiet star that is noise. Here the best signal is a very faint 155-day wobble. It is weaker than this
 star's upside-down cutoff, and it fails "Flat outside the dips", "Not one glitch" and "Dips look alike".
 That is what most stars look like. Tests outside their cutoffs are the normal answer, not a broken

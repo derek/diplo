@@ -56,12 +56,15 @@ diplo --check
 
 ## 5. First star: a known planet system (TOI-270)
 
+From 0.2.0 on, DIPLO gives no tier unless it is given a rule file. Get the Transit Trials project's rules once,
+so there is one word to compare:
+
 ```
-diplo TIC259377017 --quick --rules transit-trials
+curl -LO https://raw.githubusercontent.com/derek/transit-trials/main/rules/gauntlet.yaml
+diplo TIC259377017 --quick --rules gauntlet.yaml
 ```
 
-This takes a few minutes; the first time is slower because it downloads the data. `--rules transit-trials`
-adds the Transit Trials tier, so there is one word to compare (from 0.2.0 on, DIPLO gives no tier without it).
+This takes a few minutes; the first time is slower because it downloads the data.
 
 **Expected:** the last line says `Vetted`, at a period of about **5.66 days** and a size of about 2.5 Earth
 radii. Open `diplo-TIC259377017/REPORT.md` (`open diplo-TIC259377017/REPORT.md`) and check that the first
@@ -70,7 +73,7 @@ line says the same.
 ## 6. Second star: no known planet (TIC 229738635)
 
 ```
-diplo TIC229738635 --quick --rules transit-trials
+diplo TIC229738635 --quick --rules gauntlet.yaml
 ```
 
 This one takes longer (about 40 sectors of data).
@@ -81,7 +84,7 @@ for a quiet star, not a fault. [GUIDE.md](GUIDE.md) explains both answers.
 ## 7. The full run, with TRICERATOPS (real test only; optional for a dry run)
 
 ```
-diplo TIC259377017 --out full-run --rules transit-trials
+diplo TIC259377017 --out full-run --rules gauntlet.yaml
 ```
 
 Up to an hour. Leave the Mac awake (plugged in, lid open).

@@ -7,11 +7,13 @@
     diplo TIC259377017 --quick            skip TRICERATOPS (minutes instead of up to an hour)
     diplo TIC259377017 --quiet            no progress bar (for log files)
     diplo --check                         is this computer ready? (about 30 s, runs no tests)
-    diplo TIC259377017 --rules transit-trials   add the Transit Trials tier ladder to the report
+    diplo TIC259377017 --rules gauntlet.yaml   add a tier from a rule file (the Transit Trials project's rules
+                                          are rules/gauntlet.yaml in its repository; copy it to write your own)
 
 Reports are neutral by default (DIPLO 0.2, Derek, 30 Nov 2026): what was measured, against which frozen cutoff,
-and what could not be measured, with no verdict. `--rules transit-trials` adds the Transit Trials project's
-automatic tier below. The measurements and cutoffs are the same either way; only the headline and wording change.
+and what could not be measured, with no verdict. `--rules` adds a tier from a rule file (transit/ruleset.py). DIPLO
+ships no rules of its own; the Transit Trials project's rules (gauntlet.yaml) are described below. The measurements and cutoffs are the same whatever
+the rules; only the headline and wording change.
 
 In plain words: this runs the project's own chain on one star, in the order a signal flows through it,
 with the same frozen cutoffs (docs/TOOLKIT.md, docs/STANDALONE.md):
@@ -27,7 +29,7 @@ with the same frozen cutoffs (docs/TOOLKIT.md, docs/STANDALONE.md):
    tests   signal not already ruled out (pipeline.deep_periodic);
 5. report    the automatic tier, the signal, every test, plots, results.json, case.yaml, provenance.json.
 
-The Transit Trials automatic tier (--rules transit-trials; rule proposed in the DIPLO plan, 28 Nov 2026), strictest first:
+The Transit Trials project's gauntlet rules (its rules/gauntlet.yaml; proposed in the DIPLO plan, 28 Nov 2026), strictest first:
 - Ruled out: a quick test (other than the search strength) or a deep test that can rule a signal out fails.
 - Strong candidate: every such test passes and the TRICERATOPS mean FPP over 5 or more runs is under the
   frozen line (validate_below, 1.5%).
@@ -48,9 +50,6 @@ from .report import PLAIN
 from .paths import CAL_DIR, cal_path
 from . import progress as _progress
 
-TIERS = {  # tier -> (words shown, case.yaml key)
-    'strong': ('Strong candidate', 'strong'), 'vetted': ('Vetted', 'survives'), 'weak': ('Weak candidate', 'weak'),
-    'unconfirmed': ('Unconfirmed signal', 'lead'), 'ruled_out': ('Ruled out', 'convicted')}
 PERIODIC_GATES, DEEP = ('periodic_gates', 7), 'deep_tests_v6.yaml'
 # What every report and provenance.json says about crediting the result (CITATION.cff in the DIPLO repository).
 CITE = (f'Made with DIPLO {__version__} (Gathright, https://github.com/derek/diplo; how to cite: CITATION.cff there). '
@@ -60,9 +59,8 @@ SDE_FLOOR = 8.0            # peaks below this are not vetted (same floor as the 
 MATCH_TOL = 0.01           # --period matches a found signal within 1%
 FPP_LINE_WORDS = 'assumes the dip is real and a typical target'
 EARTH_PER_SUN = 109.1
-RULES = ('transit-trials',)   # rule sets that turn measurements into a tier; none (the default) = neutral report
-OUTCOME_WORDS = {None: {PASS: 'within the cutoff', FAIL: 'outside the cutoff', UNMEASURED: 'not measured', INFO: 'info'},
-                 'transit-trials': {PASS: 'pass', FAIL: 'fail', UNMEASURED: 'not measured', INFO: 'info'}}
+OUTCOME_WORDS = {False: {PASS: 'within the cutoff', FAIL: 'outside the cutoff', UNMEASURED: 'not measured', INFO: 'info'},
+                 True: {PASS: 'pass', FAIL: 'fail', UNMEASURED: 'not measured', INFO: 'info'}}   # True: with rules
 
 
 def neutral_summary(checks):
@@ -111,39 +109,9 @@ def plain_list(tests):
     return n[0] if len(n) == 1 else (', '.join(n[:-1]) + ' and ' + n[-1] if n else '')
 
 
-def tier(cheap, deep, above_cut, deep_cal):
-    """(tier key, one-line reason) from the quick and deep Checks. See the module docstring for the rule."""
-    from .pipeline import overall
-    fails = [c for c in cheap if c.outcome == FAIL and c.test != 'search.sde']
-    if fails:
-        return 'ruled_out', 'it failed ' + plain_list([c.test for c in fails])
-    if deep is not None:            # a deep test that rules a signal out does so however weak the signal is
-        verdict, why = overall(deep, deep_cal)
-        if verdict == 'fail':
-            out = set(deep_cal['kill_tests']) | set(deep_cal.get('rule_out_tests') or {})
-            failed = [c.test for c in deep if c.outcome == FAIL and c.test in out]
-            return 'ruled_out', ('it failed ' + plain_list(failed) + ' (details in the table below)') if failed else why
-    if any(c.outcome == FAIL for c in cheap) or not above_cut:   # too weak to tell, not ruled out
-        return 'unconfirmed', "the dip is not stronger than what this star's upside-down light curve produces by chance"
-    if any(c.outcome == UNMEASURED for c in cheap):
-        return 'unconfirmed', 'some quick tests could not be measured: ' + plain_list([c.test for c in cheap if c.outcome == UNMEASURED])
-    if deep is None:
-        return 'unconfirmed', 'deep tests not run'
-    kill = set(deep_cal['kill_tests'])
-    k = [c for c in deep if c.test in kill]
-    unm = [c for c in k if c.outcome == UNMEASURED]
-    if unm:
-        if len(unm) * 2 > len(k):
-            return 'unconfirmed', 'most deep tests could not be measured: ' + plain_list([c.test for c in unm])
-        return 'weak', 'nothing failed, but these could not be measured: ' + plain_list([c.test for c in unm])
-    tri = next((c for c in deep if c.test == 'fpp.triceratops'), None)
-    line = deep_cal['triceratops']['validate_below']
-    if tri is None or tri.outcome == UNMEASURED or tri.value is None:
-        return 'vetted', 'passed every vetting test; false-positive score not computed'
-    runs = len((tri.extra or {}).get('runs') or [])
-    if runs >= 5 and float(tri.value) < line:
-        return 'strong', f'passed every vetting test, and the false-positive score ({100 * tri.value:.2g}%) is under {100 * line:g}%'
-    return 'vetted', f'passed every vetting test; the false-positive score ({100 * float(tri.value):.2g}%) is not under {100 * line:g}%'
+def tier(cheap, deep, above_cut, deep_cal, rules):
+    """(tier key, one-line reason) from the quick and deep Checks, by a loaded rule file (ruleset.load)."""
+    return rules.apply(cheap, deep, above_cut, deep_cal)
 
 
 def _size_earth(V, det):
@@ -216,25 +184,26 @@ def _provenance(folder, argv, fetched, started):
         json.dump(jsonable(d), fh, indent=1)
 
 
-def _fmt_row(c, rules='transit-trials'):
-    o = OUTCOME_WORDS[rules].get(c.outcome, c.outcome)
+def _fmt_row(c, rules=None):
+    o = OUTCOME_WORDS[bool(rules)].get(c.outcome, c.outcome)
     v = '' if c.value is None else (f'{c.value:.4g}' if isinstance(c.value, (int, float)) else str(c.value))
     reason = (c.reason or '').replace('|', '/').replace('\n', ' ')
     what = PLAIN.get(c.test, (c.test, ''))
     return f'| {what[0]} | {what[1]} | {o} | {v} | {str(c.cut).replace("|", "/")} | {reason} | `{c.test}` |'
 
 
-def _report(folder, tic, sig, others, notes, rules='transit-trials'):
+def _report(folder, tic, sig, others, notes, rules=None):
     """REPORT.md: the result in the first sentence (it may be read aloud), then the signal, tests and plots.
-    rules=None: neutral (measurements and cutoffs, no tier); 'transit-trials': the project's automatic tier."""
+    rules=None: neutral (measurements and cutoffs, no tier); a RuleSet (ruleset.load): its automatic tier."""
     L = []
     if sig is None:
         L += [f'# TIC {tic}: no signal to test', '', notes.get('headline', ''), '']
     elif rules:
-        words = TIERS[sig['tier']][0]
-        L += [f"# TIC {tic}: {words} (automatic tier, Transit Trials rules)", '',
-              f"**{words}:** {sig['why']}. This tier comes from the Transit Trials project's rules applied to DIPLO's automatic "
-              'vetting tests only. Even the best tier means '
+        words, rec = rules.tier_name(sig['tier']), rules.record()
+        L += [f"# TIC {tic}: {words} (automatic tier, {rules.name} rules)", '',
+              f"**{words}:** {sig['why']}. This tier comes from the {rules.name} rules (version {rec['version']}, "
+              f"{rec['file']}, fingerprint {rec['sha256'][:12]}) applied to DIPLO's automatic "
+              'vetting tests only. Other rules can give another tier from the same measurements. Even the best tier means '
               'a candidate, never a confirmed planet, and nothing here is "validated". A person still needs to check the points '
               'under "What a person should still check".', '']
     else:
@@ -242,7 +211,8 @@ def _report(folder, tic, sig, others, notes, rules='transit-trials'):
         L += [f"# TIC {tic}: a dip every {V0['P']:.4f} days, measured", '',
               f"**Measured:** {ns['line']}. This report says what DIPLO measured and which frozen cutoff each test was compared "
               'with; it gives no verdict. A dip that stays within every cutoff is still only a signal, never a confirmed planet. '
-              'To also get the Transit Trials project\'s tier ladder, run again with `--rules transit-trials`.', '']
+              'To also get a tier, run again with `--rules` and a rule file (the Transit Trials project\'s is '
+              'rules/gauntlet.yaml in its repository).', '']
         known_hits = [c for c in sig['checks'] if (c.test.startswith('novelty.') and (c.reason or '').startswith('already known'))
                       or (c.test == 'known.ffi_tce' and 'already flagged' in (c.reason or ''))]
         if known_hits:
@@ -289,10 +259,12 @@ def _report(folder, tic, sig, others, notes, rules='transit-trials'):
         fh.write('\n'.join(L))
 
 
-def _case_yaml(folder, tic, sig, today):
+def _case_yaml(folder, tic, sig, today, rules):
+    """case.yaml, the Transit Trials website's page for a case: only for rules whose tiers carry that site's
+    words (site_verdict), as the Transit Trials project's own rules do."""
     import yaml
     from .report import case_yaml
-    if sig is None:
+    if sig is None or not rules.tiers[sig['tier']].get('site_verdict'):
         return
     V = sig['vet']
     nums = [('Period', f"{V['P']:.5f} days", 'results.json'), ('Dip depth', f"{1e6 * V.get('depth', float('nan')):.0f} ppm", 'results.json'),
@@ -300,8 +272,9 @@ def _case_yaml(folder, tic, sig, today):
     if sig.get('size_earth'):
         nums.append(('Size', f"{sig['size_earth']:.1f} Earth radii", 'results.json'))
     why = sig['why'].replace(' (details in the table below)', '')
-    summary = dict(title=f"{TIERS[sig['tier']][0]} (automatic tier): {why}.", plain=why + '.', numbers=nums)
-    overall = {'ruled_out': FAIL, 'unconfirmed': UNMEASURED, 'weak': UNMEASURED}.get(sig['tier'], PASS)
+    name = rules.tier_name(sig['tier'])
+    summary = dict(title=f"{name} (automatic tier): {why}.", plain=why + '.', numbers=nums)
+    overall = rules.outcome(sig['tier'])
 
     def worded(c):                  # a test with no written reason gets its value and cutoff on the website card
         if c.reason or c.value is None:
@@ -309,8 +282,8 @@ def _case_yaml(folder, tic, sig, today):
         v = f'{c.value:.4g}' if isinstance(c.value, (int, float)) else str(c.value)
         return dataclasses.replace(c, reason=f'{plain(c.test)}: {v} (cutoff {c.cut})')
     d = case_yaml(tic, 'periodic', [worded(c) for c in sig['checks']], summary, f'diplo-{__version__}', today, overall)
-    d['verdict'] = TIERS[sig['tier']][1]
-    d['status_line'] = f"{TIERS[sig['tier']][0]} on DIPLO's automatic tests. Not confirmed, not validated, not submitted anywhere."
+    d['verdict'] = rules.tiers[sig['tier']]['site_verdict']
+    d['status_line'] = f"{name} on DIPLO's automatic tests. Not confirmed, not validated, not submitted anywhere."
     d['history'] = [dict(date=today, verdict=d['verdict'], why=f'DIPLO {__version__} automatic tier: {why}.')]
     d['versions'] = [dict(version='1.0', date=today, verdict=d['verdict'], pipeline='v' + re.match(r'\d+\.\d+(\.\d+)?', __version__).group(0),   # DIPLO's own version, not a Transit Trials release
                           why='First automatic run.')]
@@ -324,9 +297,11 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
     """Run DIPLO on one star; returns the result dict also written to results.json.
 
     progress: an optional progress.Progress (display only; it never changes a result).
-    rules: None for a neutral report, or a name in RULES to add that project's tier (it never changes a measurement)."""
-    if rules is not None and rules not in RULES:
-        raise ValueError(f'unknown rules {rules!r}; known: {", ".join(RULES)}')
+    rules: None for a neutral report, or a rule file's path or a loaded RuleSet,
+    to add a tier (rules never change a measurement)."""
+    from . import ruleset
+    if isinstance(rules, str):
+        rules = ruleset.load(rules)
     import yaml, gates
     from . import data, known, pipeline, periodic
     started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
@@ -336,7 +311,8 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
     cal = gates.load(*PERIODIC_GATES)
     with open(cal_path(DEEP)) as fh:
         dcal = yaml.safe_load(fh)
-    res = dict(tic=tic, diplo_version=__version__, period_asked=period, quick=bool(quick), rules=rules)
+    res = dict(tic=tic, diplo_version=__version__, period_asked=period, quick=bool(quick),
+               rules=rules.record() if rules else None)
     clock = time.time()
     shown = progress is not None and progress.enabled
 
@@ -419,7 +395,6 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
             if above:
                 _show(progress, 'search', PASS, words)
             else:
-                progress.ceiling = 'Unconfirmed signal'
                 _show(progress, 'search', UNMEASURED, words + ": not above this star's chance level")
             progress.done('quick', checks=[c for c in cheap if c.test != 'search.sde'])
         # A signal below this star's cutoff still gets the deep tests when the user named its period (one may rule it
@@ -433,7 +408,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
             deep, det = pipeline.deep_periodic(tic, V, dcal, run_triceratops='survivors' if fpp else False, L=L, st=st,
                                                progress=progress.done if progress is not None else None)
             sig['details'] = det
-        key, why = tier(cheap, deep, above, dcal)
+        key, why = tier(cheap, deep, above, dcal, rules)
         sig.update(tier=key, why=why, checks=cheap + (deep or []), size_earth=_size_earth(V, det))
         tri = next((c for c in (deep or []) if c.test == 'fpp.triceratops'), None)
         if tri is not None and tri.value is not None:
@@ -443,13 +418,13 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
             lead = sig
             sig['plots'] = _plots(folder, t, f, V)
         else:
-            others.append(dict(P=V['P'], sde=V.get('sde') or 0, why=f'{TIERS[key][0]} on the quick tests: {why}' if rules
+            others.append(dict(P=V['P'], sde=V.get('sde') or 0, why=f'{rules.tier_name(key)} on the quick tests: {why}' if rules
                                else 'quick tests: ' + neutral_summary(cheap)['line']))
         sigs.append(sig)
     _report(folder, tic, lead, others, dict(fetched=fetched, sectors=sectors, sectors_without=without), rules)
     if rules:
-        res.update(result=TIERS[lead['tier']][0], tier=lead['tier'], why=lead['why'])
-        _case_yaml(folder, tic, lead, datetime.date.today().isoformat())     # case.yaml is a Transit Trials page
+        res.update(result=rules.tier_name(lead['tier']), tier=lead['tier'], why=lead['why'])
+        _case_yaml(folder, tic, lead, datetime.date.today().isoformat(), rules)     # case.yaml is a Transit Trials page
     else:                       # neutral: no tier anywhere in results.json
         ns = neutral_summary(lead['checks'])
         res.update(result='measured', why=ns['line'], summary={k: v for k, v in ns.items() if k != 'line'})
@@ -515,10 +490,18 @@ def parse_args(argv):
     ap.add_argument('--quick', action='store_true', help='skip TRICERATOPS')
     ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
     ap.add_argument('--check', action='store_true', help='check this computer is ready (about 30 s; runs no tests)')
-    ap.add_argument('--rules', choices=RULES, default=None,
-                    help='add a project\'s tier to the report (default: neutral, measurements and cutoffs only)')
+    ap.add_argument('--rules', default=None, metavar='NAME_OR_FILE',
+                    help='add a tier from a rule file (the path of a .yaml file, e.g. Transit Trials\' gauntlet.yaml) '
+                         '(default: neutral, measurements and cutoffs only)')
     a = ap.parse_args(argv)
     a.error = ap.error
+    a.ruleset = None
+    if a.rules is not None:
+        from . import ruleset
+        try:
+            a.ruleset = ruleset.load(a.rules)
+        except ruleset.RulesError as ex:
+            ap.error(str(ex))
     return a
 
 
@@ -536,8 +519,8 @@ def main(argv=None):
     # LEO-Vetter divides by zero on empty bins and says so; its result already reports that
     warnings.filterwarnings('ignore', category=RuntimeWarning, module='leo_vetter')
     steps = _progress.SEARCH + _progress.DEEP + ([] if a.quick else ['triceratops'])
-    with _progress.Progress(enabled=not a.quiet, steps=steps, rules=a.rules) as bar:
-        res = run(int(digits), a.period, a.out, a.quick, log=bar.log, argv=argv, progress=bar, rules=a.rules)
+    with _progress.Progress(enabled=not a.quiet, steps=steps, rules=a.ruleset is not None) as bar:
+        res = run(int(digits), a.period, a.out, a.quick, log=bar.log, argv=argv, progress=bar, rules=a.ruleset)
     folder = a.out or f'diplo-TIC{int(digits)}'
     print(f"{res.get('result')}: {res.get('why', '')}".rstrip(': '))
     print(f'Report: {os.path.join(folder, "REPORT.md")}')

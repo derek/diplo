@@ -4,6 +4,9 @@ import pytest
 
 from transit import cli
 from transit.outcome import Check, PASS, FAIL, UNMEASURED, INFO
+import os
+from transit import ruleset
+GAUNTLET = ruleset.load(os.path.join(os.path.dirname(__file__), 'data', 'gauntlet.yaml'))   # Transit Trials' rules (a copy)
 
 DCAL = dict(kill_tests=['pixel.host', 'stellar.density_match', 'shape.radius_ratio', 'vet.leo'],
             triceratops=dict(validate_below=0.015))
@@ -19,32 +22,32 @@ def deep(host=PASS, dens=PASS, shape=PASS, leo=PASS, fpp=0.004, runs=20):
 
 
 def test_strong_needs_every_test_and_fpp_under_the_line_over_five_runs():
-    assert cli.tier(OK, deep(fpp=0.004, runs=20), True, DCAL)[0] == 'strong'
-    assert cli.tier(OK, deep(fpp=0.004, runs=3), True, DCAL)[0] == 'vetted'      # too few runs
-    assert cli.tier(OK, deep(fpp=0.02), True, DCAL)[0] == 'vetted'               # over the line
-    assert cli.tier(OK, deep(fpp=None), True, DCAL)[0] == 'vetted'               # not run (--quick)
+    assert cli.tier(OK, deep(fpp=0.004, runs=20), True, DCAL, GAUNTLET)[0] == 'strong'
+    assert cli.tier(OK, deep(fpp=0.004, runs=3), True, DCAL, GAUNTLET)[0] == 'vetted'      # too few runs
+    assert cli.tier(OK, deep(fpp=0.02), True, DCAL, GAUNTLET)[0] == 'vetted'               # over the line
+    assert cli.tier(OK, deep(fpp=None), True, DCAL, GAUNTLET)[0] == 'vetted'               # not run (--quick)
 
 
 def test_any_failure_rules_out():
-    assert cli.tier(OK, deep(host=FAIL), True, DCAL)[0] == 'ruled_out'
-    assert cli.tier(OK + [Check('vet.secondary', FAIL, 9, '<3', '')], None, True, DCAL)[0] == 'ruled_out'
+    assert cli.tier(OK, deep(host=FAIL), True, DCAL, GAUNTLET)[0] == 'ruled_out'
+    assert cli.tier(OK + [Check('vet.secondary', FAIL, 9, '<3', '')], None, True, DCAL, GAUNTLET)[0] == 'ruled_out'
 
 
 def test_go_red_unmeasured_never_lifts_a_signal():
-    assert cli.tier(OK, deep(leo=UNMEASURED), True, DCAL)[0] == 'weak'
-    assert cli.tier(OK, deep(host=UNMEASURED, dens=UNMEASURED, shape=UNMEASURED), True, DCAL)[0] == 'unconfirmed'
-    assert cli.tier(OK + [Check('vet.size', UNMEASURED, None, '', '')], None, True, DCAL)[0] == 'unconfirmed'
+    assert cli.tier(OK, deep(leo=UNMEASURED), True, DCAL, GAUNTLET)[0] == 'weak'
+    assert cli.tier(OK, deep(host=UNMEASURED, dens=UNMEASURED, shape=UNMEASURED), True, DCAL, GAUNTLET)[0] == 'unconfirmed'
+    assert cli.tier(OK + [Check('vet.size', UNMEASURED, None, '', '')], None, True, DCAL, GAUNTLET)[0] == 'unconfirmed'
 
 
 def test_below_this_stars_upside_down_cutoff_is_only_unconfirmed():
-    assert cli.tier(OK, deep(), False, DCAL)[0] == 'unconfirmed'
+    assert cli.tier(OK, deep(), False, DCAL, GAUNTLET)[0] == 'unconfirmed'
 
 
 def test_already_known_is_information_not_a_rule_out():
     row = dict(outcomes=[['G0b_known', 'fail', 1, 'not known'], ['G1_oe', 'pass', 0.4, '<3']])
     ch = cli._cheap_checks(row)
     assert ch[0].outcome == INFO and 'already known' in ch[0].reason
-    assert cli.tier(ch, deep(), True, DCAL)[0] == 'strong'
+    assert cli.tier(ch, deep(), True, DCAL, GAUNTLET)[0] == 'strong'
 
 
 def test_command_line_takes_tic_in_either_form(monkeypatch):
@@ -64,16 +67,16 @@ def test_command_line_takes_tic_in_either_form(monkeypatch):
 def test_too_weak_is_unconfirmed_not_ruled_out():
     """Failing only the search strength means too weak to tell; a real test failure still rules it out."""
     weak = OK + [Check('search.sde', FAIL, 11.9, '>14.86', '')]
-    assert cli.tier(weak, None, False, DCAL)[0] == 'unconfirmed'
-    assert cli.tier(weak + [Check('vet.odd_even', FAIL, 9.9, '<3', '')], None, False, DCAL)[0] == 'ruled_out'
-    assert 'Odd' in cli.tier(weak + [Check('vet.odd_even', FAIL, 9.9, '<3', '')], None, False, DCAL)[1]
+    assert cli.tier(weak, None, False, DCAL, GAUNTLET)[0] == 'unconfirmed'
+    assert cli.tier(weak + [Check('vet.odd_even', FAIL, 9.9, '<3', '')], None, False, DCAL, GAUNTLET)[0] == 'ruled_out'
+    assert 'Odd' in cli.tier(weak + [Check('vet.odd_even', FAIL, 9.9, '<3', '')], None, False, DCAL, GAUNTLET)[1]
 
 
 def test_weak_signal_can_be_ruled_out_by_a_deep_test_but_never_lifted():
     weak = OK + [Check('search.sde', FAIL, 10.6, '>14.86', '')]
-    assert cli.tier(weak, deep(host=FAIL), False, DCAL)[0] == 'ruled_out'
-    assert 'Dip is on this star' in cli.tier(weak, deep(host=FAIL), False, DCAL)[1]
-    assert cli.tier(weak, deep(fpp=0.001), False, DCAL)[0] == 'unconfirmed'       # every deep test passed: still too weak
+    assert cli.tier(weak, deep(host=FAIL), False, DCAL, GAUNTLET)[0] == 'ruled_out'
+    assert 'Dip is on this star' in cli.tier(weak, deep(host=FAIL), False, DCAL, GAUNTLET)[1]
+    assert cli.tier(weak, deep(fpp=0.001), False, DCAL, GAUNTLET)[0] == 'unconfirmed'       # every deep test passed: still too weak
 
 
 def test_case_yaml_matches_the_site_schema(tmp_path):

@@ -90,7 +90,7 @@ def _short(reason, n=90):
     return reason if len(reason) <= n else reason[:n - 1].rstrip() + '…'
 
 
-def summarize(checks, rules='transit-trials'):
+def summarize(checks, rules=True):
     """[(outcome, text)] for the result lines of one step: one line for what passed, then each failure, then
     each test not measured (or, if nothing was judged, one line of information)."""
     checks = [c for c in checks if c is not None]
@@ -121,7 +121,7 @@ def step_outcome(checks):
 class Progress:
     """plan(steps) sets the steps still to come; done(name, ...) finishes a step and prints its result."""
 
-    def __init__(self, stream=None, enabled=True, width=20, steps=None, colour=None, rules='transit-trials'):
+    def __init__(self, stream=None, enabled=True, width=20, steps=None, colour=None, rules=False):
         self.stream = stream or sys.stderr
         self.enabled = enabled
         self.tty = enabled and hasattr(self.stream, 'isatty') and self.stream.isatty()
@@ -134,7 +134,6 @@ class Progress:
         self.sub = ''
         self.step_done = 0.0     # part of the current step finished, when the step reports it (note(done=...))
         self.seen = []           # every check shown so far, for the "so far" line
-        self.ceiling = None      # a cap on the tier known before the deep tests (e.g. below this star's cutoff)
         self.rules = rules       # None: neutral, the running line counts results instead of naming a tier
         self._lock = threading.RLock()
         self._stop = threading.Event()
@@ -218,23 +217,15 @@ class Progress:
         self._write_line(self._paint(line, COLOUR[outcome]))
 
     def so_far(self):
-        """The running tier in plain words, from every result shown so far (display only)."""
+        """What has come out so far, as counts (display only). No running tier: the tier, if any, comes from the
+        rule file at the end of the run."""
         judged = [c for c in self.seen if c.outcome in (FAIL, UNMEASURED) and c.test != 'search.sde']
         fails = [c for c in judged if c.outcome == FAIL]
         unm = [c for c in judged if c.outcome == UNMEASURED]
-        if not self.rules:      # neutral: counts only, no tier
-            bits = ([f'{len(fails)} outside the cutoff (' + ', '.join(dict.fromkeys(_plain(c.test) for c in fails)) + ')']
-                    if fails else []) + ([f'{len(unm)} not measured'] if unm else [])
-            return (FAIL if fails else UNMEASURED if unm else PASS), 'so far: ' + ('; '.join(bits) or 'every test within its cutoff')
-        if fails:
-            return FAIL, 'so far: Ruled out (' + ', '.join(dict.fromkeys(_plain(c.test) for c in fails)) + ')'
-        if self.ceiling:
-            return UNMEASURED, f'so far: nothing failed; best possible now: {self.ceiling}'
-        if unm:
-            n = len(unm)
-            return UNMEASURED, (f'so far: nothing failed, {n} test{"s" if n > 1 else ""} not measured; '
-                                'best possible now: Weak candidate')
-        return PASS, 'so far: nothing failed'
+        bad, ok = ('failed', 'nothing failed') if self.rules else ('outside the cutoff', 'every test within its cutoff')
+        bits = ([f'{len(fails)} {bad} (' + ', '.join(dict.fromkeys(_plain(c.test) for c in fails)) + ')']
+                if fails else []) + ([f'{len(unm)} not measured'] if unm else [])
+        return (FAIL if fails else UNMEASURED if unm else PASS), 'so far: ' + ('; '.join(bits) or ok)
 
     # --- events ----------------------------------------------------------------------------------------------
     def done(self, name, checks=None, text=None, outcome=None, so_far=None):

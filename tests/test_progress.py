@@ -49,10 +49,10 @@ def test_each_step_shows_its_result_and_a_failure_gives_the_reason():
                             Check('pixel.centroid', 'info', 1.0, '', '')])
     text = out.getvalue()
     assert '✗ on this star' in text and '23" away' in text
-    assert 'so far: Ruled out' in text
+    assert 'so far: 1 outside the cutoff (Dip is on this star)' in text     # counts, never a running tier (0.2)
 
 
-def test_go_red_not_measured_is_shown_and_caps_the_running_tier():
+def test_go_red_not_measured_is_shown_and_counted():
     from transit.outcome import Check
     out = Log()
     with P.Progress(stream=out) as bar:
@@ -60,7 +60,7 @@ def test_go_red_not_measured_is_shown_and_caps_the_running_tier():
                                     Check('shape.radius_ratio', 'unmeasured', None, '', 'light curve too noisy')])
     text = out.getvalue()
     assert '? ' in text and 'not measured (light curve too noisy)' in text
-    assert 'best possible now: Weak candidate' in text and 'Strong' not in text
+    assert 'so far: 1 not measured' in text and 'Strong' not in text and 'within its cutoff' not in text
 
 
 def test_notes_inside_a_step_only_reach_the_bar():
