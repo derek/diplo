@@ -37,7 +37,7 @@ later one) is merged by Derek only, after these:
   `tests/data/known_answers.csv`). Release candidates get only the installs and the ruled-out star on their PR;
   the Ember run and the known answers run every night on main (`nightly.yml`, Derek, 30 Nov 2026), and a
   release candidate does not merge while the latest nightly run failed.
-- Testing outside CI: a fresh install and full run on Derek's own computer, and the same stars giving the
+- Testing outside CI ([RELEASE_TEST.md](RELEASE_TEST.md)): a fresh install and full run on Derek's own computer, and the same stars giving the
   same answers there.
 
 - DRIFT.md has no open rows and `scripts/drift.py` prints "identical"; the deep scorecard on DIPLO matches the
