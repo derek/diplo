@@ -68,20 +68,117 @@ def measure(st, n=20000, seed=1):
     return out
 
 
+def oval_range(rho_star, rho_star_e, P, k, prior, n=200000, seed=11, q=0.00135):
+    """Range of densities a transit fitted with a circular orbit can read for this star if the orbit may be oval
+    (deep_tests_v8). A circular fit reads the density as rho_true * psi, psi = ((1 + e sin w) / sqrt(1 - e^2))^3
+    (Kipping 2010, 2014; Dawson & Johnson 2012). Draws: rho_true from the star's measurement; e from a published
+    Beta distribution of measured planet eccentricities (Kipping 2013; one for periods below prior['split_days'],
+    one above); w uniform; each draw weighted by how much likelier a transit is on that orbit,
+    (1 + e sin w) / (1 - e^2) (Barnes 2007; Kipping 2014); orbits whose closest approach would touch the star
+    (a (1 - e) < 1 + k stellar radii) get weight 0. Returns the q and 1 - q weighted quantiles of rho_true * psi
+    (solar units; q = 0.135%, the two-sided 3-sigma level) and of psi alone. Seeded: same inputs, same answer."""
+    rng = np.random.default_rng(seed)
+    a_, b_ = prior['short'] if P < prior['split_days'] else prior['long']
+    e = rng.beta(a_, b_, n)
+    w = rng.uniform(0, 2 * np.pi, n)
+    rt = rng.normal(rho_star, rho_star_e, n)
+    good = rt > 0
+    ar = np.where(good, (np.clip(rt, 1e-9, None) * RHO_SUN * 6.674e-8 * (P * 86400) ** 2 / (3 * np.pi)) ** (1 / 3), 0)
+    wt = (1 + e * np.sin(w)) / (1 - e ** 2) * good * (ar * (1 - e) > 1 + k)
+    if wt.sum() <= 0:
+        return (float('nan'), float('nan')), (float('nan'), float('nan'))
+    psi = ((1 + e * np.sin(w)) / np.sqrt(1 - e ** 2)) ** 3
+
+    def wq(v):
+        o = np.argsort(v); cw = np.cumsum(wt[o]) / wt.sum()
+        return float(v[o][np.searchsorted(cw, q)]), float(v[o][min(np.searchsorted(cw, 1 - q), n - 1)])
+    return wq(rt * psi), wq(psi)
+
+
+def _profile(fit, logrho):
+    """delta chi2 of the transit fit at each log10 density: the fit's own profile when it carries its model
+    (fit.density_profile), else the Gaussian rho +- rho_e it reports (tests, stored results)."""
+    if fit.get('_model') is not None:
+        from . import fit as _fit
+        return _fit.density_profile(fit, logrho)
+    return ((10 ** np.asarray(logrho) - fit['rho']) / fit['rho_e']) ** 2
+
+
 def density_check(fit, sm, cal):
-    """stellar.density_match: transit-fit density vs the measured star, and not grazing."""
+    """stellar.density_match: transit-fit density vs the measured star, and not grazing.
+
+    v7 and earlier: |fit - star| / combined error < max_sigma, and b < max_b.
+    deep_tests_v8 (`profile` and `eccentric` blocks under density_match):
+    - the transit's density is judged from the fit's profile (delta chi2 at each density with everything else
+      refitted), not a +- error from a sampler run that may not have crossed the b-density valley. The star matches
+      when some density is acceptable to both: min over rho of [profile(rho) + ((rho - star) / star_err)^2] is below
+      max_sigma^2 (9: the same 3-sigma level as before);
+    - a circular mismatch that a plausible oval orbit explains (densities the profile allows, delta chi2 < 9,
+      overlap oval_range) is not measured (inconclusive: at best a Weak candidate), and still fails when none does.
+      A grazing path (b >= max_b) still fails. The oval-orbit step can only move a fail to not measured, never to
+      a pass."""
     c = cal['density_match']
+    name = 'stellar.density_match'
     if not fit or not sm or not ok(fit.get('rho')) or not ok(sm.get('rho')):
-        return Check('stellar.density_match', UNMEASURED, None, f"< {c['max_sigma']} sigma; b < {c['max_b']}",
+        return Check(name, UNMEASURED, None, f"< {c['max_sigma']} sigma; b < {c['max_b']}",
                      'transit fit or star parameters missing')
     e = np.hypot(num(fit.get('rho_e')), num(sm.get('rho_e')))
     z = abs(fit['rho'] - sm['rho']) / e if e > 0 else np.nan
     b = num(fit.get('b'))
     if not (ok(z) and ok(b)):
-        return Check('stellar.density_match', UNMEASURED, None, '', 'non-finite fit values')
+        return Check(name, UNMEASURED, None, '', 'non-finite fit values')
+    cut = f"< {c['max_sigma']} sigma; b < {c['max_b']}"
+    why = f"fit rho {fit['rho']:.2f}, star rho {sm['rho']:.2f} (solar), b {b:.2f}"
+    extra = dict(b=b)
+    pc, ec = c.get('profile'), c.get('eccentric')
+    lim = c['max_sigma'] ** 2
+    if pc:
+        rs, rse = sm['rho'], num(sm.get('rho_e'))
+        if not (ok(rse) and rse > 0 and ok(num(fit.get('rho_e'))) and num(fit['rho_e']) > 0):
+            return Check(name, UNMEASURED, float(z), cut, why + '; density errors missing', extra=extra)
+        P, k = num(fit.get('P')), num(fit.get('k'))
+        k = k if ok(k) else 0.0
+        span = [fit['rho'], max(rs - c['max_sigma'] * rse, rs * 0.05), rs + c['max_sigma'] * rse]
+        if ec and ok(P) and P > 0:
+            (olo, ohi), (plo, phi) = oval_range(rs, rse, P, k, ec['prior'], n=int(ec.get('n_draws', 200000)),
+                                                q=float(ec.get('quantile', 0.00135)))
+            if ok(olo):
+                span += [olo, ohi]
+        lo = max(np.log10(min(span)) - pc['pad_dex'], pc['min_logrho'])
+        hi = min(np.log10(max(span)) + pc['pad_dex'], pc['max_logrho'])
+        grid = np.linspace(lo, hi, int(pc['grid_points']))
+        d = np.asarray(_profile(fit, grid), float)
+        if not np.any(np.isfinite(d)):
+            return Check(name, UNMEASURED, float(z), cut, why + '; density profile could not be computed', extra=extra)
+        fine = np.linspace(lo, hi, 2000)
+        good = np.isfinite(d)
+        df = np.interp(fine, grid[good], d[good])
+        rho_f = 10 ** fine
+        stat = float(np.min(df + ((rho_f - rs) / rse) ** 2))
+        allowed = rho_f[df < lim]
+        extra.update(profile_stat=stat, gaussian_z=float(z), profile_grid=[float(x) for x in grid],
+                     profile_dchi2=[float(x) for x in d],
+                     allowed_rho=[float(allowed.min()), float(allowed.max())] if len(allowed) else None)
+        cut = f"best shared density within {c['max_sigma']} sigma (profile + star); b < {c['max_b']}"
+        match = stat < lim
+        why += (f"; the dip allows {allowed.min():.2f}-{allowed.max():.2f} (3 sigma)" if len(allowed) else '')
+        res = PASS if (match and b < c['max_b']) else FAIL
+        if ec and res == FAIL and b < c['max_b']:
+            if not (ok(P) and P > 0 and ok(olo)):
+                return Check(name, UNMEASURED, float(z), cut,
+                             why + '; circular orbit does not fit, and the oval-orbit check could not run', extra=extra)
+            overlap = len(allowed) and allowed.max() >= olo and allowed.min() <= ohi
+            extra.update(oval_rho_range=[olo, ohi], oval_ratio_range=[plo, phi])
+            cut += '; or an oval orbit explains it (not measured)'
+            if overlap:
+                res = UNMEASURED
+                why += (f"; a circular orbit does not fit, but an oval orbit could explain it (oval orbits allow "
+                        f"{olo:.2f}-{ohi:.2f}). Inconclusive without the orbit's shape from radial speeds")
+            else:
+                why += f"; even an oval orbit does not explain it (oval orbits allow {olo:.2f}-{ohi:.2f})"
+        return Check(name, res, float(z), cut, why, extra=extra)
     res = PASS if (z < c['max_sigma'] and b < c['max_b']) else FAIL
-    return Check('stellar.density_match', res, float(z), f"< {c['max_sigma']} sigma; b < {c['max_b']}",
-                 f"fit rho {fit['rho']:.2f}, star rho {sm['rho']:.2f} (solar), b {b:.2f}", extra=dict(b=b))
+    return Check(name, res, float(z), cut, why, extra=extra)
 
 
 def eccentricity_needed(fit, sm, flag_e_min=0.3):

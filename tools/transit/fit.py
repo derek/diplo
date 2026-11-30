@@ -89,7 +89,17 @@ def fit_periodic(t, f, sectors, sd, P, t0, dur, steps=1500, walkers=24, seed=3):
         sc = np.array([dur * 0.01, P * 1e-6, 0.003, 0.03, 0.03, 0.03, 0.03, 0.1])
         pos = best.x + sc * rng.standard_normal((walkers, 8))
         pos[:, 3] = np.abs(pos[:, 3])
-        pos = np.array([p if np.isfinite(lnl(p)) else best.x for p in pos])
+        # Redraw starting points that land outside the allowed region. Copying the best fit into them instead
+        # made the walkers identical, and emcee then refused to start (TTC-0014 Shadow, 30 Nov 2026).
+        for tries in range(60):
+            bad = np.array([not np.isfinite(lnl(p)) for p in pos])
+            if not bad.any():
+                break
+            new = best.x + sc * 0.5 ** (tries // 20) * rng.standard_normal((int(bad.sum()), 8))
+            new[:, 3] = np.abs(new[:, 3])
+            pos[bad] = new
+        else:
+            return None       # no valid start: the shape fit is not measured, never a pass
         S = emcee.EnsembleSampler(walkers, 8, lnl)
         S.random_state = np.random.RandomState(seed).get_state()   # emcee otherwise draws from numpy's global
         # random state, so the same star gave a different shape fit on every run (29 Nov 2026)
@@ -167,3 +177,48 @@ def shape_check(sh, cal):
     else:
         out, why = UNMEASURED, 'light curve too noisy to rule out a large body'
     return Check('shape.radius_ratio', out, lk, lab, f"{why} (large-k dchi2 {lk:.1f}, V-minus-flat {vf:.1f})", extra=dict(sh))
+
+
+def density_profile(fr, logrho, starts_b=(None, 0.0, 0.6)):
+    """Profile of the fit over the star's density (deep_tests_v8): for each log10 density (solar) in `logrho`, the
+    best -2 ln L with size, impact parameter b, limb darkening and jitter free (same limits as fit_periodic) and the
+    mid-time and period held at the best fit. Returns delta chi2 above the best fit found anywhere.
+
+    Why: for a small planet, b and the density trade off along a long curved valley (a central crossing of a denser
+    star looks like an off-centre crossing of a lighter one). The short emcee run of fit_periodic does not cross
+    that valley, so its +- error depends on where it starts (pi Men c: 0.52 to 1.37 solar from three starting
+    guesses, 30 Nov 2026). A profile needs no sampler to settle: at each density the optimiser starts from the best
+    fit moved along the valley (same duration: (1+k)^2 - b^2 scaled by density^(2/3)) and from fixed b values."""
+    M, x0, t, f, sd = fr['_model']
+    t0, P, k0, b0, lr0, q10, q20, lj0 = x0
+    chord0 = (1 + k0) ** 2 - b0 ** 2
+
+    def nll(p, lr):                              # mid-time and period stay at the best fit: they hardly
+        k, b, q1, q2, lj = p                     # trade off with density, and a simplex scaled to them wanders
+        if not (0 < k < 0.7 and 0 <= b < 1 + k and 0 < q1 < 1 and 0 < q2 < 1 and -12 < lj < -2):
+            return np.inf
+        mod = M(t0, P, k, b, lr, q1, q2)
+        if mod is None:
+            return np.inf
+        s2 = sd ** 2 + np.exp(2 * lj)
+        return np.sum((f - mod) ** 2 / s2 + np.log(s2))
+
+    step = np.array([0.05 * k0, 0.05, 0.05, 0.05, 0.3])
+    best_all = -2 * fr['lnl']
+    vals = []
+    for lr in logrho:
+        best = np.inf
+        for sb in starts_b:
+            if sb is None:                       # along the valley: keep the duration
+                c = chord0 * 10 ** ((lr - lr0) * 2 / 3)
+                sb = float(np.sqrt(max((1 + k0) ** 2 - c, 0.0)))
+            p0 = np.array([k0, min(sb, 0.98), min(max(q10, 0.05), 0.95), min(max(q20, 0.05), 0.95), lj0])
+            if not np.isfinite(nll(p0, lr)):
+                continue
+            simplex = np.vstack([p0] + [p0 + np.eye(5)[i] * step[i] * (1 if i != 1 or p0[1] < 0.5 else -1) for i in range(5)])
+            r = minimize(lambda p: nll(p, lr), p0, method='Nelder-Mead',
+                         options=dict(maxiter=4000, xatol=1e-6, fatol=1e-3, initial_simplex=simplex))
+            best = min(best, float(r.fun))
+        vals.append(best)
+    vals = np.array(vals)
+    return vals - min(best_all, np.min(vals))
