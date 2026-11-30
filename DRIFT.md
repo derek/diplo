@@ -19,6 +19,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 | Since | File | Change | Changes results? | Into TT by |
 | --- | --- | --- | --- | --- |
+| 0.1.0rc7 | `tools/transit/selftest.py`, `tests/test_check_optional_archive.py` | `diplo --check` warns (yellow) instead of failing when VizieR or HEASARC, which feed only information-only tests, are down | no (the check runs no tests) | the step-4 PR (TT #259), after its scorecard |
 | 0.1.0rc1 | `tools/transit/__init__.py` | the version line (DIPLO's release-please number; TT's copy still says 0.1.0rc1) | no | at the switch-over (TT pins DIPLO's version) |
 
 ## Open: in Transit Trials, still to bring into DIPLO

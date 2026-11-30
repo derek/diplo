@@ -60,6 +60,12 @@ is *not measured*.
 
 ## Running
 
+### `diplo --check` shows a yellow line for VizieR or HEASARC
+
+Those two catalogues feed only information-only tests. When one is slow or down, the check warns in yellow
+and still ends with "Ready" (before 0.1.0rc7 it ended "Not ready" and failed). Nothing to fix on your side;
+run the check again later if you want it all green.
+
 ### TRICERATOPS fails with `CERTIFICATE_VERIFY_FAILED` / SSL errors
 That is TRICERATOPS 1.0.x, which asks the TRILEGAL server (stev.oapd.inaf.it) for background stars; that
 server's certificate fails. TRICERATOPS 1.1 uses Gaia instead. `pip show triceratops` should say 1.1 or newer;

@@ -16,6 +16,9 @@ from .outcome import PASS, FAIL, UNMEASURED
 from .progress import SYMBOL, COLOUR
 
 # (name, URL, what a run loses without it). One small request each; any HTTP answer below 500 means "reachable".
+# Archives in OPTIONAL feed only "information only" tests: when they are down the check warns (yellow, "not
+# measured") but still says the computer is ready, because an outside catalogue outage is not a problem with
+# this computer (a VizieR time-out failed an install check, 30 Nov 2026).
 ARCHIVES = [
     ('NASA MAST light curves', 'https://archive.stsci.edu/hlsps/tess-spoc/',
      'light curves come from the MAST download API instead (slower)'),
@@ -34,6 +37,7 @@ ARCHIVES = [
     ('HEASARC', 'https://heasarc.gsfc.nasa.gov/xamin/vo/tap/availability',
      'a catalogue lookup is not measured (information only)'),
 ]
+OPTIONAL = {'VizieR (LAMOST)', 'HEASARC'}
 
 
 def _version(dist):
@@ -110,10 +114,11 @@ def _reach(name, url, loss, timeout=15):
         secs = time.time() - t0
         if r.status_code < 500 and r.status_code != 429:
             return PASS, f'{name:<32} {secs:4.1f} s'
-        return FAIL, f'{name:<32} answered HTTP {r.status_code}: {loss}'
+        why = f'answered HTTP {r.status_code}'
     except Exception as e:
         kind = 'SSL certificate problem' if 'SSL' in type(e).__name__ or 'CERTIFICATE' in str(e) else type(e).__name__
-        return FAIL, f'{name:<32} not reachable ({kind}): {loss}'
+        why = f'not reachable ({kind})'
+    return (UNMEASURED if name in OPTIONAL else FAIL), f'{name:<32} {why}: {loss}'
 
 
 def run(stream=None, colour=None):
@@ -140,5 +145,5 @@ def run(stream=None, colour=None):
                    'come out "not measured" (never a pass).')
         return 1
     show(PASS, 'Ready: everything DIPLO needs works on this computer.' +
-         (' (Optional LEO-Vetter is missing.)' if UNMEASURED in seen else ''))
+         (' (Something optional is missing or down: see the yellow lines.)' if UNMEASURED in seen else ''))
     return 0
