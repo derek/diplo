@@ -6,6 +6,19 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.1.0](https://github.com/derek/diplo/compare/v0.1.0-rc10...v0.1.0) (2026-11-30)
+
+
+### Documentation
+
+* DRIFT.md records why pi Men c's known answer changed, and that Transit Trials gives the same answer ([e948119](https://github.com/derek/diplo/commit/e948119006b1b11d827a4faa62a4d38c2f488c41))
+* troubleshooting for uv not seeing a just-released version (--refresh), and for a run started in a deleted folder ([baf5ae0](https://github.com/derek/diplo/commit/baf5ae0d67657c6b0e06d5b619eba615292b5a4f))
+
+
+### Other
+
+* release 0.1.0, the first version that is not a release candidate (DIPLO gives the same results as the Transit Trials toolkit) ([39198f3](https://github.com/derek/diplo/commit/39198f30f42ae7456e1ab5e93b34ab454dfcbeab))
+
 ## [0.1.0-rc10](https://github.com/derek/diplo/compare/v0.1.0-rc9...v0.1.0-rc10) (2026-11-30)
 
 
