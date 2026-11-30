@@ -11,7 +11,7 @@ install it and run it on their own computer. Its home is [github.com/derek/diplo
 | 1 | Installable package; frozen cutoff files shipped inside it; version stamp without git | done |
 | 2 | One command, `diplo`: give it a TIC (and optionally a period), get a folder with an automatic tier, a test table, a TRICERATOPS score, plots, `case.yaml` and a plain report | done |
 | 3 | Slow real-star scorecard for steps 1 and 2 | done: identical to the in-repo toolkit on every line (29 Nov) |
-| 4 | Downloads kept in a folder on the user's own computer (first version in 0.1.0rc1); one copy of the data-cache code; the project's verdicts table optional | next |
+| 4 | Downloads kept in a folder on the user's own computer (first version in 0.1.0rc1); one copy of the data-cache code; the project's verdicts table optional | done (0.1.0rc8: one copy of the download code; `diplo` never writes the project's verdicts table) |
 | 5 | Guide for newcomers, a worked example with its expected answer, a fresh-install test | guide written ([GUIDE.md](GUIDE.md), 29 Nov); fresh-install test = the install checks |
 | 6 | `diplo inject TIC...`: plant fake planets in the star's own light curves and report how many the search and vetting tests recover, by size and period, with the 95% range | planned (Derek, 28 Nov 2026) |
 | 7 | `diplo survey stars.txt`: a list of stars with one upside-down cutoff for the group, the vetting tests and an optional fake-planet pass, summed up as stars searched, signals, tiers and recovery rate | planned (Derek, 28 Nov 2026) |
