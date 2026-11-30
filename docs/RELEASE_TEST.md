@@ -49,7 +49,7 @@ index even though your computer is set up for a work one.
 ## 4. Is the computer ready?
 
 ```
-diplo --check
+diplo check
 ```
 
 **Expected:** every line green, in about 30 seconds. A red line means stop here and send the output (step 8).
@@ -99,7 +99,7 @@ Paste this into the DIPLO thread, filling in what you saw:
 > Mac test of DIPLO `<V>`: check all green yes/no; TOI-270 `<tier, period>`; TIC 229738635 `<tier>`; full
 > run `<tier, score>` (or skipped).
 
-If anything differed or failed, also attach the output of `diplo --check` and the folder of the star that
+If anything differed or failed, also attach the output of `diplo check` and the folder of the star that
 went wrong (zip it in Finder).
 
 For the **real test**: if everything matched, merge the release pull request on GitHub (the green "Merge

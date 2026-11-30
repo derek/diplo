@@ -96,7 +96,10 @@ on it.
 2. `--period` stays on the command line: it describes the star, not the recipe.
 3. YAML, like the cutoff and rule files.
 4. No shortcuts while this is worked out: `--quick` and `--rules` are gone.
-5. Steps stay as the four stages; no list of single tests to skip for now. Which tests run is set by the
+5. `diplo check [--config ...]` checks this computer for a config (archives included, about 30 s). Every run first
+   does the fast, local part of it (about a second, no internet) and stops before downloading anything if the
+   config needs something missing: LEO-Vetter for the deep tests, diplo-setup for TRICERATOPS, a writable folder.
+6. Steps stay as the four stages; no list of single tests to skip for now. Which tests run is set by the
    frozen cutoff files the config names, and the stages keep the order the tests depend on.
 
 ## What changed from 0.1

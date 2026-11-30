@@ -10,8 +10,9 @@ It is the same fix the project's own runs use (searches/TTS-0057/scripts/patch_p
 import importlib.util, os, re, sys
 
 
-def patch(root=None):
-    """Patch pytransit in place; returns (number of files changed, folder). Raises ImportError if it is absent."""
+def patch(root=None, write=True):
+    """Patch pytransit in place; returns (number of files changed, folder). Raises ImportError if it is absent.
+    write=False only counts the files that still need the edit (0 means diplo-setup has been run)."""
     if root is None:
         spec = importlib.util.find_spec('pytransit')
         if spec is None or not spec.origin:
@@ -35,7 +36,9 @@ def patch(root=None):
             while 'trapezoid as trapezoid as' in s:       # undo a double edit by older diplo-setup runs
                 s = s.replace('trapezoid as trapezoid as', 'trapezoid as')
             if s != o:
-                open(p, 'w').write(s); n += 1
+                if write:
+                    open(p, 'w').write(s)
+                n += 1
     return n, root
 
 

@@ -23,7 +23,7 @@ identical to the toolkit in [derek/transit-trials](https://github.com/derek/tran
 ## Always
 - Add a DRIFT.md row for every difference from the Transit Trials toolkit, in either direction, and run
   `python3 scripts/drift.py <transit-trials folder>`: it must flag nothing unlisted.
-- Keep `diplo --check`, the install checks (`.github/workflows/tests.yml`) and the real-star check green;
+- Keep `diplo check`, the install checks (`.github/workflows/tests.yml`) and the real-star check green;
   test install changes on Linux, Intel Mac and Apple-silicon Mac.
 - Write commit messages as conventional commits (`feat:`, `fix:`, `docs:`, `deps:`, `ci:`, `chore:`, `test:`),
   in plain words: release-please turns `feat:`, `fix:`, `docs:` and `deps:` lines into CHANGELOG.md. Never edit
@@ -38,5 +38,5 @@ identical to the toolkit in [derek/transit-trials](https://github.com/derek/tran
 ```
 pip install . pytest && diplo-setup
 cd /tmp && python -m pytest -q /path/to/diplo/tests   # against the installed package
-diplo --check
+diplo check
 ```

@@ -48,7 +48,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip build
           python -m build --wheel
-          python -m pip install dist/*.whl pytest
+          python -m pip install "$(ls dist/*.whl)[leo]" pytest   # as users are told to install it; a run with deep tests needs LEO-Vetter (0.2)
       - name: diplo-setup (TRICERATOPS must import)
         run: |
           diplo-setup | tee setup.log
@@ -59,8 +59,10 @@ jobs:
           python -m pytest -q tests
       - name: The command starts
         run: diplo --help
-      - name: diplo --check (imports, folders, every archive reachable)
-        run: diplo --check
+      - name: diplo check (imports, folders, every archive reachable), for the default config and for quick
+        run: |
+          diplo check
+          diplo check --config quick
 
   old-python-refused:
     runs-on: ubuntu-latest
@@ -90,7 +92,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip build
           python -m build --wheel
-          python -m pip install dist/*.whl
+          python -m pip install "$(ls dist/*.whl)[leo]"
           diplo-setup
       - name: TIC 278139343 at 6.2016 days must come out Ruled out (the project's hand-checked answer)
         run: |

@@ -10,8 +10,8 @@ body:
   - type: textarea
     id: check
     attributes:
-      label: Output of `diplo --check`
-      description: Run `diplo --check` (about 30 seconds) and paste everything it prints. Needs 0.1.0rc3 or later; with older versions paste `pip show diplo triceratops numpy` instead.
+      label: Output of `diplo check`
+      description: Run `diplo check` (about 30 seconds) and paste everything it prints. Needs 0.1.0rc3 or later; with older versions paste `pip show diplo triceratops numpy` instead.
       render: text
     validations:
       required: true

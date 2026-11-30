@@ -1,8 +1,13 @@
-"""`diplo --check`: is this computer ready to run DIPLO? About 30 seconds, no tests run, nothing saved.
+"""`diplo check [--config ...]`: is this computer ready to run DIPLO with that config? About 30 seconds, no tests
+run, nothing saved.
 
-It checks that the compiled parts import (the two install bugs of 28 Nov 2026 showed up only mid-run), that the
-download folders can be written, and sends one tiny request to each archive a run uses, saying what a failure
-would mean for a run. A failure here is not a result about any star.
+It checks that the compiled parts import (the two install bugs of 28 Nov 2026 showed up only mid-run), that what
+the config needs is installed (TRICERATOPS after diplo-setup if it runs TRICERATOPS, LEO-Vetter if it runs the deep
+tests), that the download folders can be written, and sends one tiny request to each archive a run uses, saying
+what a failure would mean for a run. A failure here is not a result about any star.
+
+`preflight(config)` is the fast, local part (no internet, about a second). Every `diplo TIC...` run does it first
+and stops before downloading anything if the config needs something that is missing (Derek, 30 Nov 2026).
 """
 import concurrent.futures as cf
 import importlib.metadata as md
@@ -47,8 +52,8 @@ def _version(dist):
         return None
 
 
-def _imports():
-    """[(outcome, text)] for Python and the compiled parts."""
+def _imports(config=None):
+    """[(outcome, text)] for Python and the compiled parts. With a config, what it does not use can't fail."""
     out = []
     py = sys.version_info
     mach = platform.machine()
@@ -70,7 +75,9 @@ def _imports():
                     if mod == 'batman' and 'numpy' in str(e).lower() else '')
             out.append((FAIL, f'{mod} does not import, so {why} cannot run: {type(e).__name__}: {str(e)[:80]}{hint}'))
     tv = _version('triceratops')
-    if tv is None:
+    if config is not None and not config.triceratops:
+        out.append((PASS, f'TRICERATOPS {tv or "not installed"}: not needed by the {config.label()} config'))
+    elif tv is None:
         out.append((FAIL, 'TRICERATOPS is not installed: the false-positive score is not measured'))
     else:
         old = tuple(int(x) for x in tv.split('.')[:2]) < (1, 1)
@@ -80,13 +87,65 @@ def _imports():
                 ': 1.0.x asks the TRILEGAL server, whose certificate fails (SSL errors); install 1.1 or newer' if old else '')))
         except Exception as e:
             out.append((FAIL, f'TRICERATOPS {tv} does not import ({type(e).__name__}): run diplo-setup'))
-    lv = _version('leo-vetter') or _version('leo_vetter')
-    out.append((PASS, f'LEO-Vetter {lv} installed') if lv else
-               (UNMEASURED, 'LEO-Vetter not installed: that test will be "not measured" (pip install "diplo[leo]")'))
+    out.append(_leo(config))
     return out
 
 
-def _folders():
+def _leo(config):
+    lv = _version('leo-vetter') or _version('leo_vetter')
+    if lv:
+        return PASS, f'LEO-Vetter {lv} installed'
+    if config is not None and not config.deep:
+        return PASS, f'LEO-Vetter not installed: not needed by the {config.label()} config'
+    return FAIL, ('LEO-Vetter not installed, and the deep tests use it: pip install "diplo[leo]" '
+                  '(or use a config without deep_tests)')
+
+
+def _setup_done(config):
+    """TRICERATOPS needs pytransit patched by diplo-setup; checked by reading the files, not importing (fast)."""
+    if config is not None and not config.triceratops:
+        return None
+    import importlib.util
+    from .fix_pytransit import patch
+    if importlib.util.find_spec('triceratops') is None:
+        return FAIL, 'TRICERATOPS is not installed, and the config runs it: pip install "diplo[leo]"'
+    try:
+        n, _ = patch(write=False)
+    except ImportError:
+        return FAIL, 'pytransit (part of TRICERATOPS) is not installed: pip install --force-reinstall triceratops'
+    return (PASS, 'diplo-setup has been run (TRICERATOPS\'s pytransit is patched)') if n == 0 else \
+        (FAIL, f'diplo-setup has not been run ({n} pytransit files still need it): run diplo-setup once')
+
+
+def _config_line(config):
+    rec = config.record()
+    rules = rec['rules']
+    return PASS, (f"config {config.label()} ({'ships with DIPLO' if config.shipped else 'your own'}; steps "
+                  f"{', '.join(config.steps)}; cutoffs {', '.join(config.cutoff_files.values())}; "
+                  + (f"rules {rules['name']} v{rules['version']}" if rules else 'no rules: neutral report') + ')')
+
+
+def preflight(config):
+    """The fast, local checks a run needs, for this config: [(outcome, text)]. No internet, no slow imports."""
+    import importlib.util
+    out = []
+    py = sys.version_info
+    if py < (3, 13):
+        out.append((FAIL, f'Python {platform.python_version()}: DIPLO needs 3.13 or newer'))
+    for mod, dist in (('numpy', 'numpy'), ('numba', 'numba'), ('wotan', 'wotan'), ('batman', 'batman-package')):
+        if importlib.util.find_spec(mod) is None:
+            out.append((FAIL, f'{dist} is not installed: pip install --force-reinstall diplo'))
+    if config.deep:
+        out.append(_leo(config))
+    s = _setup_done(config)
+    if s:
+        out.append(s)
+    out += _folders(min_free_gb=0.5)
+    out.append(_config_line(config))
+    return out
+
+
+def _folders(min_free_gb=2):
     from .data import lc as lccache
     out = []
     for label, path in (('download folder', lccache.ROOT), ('light-curve folder', lccache.BULK)):
@@ -97,8 +156,8 @@ def _folders():
                 fh.write('ok')
             os.remove(probe)
             free = shutil.disk_usage(path).free / 1e9
-            out.append((PASS if free > 2 else FAIL, f'{label} {path} is writable ({free:.0f} GB free)'
-                        + ('' if free > 2 else ': a run needs about 1 GB for a star with many sectors')))
+            out.append((PASS if free > min_free_gb else FAIL, f'{label} {path} is writable ({free:.0f} GB free)'
+                        + ('' if free > min_free_gb else ': a run needs about 1 GB for a star with many sectors')))
         except OSError as e:
             out.append((FAIL, f'{label} {path} cannot be written ({e.strerror}); set LCCACHE_ROOT / LCCACHE_BULK'))
     return out
@@ -121,8 +180,11 @@ def _reach(name, url, loss, timeout=15):
     return (UNMEASURED if name in OPTIONAL else FAIL), f'{name:<32} {why}: {loss}'
 
 
-def run(stream=None, colour=None):
-    """Print the check; returns 0 when everything a run needs works, 1 otherwise."""
+def run(stream=None, colour=None, config=None):
+    """Print the check for a config (default: the default config); returns 0 when everything a run with it needs
+    works, 1 otherwise."""
+    from . import config as _config
+    config = config if config is not None else _config.load()
     stream = stream or sys.stdout
     tty = hasattr(stream, 'isatty') and stream.isatty()
     colour = (tty and not os.environ.get('NO_COLOR')) if colour is None else colour
@@ -134,8 +196,10 @@ def run(stream=None, colour=None):
         stream.flush()
         return outcome
 
-    stream.write(f'DIPLO {__version__}: checking this computer (about 30 seconds; nothing is run or saved)\n')
-    seen = [show(*r) for r in _imports() + _folders()]
+    stream.write(f'DIPLO {__version__}: checking this computer for the {config.label()} config '
+                 '(about 30 seconds; nothing is run or saved)\n')
+    seen = [show(*r) for r in [_config_line(config)] + _imports(config) + [x for x in [_setup_done(config)] if x]
+            + _folders()]
     with cf.ThreadPoolExecutor(len(ARCHIVES)) as ex:
         for r in ex.map(lambda a: _reach(*a), ARCHIVES):
             seen.append(show(*r))

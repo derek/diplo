@@ -6,7 +6,8 @@
     diplo TIC259377017 --period 5.66051   test a signal that is already known (period in days)
     diplo TIC259377017 --config quick     skip TRICERATOPS (minutes instead of up to an hour)
     diplo TIC259377017 --quiet            no progress bar (for log files)
-    diplo --check                         is this computer ready? (about 30 s, runs no tests)
+    diplo check                           is this computer ready for the default config? (about 30 s, runs no tests)
+    diplo check --config quick            ... for that config (a run also checks the local part first, in a second)
     diplo TIC259377017 --config mine.yaml a run described by your own config file (docs/CONFIG.md): which steps,
                                           which frozen cutoff files, which rules (for a tier) and which reports
 
@@ -496,11 +497,11 @@ def parse_tic(words):
 
 def parse_args(argv):
     ap = argparse.ArgumentParser(prog='diplo', description='Check one TESS star for a transiting-planet signal (DIPLO).')
-    ap.add_argument('words', nargs='*', help='the star: TIC259377017, TIC-259377017, TIC 259377017 or 259377017')
+    ap.add_argument('words', nargs='*', help='the star: TIC259377017, TIC-259377017, TIC 259377017 or 259377017; '
+                                             'or "check": is this computer ready for the config? (about 30 s; runs no tests)')
     ap.add_argument('--period', type=float, help='test a known signal at this period (days) instead of the strongest found')
     ap.add_argument('--out', help='output folder (default diplo-TIC<number>)')
     ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
-    ap.add_argument('--check', action='store_true', help='check this computer is ready (about 30 s; runs no tests)')
     ap.add_argument('--config', default=None, metavar='NAME_OR_FILE',
                     help='what the run does (docs/CONFIG.md): quick or full (default), or the path of your own .yaml')
     a = ap.parse_args(argv)
@@ -518,14 +519,22 @@ def main(argv=None):
     a = parse_args(argv)
     import warnings
     _progress.hide_library_notices()     # notices from libraries about their own internals, not about the star
-    if a.check:
-        from . import selftest
-        return selftest.run()
+    from . import selftest
+    if [w.lower() for w in a.words] == ['check']:
+        return selftest.run(config=a.cfg)
     digits = parse_tic(a.words)
     if digits is None:
         a.error('give a TIC number, e.g. diplo TIC259377017 (TIC-259377017, "TIC 259377017" and 259377017 also work)')
     # LEO-Vetter divides by zero on empty bins and says so; its result already reports that
     warnings.filterwarnings('ignore', category=RuntimeWarning, module='leo_vetter')
+    problems = [text for oc, text in selftest.preflight(a.cfg) if oc == FAIL]
+    if problems:                        # stop before downloading anything: the run would lose these tests
+        print(f'Not started: this computer is missing something the {a.cfg.label()} config needs. Nothing was downloaded.',
+              file=sys.stderr)
+        for t in problems:
+            print(f'  {_progress.SYMBOL[FAIL]} {t}', file=sys.stderr)
+        print('Fix the lines above, or run "diplo check" for the full check.', file=sys.stderr)
+        return 2
     steps = _progress.SEARCH + (_progress.DEEP if a.cfg.deep else []) + (['triceratops'] if a.cfg.triceratops else [])
     with _progress.Progress(enabled=not a.quiet, steps=steps, rules=a.cfg.rules is not None) as bar:
         res = run(int(digits), a.period, a.out, a.cfg, log=bar.log, argv=argv, progress=bar)

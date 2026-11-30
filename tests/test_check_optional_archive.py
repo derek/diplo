@@ -1,4 +1,4 @@
-"""diplo --check: an outage of an archive that feeds only information-only tests warns but does not fail."""
+"""diplo check: an outage of an archive that feeds only information-only tests warns but does not fail."""
 import io
 
 import requests
@@ -23,8 +23,9 @@ def _fake_get(down):
 
 
 def _run(monkeypatch, down):
-    monkeypatch.setattr(selftest, '_imports', lambda: [(PASS, 'imports')])
-    monkeypatch.setattr(selftest, '_folders', lambda: [(PASS, 'folders')])
+    monkeypatch.setattr(selftest, '_imports', lambda *a: [(PASS, 'imports')])
+    monkeypatch.setattr(selftest, '_folders', lambda *a, **k: [(PASS, 'folders')])
+    monkeypatch.setattr(selftest, '_setup_done', lambda *a: None)
     monkeypatch.setattr(requests, 'get', _fake_get(down))
     out = io.StringIO()
     return selftest.run(stream=out, colour=False), out.getvalue()

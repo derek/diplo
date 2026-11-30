@@ -1,10 +1,10 @@
 # Troubleshooting
 
-Start with `diplo --check`. In about 30 seconds it checks Python, the compiled parts, the download folders and
+Start with `diplo check`. In about 30 seconds it checks Python, the compiled parts, the download folders and
 every archive DIPLO uses, and says what each failure would mean for a run. A problem it finds is never a result
 about a star: the affected tests come out *not measured*, which never counts as a pass.
 
-When asking for help, paste the output of `diplo --check` and the exact command you ran.
+When asking for help, paste the output of `diplo check` and the exact command you ran.
 
 ## Installing
 
@@ -60,7 +60,7 @@ is *not measured*.
 
 ## Running
 
-### `diplo --check` shows a yellow line for VizieR or HEASARC
+### `diplo check` shows a yellow line for VizieR or HEASARC
 
 Those two catalogues feed only information-only tests. When one is slow or down, the check warns in yellow
 and still ends with "Ready" (before 0.1.0rc7 it ended "Not ready" and failed). Nothing to fix on your side;
@@ -78,7 +78,7 @@ noise on the screen: the run goes on, and if the archive really was needed the s
 
 ### A test says "not measured: an archive the tool needs was down"
 An archive did not answer (ESA's Gaia archive has maintenance windows; NASA's archives are sometimes busy).
-DIPLO already uses the Heidelberg copy of Gaia and NASA's download service as fallbacks. Run `diplo --check`,
+DIPLO already uses the Heidelberg copy of Gaia and NASA's download service as fallbacks. Run `diplo check`,
 then the same command again later: downloads are kept, so a second run is faster.
 
 ### "Not found" for a known signal
@@ -86,6 +86,15 @@ DIPLO reads TESS-SPOC full-frame light curves only. A star with only 2-minute or
 "not measured: no data", and a long period with fewer than two or three dips in the sectors available comes
 out "not found". Neither is evidence against the signal; the report lists the sectors it could and could not
 read.
+
+### "Not started: this computer is missing something the ... config needs" (0.2.0 and later)
+Every run first checks, in about a second and without the internet, that this computer has what its config
+needs: LEO-Vetter for the deep tests, `diplo-setup` having been run for TRICERATOPS, a download folder that can
+be written. If not, it stops before downloading anything and lists what to fix. `diplo check --config <name>`
+gives the full check, archives included.
+
+### `--check` gives "unrecognized arguments" (0.2.0 and later)
+It is a command now: `diplo check`, or `diplo check --config quick` to check for that config.
 
 ### `--quick` or `--rules` gives "unrecognized arguments" (0.2.0 and later)
 Since 0.2.0 one option, `--config`, describes a run ([CONFIG.md](CONFIG.md)). Use `--config quick` instead of

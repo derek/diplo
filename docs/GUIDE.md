@@ -6,13 +6,13 @@ same answers, your install works and you know how to read a report. You don't ne
 **Before you start:** install DIPLO and run `diplo-setup` once ([README](../README.md#install)). Then:
 
 ```
-diplo --check
+diplo check
 ```
 
-Every line should be green. A yellow "not measured" line (for example LEO-Vetter not installed) means that
-test will be skipped. That is allowed, but it can never count as a pass, so the expected answers below need
-LEO-Vetter (`pip install --pre "diplo[leo]"`): without it, LEO-Vetter is *not measured* in example 1, and with
-the Transit Trials rules the tier is Weak candidate instead of Vetted. A yellow VizieR or HEASARC line only means a catalogue was down. If anything is red, see
+Every line should be green. `diplo check` checks for the default config (`full`); `diplo check --config quick`
+checks for the quick one. The deep tests need LEO-Vetter (`pip install --pre "diplo[leo]"`): without it, a run
+that includes them stops before downloading anything and says what to install. Every run does this fast local
+check first (about a second). A yellow VizieR or HEASARC line only means a catalogue was down. If anything is red, see
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## What DIPLO does, in one paragraph
@@ -86,7 +86,7 @@ install.
 
 ## If you get a different answer
 
-- **A different tier on example 1 or 2:** first check that `diplo --check` is all green and that the data
+- **A different tier on example 1 or 2:** first check that `diplo check` is all green and that the data
   downloaded fully (a line in the report says how many sectors were used). Then open an
   [issue](https://github.com/derek/diplo/issues) with the report folder attached.
 - **"not measured: no data"** on a star of your own usually means TESS has no TESS-SPOC full-frame light
