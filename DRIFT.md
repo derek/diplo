@@ -39,6 +39,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 | Change | DIPLO | Transit Trials |
 | --- | --- | --- |
+| single-dip test v4: cutoff sized by the number of stars searched, quiet-star test relaxed, replay of stored measurements for the scorecard (`calibration/single_transit_gates_v3.yaml`, `calibration/single_transit_gates_v4.yaml`, `calibration/REGISTRY.csv`, `tools/transit/sgates.py`, `tools/transit/sreplay.py`; tests `test_single_dip_sized.py` and `test_toolkit_single_gates.py` with `tests/data/single_dip/`; DIPLO's copy of the test reads the replay data from the checkout) | 0.1.0rc10 | PR #269 (deep scorecard in that PR) |
 | one copy of the download module: the toolkit always loads the `lccache.py` next to it, and no module keeps its own fallback (`data.py`, `gaia_checks.py`, `kepler.py`, `lamost.py`, `pma.py`, `selftest.py`, `tests/test_one_lccache.py`; plan step 4) | 0.1.0rc8 | PR #259 (deep scorecard same on all 26 lines) |
 | `diplo --check` warns instead of failing when VizieR or HEASARC are down (`selftest.py`, `tests/test_check_optional_archive.py`) | 0.1.0rc7 | PR #259 |
 | flatness test fix (periodic_gates_v7: `G1_oot` passes when red-noise chi2 < 3 and the leftovers are under 3% of the dip) and notch cleaning for strongly variable stars (`gates.py`, `periodic.py`, `cli.py` uses v7, `calibration/periodic_gates_v7.yaml`, `tests/test_flatness_v7.py`) | 0.1.0rc6 | PR #250 (deep scorecard in that PR) |

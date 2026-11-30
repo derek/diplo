@@ -1,12 +1,15 @@
 """Single-dip gates, driven by calibration/single_transit_gates_vN.yaml. Fail-closed.
 
-    cal = sgates.load(2)
-    checks = sgates.evaluate(m, ev, star, cm_p, known, asteroid_status, cal)
+    cal = sgates.load(4)
+    cuts = sgates.ses_cutoffs(cal, n_stars, {'short': [...], 'long': [...]})   # own upside-down survivors
+    checks = sgates.evaluate(m, ev, star, cm_p, known, asteroid_status, cal, ses_cuts=cuts)
     outcome.first_failure(checks)    # None means every gate passed
 
 m: single.metrics(...) dict; ev: (t, dur_h, depth, ses, sector); star: dict(rad, mass);
 cm_p: common-mode Poisson p; known: dict(host=bool|None, tce_epoch=bool|None);
 asteroid_status: (status, hits) from asteroid.near, or None when not yet looked up (unmeasured).
+v3+ (29 Nov 2026; current v4): the SES cutoff depends on the search (ses_cutoffs: number of stars and the search's own null);
+without ses_cuts the SES gate is unmeasured. v2 keeps its fixed cutoffs.
 """
 import os
 import yaml
@@ -38,7 +41,56 @@ def derived(m, ev, star):
     return dict(rp_re=rp, rho=rho, pmin=pmin, cov_score=cov, ses=num(ev[3]))
 
 
-def evaluate(m, ev, star, cm_p, known, asteroid_status, cal, disabled=()):
+def duration_class(gate, dur_h):
+    """'short' / 'long' (or whatever the file names) for a dip of dur_h hours; None if dur_h is missing."""
+    if not ok(dur_h):
+        return None
+    return next((name for lo, name in sorted(gate['classes'], reverse=True) if dur_h >= float(lo)), None)
+
+
+def _ses_gate(cal):
+    return next(g for g in cal['gates'] if g['id'] == 'SES')
+
+
+def ses_floor(cal, n_stars, cls):
+    """Lowest SES cutoff at which EVERY pooled upside-down sample predicts at most `target_false_alarms`
+    null signals for a search of n_stars stars (v3 rule).
+
+    In plain words: each earlier upside-down run tells us how often noise alone makes a lone "dip" that passes
+    every other test, per star searched. A search of n_stars stars expects n_stars x that rate. For each
+    sample, the cutoff is the lowest score at which that expectation is at most the target (one in ten
+    searches); the floor is the highest of those, so the noisiest kind of star sets it. Larger searches
+    get higher cutoffs (more stars, more chances for noise), which is the look-elsewhere effect."""
+    g = _ses_gate(cal)
+    if not (isinstance(n_stars, (int, float)) and n_stars > 0):
+        raise ValueError('ses_floor needs the number of stars searched')
+    target = float(g['target_false_alarms'])
+    best = None
+    for smp in g['pool']:
+        lo = float(smp['complete_above'][cls]); n = float(smp['n_stars'])
+        ses = sorted(float(x) for x in smp['survivors'][cls] if float(x) > lo)
+        for c in [lo] + ses:
+            if sum(x > c for x in ses) * n_stars / n <= target:
+                break
+        best = c if best is None else max(best, c)
+    return best
+
+
+def ses_cutoffs(cal, n_stars, null_ses):
+    """{class: cutoff} for one search: the higher of ses_floor(n_stars) and the search's OWN upside-down maximum
+    (null_ses = {class: [SES of upside-down events that passed every other gate]}). The own null is never
+    skipped: a missing class in null_ses raises (pass [] when the null run had no survivors)."""
+    g = _ses_gate(cal)
+    out = {}
+    for _, cls in g['classes']:
+        if cls not in null_ses:
+            raise ValueError(f'null_ses has no {cls!r} list: run the upside-down search first')
+        own = max([float(x) for x in null_ses[cls]], default=0.0)
+        out[cls] = max(ses_floor(cal, n_stars, cls), own)
+    return out
+
+
+def evaluate(m, ev, star, cm_p, known, asteroid_status, cal, disabled=(), ses_cuts=None):
     m = m or {}
     D = derived(m, ev, star)
     out = []
@@ -65,6 +117,13 @@ def evaluate(m, ev, star, cm_p, known, asteroid_status, cal, disabled=()):
             v = m.get(g['field'])
             c = Check(gid, UNMEASURED, None, g['label']) if v is None or v == -1 else \
                 Check(gid, PASS if v == g['cut'] else FAIL, v, g['label'])
+        elif kind == 'ses_sized':           # v3: cutoff per duration class from ses_cutoffs(); none given = unmeasured
+            dur = num(ev[1]) if ev is not None and len(ev) > 1 else float('nan')
+            cls = duration_class(g, dur)
+            cut = None if ses_cuts is None or cls is None else ses_cuts.get(cls)
+            c = compare(gid, D['ses'], '>', cut) if cut is not None else \
+                Check(gid, UNMEASURED, None, 'SES cutoff from ses_cutoffs()',
+                      'event duration missing' if cls is None else 'no cutoff given for this search (call ses_cutoffs)')
         elif kind == 'ses_by_duration':        # one cutoff per duration class, each from its own null
             dur = num(ev[1]) if ev is not None and len(ev) > 1 else float('nan')
             cuts = [(float(lo), float(cut)) for lo, cut in g['cuts']]
