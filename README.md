@@ -64,6 +64,18 @@ The tool will generate a folder per star with:
 - **plots**: the folded dip, odd against even dips, and which star in the image dims;
 - `REPORT.md`, `case.yaml`, `results.json` and `provenance.json` (exactly which code, data and cutoffs made it).
 
+## Can I use this for actual science?
+
+Maybe? You tell me, cause I'm curious. I'm a software engineer, not an astronomer. This is just a tool that ties 
+together lots of other tools into a standard pipeline. Those underlying tools have been reviewed and are citable, 
+so perhaps this is most useful for easy access and quick analysis before the real science begins?
+
+If you use DIPLO in work you publish, please cite it: GitHub's **Cite this repository** button (from
+[CITATION.cff](CITATION.cff)) gives the reference. Every report DIPLO writes ends with the same credit line, and
+`provenance.json` records the exact version. A DOI per release will come with 1.0. Please also credit what
+DIPLO relies on: TESS data from MAST, Gaia (ESA), TRICERATOPS (Giacalone et al. 2021, AJ 161, 24) and LEO-Vetter
+(Kunimoto et al. 2025, AJ 170, 280).
+
 ## Credits
 
 DIPLO stands on public data and other people's open tools. Thank you to all of them.
