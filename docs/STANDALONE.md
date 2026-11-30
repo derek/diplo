@@ -29,6 +29,8 @@ toolkit; then **0.1.0**, the first non-RC version and the one Transit Trials swi
 testing on his Mac, like every non-RC release); then 0.2, 0.3, ... as new commands land; **1.0** only after
 professional review.
 
+What each release will hold: [ROADMAP.md](../ROADMAP.md).
+
 Release candidates release themselves once every automatic check passes. An official version (1.0 and every
 later one) is merged by Derek only, after these:
 

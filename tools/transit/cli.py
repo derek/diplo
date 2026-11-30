@@ -7,6 +7,11 @@
     diplo TIC259377017 --quick            skip TRICERATOPS (minutes instead of up to an hour)
     diplo TIC259377017 --quiet            no progress bar (for log files)
     diplo --check                         is this computer ready? (about 30 s, runs no tests)
+    diplo TIC259377017 --rules transit-trials   add the Transit Trials tier ladder to the report
+
+Reports are neutral by default (DIPLO 0.2, Derek, 30 Nov 2026): what was measured, against which frozen cutoff,
+and what could not be measured, with no verdict. `--rules transit-trials` adds the Transit Trials project's
+automatic tier below. The measurements and cutoffs are the same either way; only the headline and wording change.
 
 In plain words: this runs the project's own chain on one star, in the order a signal flows through it,
 with the same frozen cutoffs (docs/TOOLKIT.md, docs/STANDALONE.md):
@@ -22,7 +27,7 @@ with the same frozen cutoffs (docs/TOOLKIT.md, docs/STANDALONE.md):
    tests   signal not already ruled out (pipeline.deep_periodic);
 5. report    the automatic tier, the signal, every test, plots, results.json, case.yaml, provenance.json.
 
-The automatic tier (rule proposed in the DIPLO plan, 28 Nov 2026), strictest first:
+The Transit Trials automatic tier (--rules transit-trials; rule proposed in the DIPLO plan, 28 Nov 2026), strictest first:
 - Ruled out: a quick test (other than the search strength) or a deep test that can rule a signal out fails.
 - Strong candidate: every such test passes and the TRICERATOPS mean FPP over 5 or more runs is under the
   frozen line (validate_below, 1.5%).
@@ -55,6 +60,24 @@ SDE_FLOOR = 8.0            # peaks below this are not vetted (same floor as the 
 MATCH_TOL = 0.01           # --period matches a found signal within 1%
 FPP_LINE_WORDS = 'assumes the dip is real and a typical target'
 EARTH_PER_SUN = 109.1
+RULES = ('transit-trials',)   # rule sets that turn measurements into a tier; none (the default) = neutral report
+OUTCOME_WORDS = {None: {PASS: 'within the cutoff', FAIL: 'outside the cutoff', UNMEASURED: 'not measured', INFO: 'info'},
+                 'transit-trials': {PASS: 'pass', FAIL: 'fail', UNMEASURED: 'not measured', INFO: 'info'}}
+
+
+def neutral_summary(checks):
+    """Counts of tests within / outside their cutoffs and not measured, plus one plain line. No verdict."""
+    judged = [c for c in checks if c.outcome != INFO and c.test != 'search.sde']
+    out = [c for c in judged if c.outcome == FAIL]
+    unm = [c for c in judged if c.outcome == UNMEASURED]
+    n_in = sum(c.outcome == PASS for c in judged)
+    bits = [f'{n_in} test{"s" if n_in != 1 else ""} within {"their cutoffs" if n_in != 1 else "its cutoff"}']
+    if out:
+        bits.append(f'{len(out)} outside ({plain_list([_progress._plain(c.test) for c in out])})')
+    if unm:
+        bits.append(f'{len(unm)} not measured ({plain_list([_progress._plain(c.test) for c in unm])})')
+    return dict(within=n_in, outside=len(out), not_measured=len(unm), info=sum(c.outcome == INFO for c in checks),
+                line=', '.join(bits))
 
 
 def _novelty(gid):
@@ -193,25 +216,33 @@ def _provenance(folder, argv, fetched, started):
         json.dump(jsonable(d), fh, indent=1)
 
 
-def _fmt_row(c):
-    o = {PASS: 'pass', FAIL: 'fail', UNMEASURED: 'not measured', INFO: 'info'}.get(c.outcome, c.outcome)
+def _fmt_row(c, rules='transit-trials'):
+    o = OUTCOME_WORDS[rules].get(c.outcome, c.outcome)
     v = '' if c.value is None else (f'{c.value:.4g}' if isinstance(c.value, (int, float)) else str(c.value))
     reason = (c.reason or '').replace('|', '/').replace('\n', ' ')
     what = PLAIN.get(c.test, (c.test, ''))
     return f'| {what[0]} | {what[1]} | {o} | {v} | {str(c.cut).replace("|", "/")} | {reason} | `{c.test}` |'
 
 
-def _report(folder, tic, sig, others, notes):
-    """REPORT.md: the result in the first sentence (it may be read aloud), then the signal, tests and plots."""
+def _report(folder, tic, sig, others, notes, rules='transit-trials'):
+    """REPORT.md: the result in the first sentence (it may be read aloud), then the signal, tests and plots.
+    rules=None: neutral (measurements and cutoffs, no tier); 'transit-trials': the project's automatic tier."""
     L = []
     if sig is None:
         L += [f'# TIC {tic}: no signal to test', '', notes.get('headline', ''), '']
-    else:
+    elif rules:
         words = TIERS[sig['tier']][0]
-        L += [f"# TIC {tic}: {words} (automatic tier)", '',
-              f"**{words}:** {sig['why']}. This tier comes from DIPLO's automatic vetting tests only. Even the best tier means "
+        L += [f"# TIC {tic}: {words} (automatic tier, Transit Trials rules)", '',
+              f"**{words}:** {sig['why']}. This tier comes from the Transit Trials project's rules applied to DIPLO's automatic "
+              'vetting tests only. Even the best tier means '
               'a candidate, never a confirmed planet, and nothing here is "validated". A person still needs to check the points '
               'under "What a person should still check".', '']
+    else:
+        V0, ns = sig['vet'], neutral_summary(sig['checks'])
+        L += [f"# TIC {tic}: a dip every {V0['P']:.4f} days, measured", '',
+              f"**Measured:** {ns['line']}. This report says what DIPLO measured and which frozen cutoff each test was compared "
+              'with; it gives no verdict. A dip that stays within every cutoff is still only a signal, never a confirmed planet. '
+              'To also get the Transit Trials project\'s tier ladder, run again with `--rules transit-trials`.', '']
         known_hits = [c for c in sig['checks'] if (c.test.startswith('novelty.') and (c.reason or '').startswith('already known'))
                       or (c.test == 'known.ffi_tce' and 'already flagged' in (c.reason or ''))]
         if known_hits:
@@ -231,10 +262,12 @@ def _report(folder, tic, sig, others, notes):
         if tri:
             L.append(f"| False-positive score (TRICERATOPS) | {tri} ({FPP_LINE_WORDS}) |")
         L += [''] + [f'![{p}]({p})' for p in sig.get('plots', [])] + ['']
-        L += ['## Every test', '', 'Cheapest first. "Not measured" means the data or an archive was missing; it never counts as a pass. '
-              '"Info" lines are recorded but cannot change the tier.', '',
+        L += ['## Every test', '', ('Cheapest first. "Not measured" means the data or an archive was missing; it never counts as a pass. '
+              '"Info" lines are recorded but cannot change the tier.') if rules else
+              ('Cheapest first. Each value is compared with its frozen cutoff. "Not measured" means the data or an archive was '
+               'missing; it is never treated as within the cutoff. "Info" lines are recorded with no cutoff.'), '',
               '| Test | What it checks | Outcome | Value | Cutoff | Note | Id |', '| --- | --- | --- | --- | --- | --- | --- |']
-        L += [_fmt_row(c) for c in sig['checks']] + ['']
+        L += [_fmt_row(c, rules) for c in sig['checks']] + ['']
         L += ['## What a person should still check', '',
               '- Whether anyone has already written about this star (NASA Exoplanet Archive, ADS, ExoFOP).',
               '- Each dip by eye, and whether the dips line up in time with gaps or jumps in the data.',
@@ -287,10 +320,13 @@ def _case_yaml(folder, tic, sig, today):
         yaml.safe_dump(d, fh, sort_keys=False, allow_unicode=True, width=110)
 
 
-def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=None):
+def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=None, rules=None):
     """Run DIPLO on one star; returns the result dict also written to results.json.
 
-    progress: an optional progress.Progress (display only; it never changes a result)."""
+    progress: an optional progress.Progress (display only; it never changes a result).
+    rules: None for a neutral report, or a name in RULES to add that project's tier (it never changes a measurement)."""
+    if rules is not None and rules not in RULES:
+        raise ValueError(f'unknown rules {rules!r}; known: {", ".join(RULES)}')
     import yaml, gates
     from . import data, known, pipeline, periodic
     started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
@@ -300,7 +336,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
     cal = gates.load(*PERIODIC_GATES)
     with open(cal_path(DEEP)) as fh:
         dcal = yaml.safe_load(fh)
-    res = dict(tic=tic, diplo_version=__version__, period_asked=period, quick=bool(quick))
+    res = dict(tic=tic, diplo_version=__version__, period_asked=period, quick=bool(quick), rules=rules)
     clock = time.time()
     shown = progress is not None and progress.enabled
 
@@ -313,7 +349,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
         res.update(result='not measured', why=f'no data: {e}')
         notes = dict(headline=f'Not measured: the light curve or the star\'s catalogue data could not be fetched ({e}). '
                               'This is not a result about the star; try again later.')
-        _report(folder, tic, None, [], notes); _dump(folder, res); _provenance(folder, argv, {}, started)
+        _report(folder, tic, None, [], notes, rules); _dump(folder, res); _provenance(folder, argv, {}, started)
         return res
     try:
         kn = known.for_star(tic); fetched = known.fetched()
@@ -354,7 +390,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
             others = [dict(P=r['vet']['P'], sde=r['vet'].get('sde') or 0, why='not the period asked for') for r in best] or top_peaks
             res.update(result='not found', others=others)
             _show(progress, 'search', INFO, f'no repeating dip within 1% of {period} d in these sectors: nothing to test')
-            _report(folder, tic, None, others, notes); _dump(folder, res); _provenance(folder, argv, fetched, started)
+            _report(folder, tic, None, others, notes, rules); _dump(folder, res); _provenance(folder, argv, fetched, started)
             return res
         cands = match
     def strength(r):
@@ -365,7 +401,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
         notes = dict(headline=f"No signal: the search found no repeating dip strong enough to test in sectors {', '.join(map(str, sectors))}.",
                      fetched=fetched, sectors=sectors, sectors_without=without)
         _show(progress, 'search', INFO, 'no repeating dip strong enough to test')
-        res.update(result='no signal'); _report(folder, tic, None, top_peaks, notes); _dump(folder, res)
+        res.update(result='no signal'); _report(folder, tic, None, top_peaks, notes, rules); _dump(folder, res)
         _provenance(folder, argv, fetched, started)
         return res
     t, f, sd, _ = periodic.prep(L, star=st)
@@ -407,12 +443,19 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
             lead = sig
             sig['plots'] = _plots(folder, t, f, V)
         else:
-            others.append(dict(P=V['P'], sde=V.get('sde') or 0, why=f'{TIERS[key][0]} on the quick tests: {why}'))
+            others.append(dict(P=V['P'], sde=V.get('sde') or 0, why=f'{TIERS[key][0]} on the quick tests: {why}' if rules
+                               else 'quick tests: ' + neutral_summary(cheap)['line']))
         sigs.append(sig)
-    res.update(result=TIERS[lead['tier']][0], tier=lead['tier'], why=lead['why'], signals=sigs,
-               lists_fetched_utc=fetched, seconds_total=round(time.time() - clock))
-    _report(folder, tic, lead, others, dict(fetched=fetched, sectors=sectors, sectors_without=without))
-    _case_yaml(folder, tic, lead, datetime.date.today().isoformat())
+    _report(folder, tic, lead, others, dict(fetched=fetched, sectors=sectors, sectors_without=without), rules)
+    if rules:
+        res.update(result=TIERS[lead['tier']][0], tier=lead['tier'], why=lead['why'])
+        _case_yaml(folder, tic, lead, datetime.date.today().isoformat())     # case.yaml is a Transit Trials page
+    else:                       # neutral: no tier anywhere in results.json
+        ns = neutral_summary(lead['checks'])
+        res.update(result='measured', why=ns['line'], summary={k: v for k, v in ns.items() if k != 'line'})
+        for sg in sigs:
+            sg.pop('tier', None); sg['why'] = neutral_summary(sg['checks'])['line']
+    res.update(signals=sigs, lists_fetched_utc=fetched, seconds_total=round(time.time() - clock))
     _dump(folder, res); _provenance(folder, argv, fetched, started)
     return res
 
@@ -464,8 +507,7 @@ def parse_tic(words):
     return m.group(1) if m else None
 
 
-def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
+def parse_args(argv):
     ap = argparse.ArgumentParser(prog='diplo', description='Check one TESS star for a transiting-planet signal (DIPLO).')
     ap.add_argument('words', nargs='*', help='the star: TIC259377017, TIC-259377017, TIC 259377017 or 259377017')
     ap.add_argument('--period', type=float, help='test a known signal at this period (days) instead of the strongest found')
@@ -473,7 +515,16 @@ def main(argv=None):
     ap.add_argument('--quick', action='store_true', help='skip TRICERATOPS')
     ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
     ap.add_argument('--check', action='store_true', help='check this computer is ready (about 30 s; runs no tests)')
+    ap.add_argument('--rules', choices=RULES, default=None,
+                    help='add a project\'s tier to the report (default: neutral, measurements and cutoffs only)')
     a = ap.parse_args(argv)
+    a.error = ap.error
+    return a
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    a = parse_args(argv)
     import warnings
     _progress.hide_library_notices()     # notices from libraries about their own internals, not about the star
     if a.check:
@@ -481,12 +532,12 @@ def main(argv=None):
         return selftest.run()
     digits = parse_tic(a.words)
     if digits is None:
-        ap.error('give a TIC number, e.g. diplo TIC259377017 (TIC-259377017, "TIC 259377017" and 259377017 also work)')
+        a.error('give a TIC number, e.g. diplo TIC259377017 (TIC-259377017, "TIC 259377017" and 259377017 also work)')
     # LEO-Vetter divides by zero on empty bins and says so; its result already reports that
     warnings.filterwarnings('ignore', category=RuntimeWarning, module='leo_vetter')
     steps = _progress.SEARCH + _progress.DEEP + ([] if a.quick else ['triceratops'])
-    with _progress.Progress(enabled=not a.quiet, steps=steps) as bar:
-        res = run(int(digits), a.period, a.out, a.quick, log=bar.log, argv=argv, progress=bar)
+    with _progress.Progress(enabled=not a.quiet, steps=steps, rules=a.rules) as bar:
+        res = run(int(digits), a.period, a.out, a.quick, log=bar.log, argv=argv, progress=bar, rules=a.rules)
     folder = a.out or f'diplo-TIC{int(digits)}'
     print(f"{res.get('result')}: {res.get('why', '')}".rstrip(': '))
     print(f'Report: {os.path.join(folder, "REPORT.md")}')

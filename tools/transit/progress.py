@@ -90,7 +90,7 @@ def _short(reason, n=90):
     return reason if len(reason) <= n else reason[:n - 1].rstrip() + '…'
 
 
-def summarize(checks):
+def summarize(checks, rules='transit-trials'):
     """[(outcome, text)] for the result lines of one step: one line for what passed, then each failure, then
     each test not measured (or, if nothing was judged, one line of information)."""
     checks = [c for c in checks if c is not None]
@@ -99,12 +99,13 @@ def summarize(checks):
     passes = [c for c in checks if c.outcome == PASS]
     infos = [c for c in checks if c.outcome == INFO]
     out = []
+    ok, bad = ('passed', 'failed') if rules else ('within the cutoff', 'outside the cutoff')
     if passes:
         names = [_plain(c.test) for c in passes]
         n = len(checks) - len(infos)
-        out.append((PASS, f'{_plain(passes[0].test)}: {_short(passes[0].reason) or "passed"}' if len(checks) - len(infos) == 1
-                    else f'{len(passes)} of {n} passed: ' + _short(', '.join(names), 80)))
-    out += [(FAIL, f'{_plain(c.test)} failed: {_short(c.reason) or "see the report"}') for c in fails]
+        out.append((PASS, f'{_plain(passes[0].test)}: {_short(passes[0].reason) or ok}' if len(checks) - len(infos) == 1
+                    else f'{len(passes)} of {n} {"passed" if rules else "within their cutoffs"}: ' + _short(', '.join(names), 80)))
+    out += [(FAIL, f'{_plain(c.test)} {bad}: {_short(c.reason) or "see the report"}') for c in fails]
     out += [(UNMEASURED, f'{_plain(c.test)}: not measured ({_short(c.reason, 70) or "no reason given"})') for c in unm]
     if not out:
         out = [(INFO, _short(infos[0].reason) or 'information only')] if infos else [(INFO, 'nothing to judge')]
@@ -120,7 +121,7 @@ def step_outcome(checks):
 class Progress:
     """plan(steps) sets the steps still to come; done(name, ...) finishes a step and prints its result."""
 
-    def __init__(self, stream=None, enabled=True, width=20, steps=None, colour=None):
+    def __init__(self, stream=None, enabled=True, width=20, steps=None, colour=None, rules='transit-trials'):
         self.stream = stream or sys.stderr
         self.enabled = enabled
         self.tty = enabled and hasattr(self.stream, 'isatty') and self.stream.isatty()
@@ -134,6 +135,7 @@ class Progress:
         self.step_done = 0.0     # part of the current step finished, when the step reports it (note(done=...))
         self.seen = []           # every check shown so far, for the "so far" line
         self.ceiling = None      # a cap on the tier known before the deep tests (e.g. below this star's cutoff)
+        self.rules = rules       # None: neutral, the running line counts results instead of naming a tier
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread = None
@@ -220,6 +222,10 @@ class Progress:
         judged = [c for c in self.seen if c.outcome in (FAIL, UNMEASURED) and c.test != 'search.sde']
         fails = [c for c in judged if c.outcome == FAIL]
         unm = [c for c in judged if c.outcome == UNMEASURED]
+        if not self.rules:      # neutral: counts only, no tier
+            bits = ([f'{len(fails)} outside the cutoff (' + ', '.join(dict.fromkeys(_plain(c.test) for c in fails)) + ')']
+                    if fails else []) + ([f'{len(unm)} not measured'] if unm else [])
+            return (FAIL if fails else UNMEASURED if unm else PASS), 'so far: ' + ('; '.join(bits) or 'every test within its cutoff')
         if fails:
             return FAIL, 'so far: Ruled out (' + ', '.join(dict.fromkeys(_plain(c.test) for c in fails)) + ')'
         if self.ceiling:
@@ -248,7 +254,7 @@ class Progress:
         if text is not None:
             self.result(label, outcome or step_outcome(checks) if checks else (outcome or PASS), text, secs)
         elif checks:
-            for i, (oc, words) in enumerate(summarize(checks)):
+            for i, (oc, words) in enumerate(summarize(checks, self.rules)):
                 self.result(label if i == 0 else '', oc, words, secs if i == 0 else None)
         if so_far if so_far is not None else any(c.outcome in (FAIL, UNMEASURED) for c in checks
                                                   if c.test != 'search.sde'):

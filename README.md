@@ -38,17 +38,20 @@ First runs, with their expected answers: [docs/GUIDE.md](docs/GUIDE.md). Full in
 ## What you will get
 
 ```
-diplo TIC259377017                  # TOI-270, a known planet system: finds P = 5.66 d, rates it Vetted
-diplo TIC229738635                  # a Sun-like star with no known planet: nothing passes
+diplo TIC259377017                  # TOI-270, a known planet system: finds P = 5.66 d, every test within its cutoff
+diplo TIC229738635                  # a Sun-like star with no known planet: nothing above the noise cutoff
 diplo TIC259377017 --period 5.66051 # test a signal that is already known
+diplo TIC259377017 --rules transit-trials   # the same measurements, plus the Transit Trials tier (Vetted)
 ```
 
 The tool will generate a folder per star with:
 
-- an **automatic tier**: Strong candidate, Vetted, Weak candidate, Unconfirmed signal or Ruled out, with one
-  line saying why;
+- a **summary of the measurements**: how many tests came out within their cutoffs, which came out outside,
+  and which could not be measured. DIPLO does not give a verdict by default. With `--rules transit-trials` it
+  also gives the Transit Trials project's automatic tier (Strong candidate, Vetted, Weak candidate,
+  Unconfirmed signal or Ruled out) with one line saying why;
 - the **signal**: period, dip depth and length, estimated size in Earth radii;
-- a **test table**: each vetting test marked pass, caveat, fail or not measured, with its reason;
+- a **test table**: each vetting test with its value, its cutoff and whether it came out within it, outside it or not measured, with its reason;
 - a **false-positive score** from [TRICERATOPS](https://github.com/stevengiacalone/triceratops) (mean and range
   of repeated runs);
 - **plots**: the folded dip, odd against even dips, and which star in the image dims;

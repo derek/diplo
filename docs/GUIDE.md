@@ -34,15 +34,18 @@ diplo TIC259377017 --quick
 run then takes a few minutes instead of up to an hour. The first run is slower, because the data is
 downloaded; later runs read it from your computer.
 
-**Expected answer:** `Vetted: passed every vetting test`, at a period of about **5.66 days**, with a size
+**Expected answer:** a dip every **5.66 days**, with every test within its cutoff, with a size
 of about 2.5 Earth radii. This is the planet TOI-270 c, which professional astronomers have confirmed. DIPLO
 finds it with no hint: you did not give it the period.
 
 Open the folder `diplo-TIC259377017/` and read `REPORT.md`:
 
-- **The first line is the tier.** From best to worst: Strong candidate, Vetted, Weak candidate, Unconfirmed
-  signal, Ruled out. It is an *automatic* tier. Even "Strong candidate" means a candidate, never a
-  confirmed planet.
+- **The first lines say what was measured**: how many tests came out within their cutoffs, which came out
+  outside, and which could not be measured. DIPLO gives no verdict of its own. To also get the Transit
+  Trials project's automatic tier, run `diplo TIC259377017 --quick --rules transit-trials`: for TOI-270 it
+  says `Vetted: passed every vetting test`. From best to worst the tiers are Strong candidate, Vetted, Weak
+  candidate, Unconfirmed signal, Ruled out. Even "Strong candidate" means a candidate, never a confirmed
+  planet. The measurements are the same with or without `--rules`.
 - **"Not a new find"** means NASA's lists already hold a signal at this period. For TOI-270 that is
   expected. On a star of your own, it is the first thing to check.
 - **The signal table** gives the period, how deep the dip is, how long it lasts and how many dips were
@@ -51,7 +54,7 @@ Open the folder `diplo-TIC259377017/` and read `REPORT.md`:
   round-bottomed dip in the middle.
 - **"Every test"** lists each test with its outcome, its value and the cutoff it was held to. The cutoffs
   are frozen files that come with DIPLO, and nothing changes them per star. Lines marked "info" are
-  recorded but can't change the tier.
+  recorded but don't count for or against the signal.
 - **"What a person should still check"** is the work DIPLO can't do for you.
 
 Without `--quick`, the report also gives TRICERATOPS's false-positive score as a mean and range over 20
@@ -73,10 +76,10 @@ This is a Sun-like star about 36 parsecs (120 light years) away, which TESS watc
 about four weeks). Nobody has reported a planet around it. It takes longer than example 1, because there
 is much more data.
 
-**Expected answer:** `Ruled out`. DIPLO always reports the strongest thing its search found, and on a
+**Expected answer:** several tests outside their cutoffs (with `--rules transit-trials`: `Ruled out`). DIPLO always reports the strongest thing its search found, and on a
 quiet star that is noise. Here the best signal is a very faint 155-day wobble. It is weaker than this
 star's upside-down cutoff, and it fails "Flat outside the dips", "Not one glitch" and "Dips look alike".
-That is what most stars look like. A run that ends in "Ruled out" is the normal answer, not a broken
+That is what most stars look like. Tests outside their cutoffs are the normal answer, not a broken
 install.
 
 ## If you get a different answer
