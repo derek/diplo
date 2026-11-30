@@ -1,8 +1,8 @@
 # The gauntlet: the Transit Trials project's rules for turning DIPLO's measurements into a tier
-# (diplo TIC... --rules gauntlet.yaml; proposed in the DIPLO plan, 28 Nov 2026). The one true copy lives in
+# (named by `rules:` in a config; proposed in the DIPLO plan, 28 Nov 2026). The one true copy lives in
 # derek/transit-trials (rules/gauntlet.yaml); this copy is for DIPLO's own tests and checks.
 #
-# Write your own: copy this file, change it, and run `diplo TIC... --rules my-rules.yaml`.
+# Write your own: copy this file, change it, and name it in your config (`rules: my-rules.yaml`).
 # Rules only read the measurements; they can never move a cutoff or change a measurement.
 # Every report records which rules made its tier: name, version and a fingerprint of this file.
 name: gauntlet

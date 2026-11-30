@@ -1,4 +1,4 @@
-"""Rule files: how a report turns measurements into a tier (diplo TIC... --rules my-rules.yaml).
+"""Rule files: how a report turns measurements into a tier (named by `rules:` in a config, docs/CONFIG.md).
 
 A rule file only reads the measurements. It can never move a cutoff or change a measurement, so the test table is
 the same whatever rules are used, and with no rules at all (the neutral report). DIPLO ships no rules of its own:

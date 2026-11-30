@@ -4,15 +4,16 @@
                                           system; expect P = 5.66 d, Vetted)
     diplo TIC229738635                    a Sun-like star with no known planet (expect nothing that passes)
     diplo TIC259377017 --period 5.66051   test a signal that is already known (period in days)
-    diplo TIC259377017 --quick            skip TRICERATOPS (minutes instead of up to an hour)
+    diplo TIC259377017 --config quick     skip TRICERATOPS (minutes instead of up to an hour)
     diplo TIC259377017 --quiet            no progress bar (for log files)
     diplo --check                         is this computer ready? (about 30 s, runs no tests)
-    diplo TIC259377017 --rules gauntlet.yaml   add a tier from a rule file (the Transit Trials project's rules
-                                          are rules/gauntlet.yaml in its repository; copy it to write your own)
+    diplo TIC259377017 --config mine.yaml a run described by your own config file (docs/CONFIG.md): which steps,
+                                          which frozen cutoff files, which rules (for a tier) and which reports
 
 Reports are neutral by default (DIPLO 0.2, Derek, 30 Nov 2026): what was measured, against which frozen cutoff,
-and what could not be measured, with no verdict. `--rules` adds a tier from a rule file (transit/ruleset.py). DIPLO
-ships no rules of its own; the Transit Trials project's rules (gauntlet.yaml) are described below. The measurements and cutoffs are the same whatever
+and what could not be measured, with no verdict. A config (`--config`, transit/config.py; default `full`) says what
+runs and may name a rule file (transit/ruleset.py) that adds a tier. DIPLO ships no rules of its own; the Transit
+Trials project's rules (gauntlet.yaml) are described below. The measurements and cutoffs are the same whatever
 the rules; only the headline and wording change.
 
 In plain words: this runs the project's own chain on one star, in the order a signal flows through it,
@@ -50,7 +51,7 @@ from .report import PLAIN
 from .paths import CAL_DIR, cal_path
 from . import progress as _progress
 
-PERIODIC_GATES, DEEP = ('periodic_gates', 7), 'deep_tests_v6.yaml'
+PERIODIC_GATES, DEEP = ('periodic_gates', 7), 'deep_tests_v6.yaml'   # what the shipped quick and full configs name
 # What every report and provenance.json says about crediting the result (CITATION.cff in the DIPLO repository).
 CITE = (f'Made with DIPLO {__version__} (Gathright, https://github.com/derek/diplo; how to cite: CITATION.cff there). '
         'Please also credit what DIPLO relies on: TESS data from MAST, Gaia (ESA), TRICERATOPS (Giacalone et al. 2021) '
@@ -166,7 +167,7 @@ def _sha(p):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
-def _provenance(folder, argv, fetched, started):
+def _provenance(folder, argv, fetched, started, config):
     import importlib.metadata as md
     pk = {}
     for n in ('numpy', 'scipy', 'astropy', 'numba', 'batman-package', 'triceratops', 'leo-vetter', 'wotan', 'pandas'):
@@ -175,8 +176,9 @@ def _provenance(folder, argv, fetched, started):
         except Exception:
             pk[n] = None
     from .record import git_version
-    cal = [f'{PERIODIC_GATES[0]}_v{PERIODIC_GATES[1]}.yaml', DEEP]
+    cal = list(config.cutoff_files.values())
     d = dict(tool='diplo', version=__version__, code_version=git_version(), command=' '.join(['diplo'] + list(argv)),
+             config=config.record(),
              started_utc=started, finished_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
              calibration={c: _sha(cal_path(c)) for c in cal}, calibration_dir=CAL_DIR, lists_fetched_utc=fetched,
              python=platform.python_version(), packages=pk, cite=CITE)
@@ -192,9 +194,12 @@ def _fmt_row(c, rules=None):
     return f'| {what[0]} | {what[1]} | {o} | {v} | {str(c.cut).replace("|", "/")} | {reason} | `{c.test}` |'
 
 
-def _report(folder, tic, sig, others, notes, rules=None):
-    """REPORT.md: the result in the first sentence (it may be read aloud), then the signal, tests and plots.
-    rules=None: neutral (measurements and cutoffs, no tier); a RuleSet (ruleset.load): its automatic tier."""
+def _report(folder, tic, sig, others, notes, config):
+    """REPORT.md (the plain-english reporter): the result in the first sentence (it may be read aloud), then the
+    signal, tests and plots. Neutral (measurements and cutoffs, no tier) unless the config names rules."""
+    if 'plain-english' not in config.reporters:
+        return
+    rules = config.rules
     L = []
     if sig is None:
         L += [f'# TIC {tic}: no signal to test', '', notes.get('headline', ''), '']
@@ -211,8 +216,8 @@ def _report(folder, tic, sig, others, notes, rules=None):
         L += [f"# TIC {tic}: a dip every {V0['P']:.4f} days, measured", '',
               f"**Measured:** {ns['line']}. This report says what DIPLO measured and which frozen cutoff each test was compared "
               'with; it gives no verdict. A dip that stays within every cutoff is still only a signal, never a confirmed planet. '
-              'To also get a tier, run again with `--rules` and a rule file (the Transit Trials project\'s is '
-              'rules/gauntlet.yaml in its repository).', '']
+              'To also get a tier, run again with a config that names a rule file (`rules:` in the config; the Transit '
+              'Trials project\'s rules are rules/gauntlet.yaml in its repository).', '']
         known_hits = [c for c in sig['checks'] if (c.test.startswith('novelty.') and (c.reason or '').startswith('already known'))
                       or (c.test == 'known.ffi_tce' and 'already flagged' in (c.reason or ''))]
         if known_hits:
@@ -246,25 +251,32 @@ def _report(folder, tic, sig, others, notes, rules=None):
     if others:
         L += ['## Other signals the search found', '', '| Period (days) | Score (SDE) | Outcome |', '| --- | --- | --- |']
         L += [f"| {o['P']:.4f} | {o['sde']:.1f} | {o['why']} |" for o in others] + ['']
-    L += ['## How this was made', '', f"DIPLO {__version__} (the Transit Trials toolkit). TESS sectors used: "
+    rec = config.record()
+    L += ['## How this was made', '', f"DIPLO {__version__} (the Transit Trials toolkit), config `{config.label()}` "
+          f"({'ships with DIPLO' if config.shipped else 'not a config that ships with DIPLO'}; steps: {', '.join(config.steps)}; "
+          f"fingerprint {rec['sha256'][:12]}). TESS sectors used: "
           f"{', '.join(map(str, notes.get('sectors') or [])) or 'none'} (TESS-SPOC and SPOC light curves). Cutoffs: frozen files "
-          f"`{PERIODIC_GATES[0]}_v{PERIODIC_GATES[1]}.yaml` and `{DEEP}`. Catalogues fetched: "
+          + ' and '.join(f'`{f}`' for f in config.cutoff_files.values()) + ". Catalogues fetched: "
           + ', '.join(f'{k} {v}' for k, v in (notes.get('fetched') or {}).items()) + '. Every number is in `results.json`; '
           'exact versions and file fingerprints are in `provenance.json`.', '']
     if notes.get('sectors_without'):
         L[-1:] = [f"TESS also observed this star in sectors {', '.join(map(str, notes['sectors_without']))}, which have no "
                   'SPOC or TESS-SPOC light curve; DIPLO does not read those sectors yet.', '']
     L += ['## How to credit this', '', CITE, '']
+    if not config.shipped:          # a hand-made config: say so near the top, where it can't be missed
+        L[2:2] = [f"*Made with the config `{config.label()}` (fingerprint {rec['sha256'][:12]}), which does not ship with "
+                  "DIPLO; DIPLO's own checks have not tested it.*", '']
     with open(os.path.join(folder, 'REPORT.md'), 'w') as fh:
         fh.write('\n'.join(L))
 
 
-def _case_yaml(folder, tic, sig, today, rules):
+def _case_yaml(folder, tic, sig, today, config):
     """case.yaml, the Transit Trials website's page for a case: only for rules whose tiers carry that site's
     words (site_verdict), as the Transit Trials project's own rules do."""
     import yaml
     from .report import case_yaml
-    if sig is None or not rules.tiers[sig['tier']].get('site_verdict'):
+    rules = config.rules
+    if 'case-yaml' not in config.reporters or sig is None or not rules.tiers[sig['tier']].get('site_verdict'):
         return
     V = sig['vet']
     nums = [('Period', f"{V['P']:.5f} days", 'results.json'), ('Dip depth', f"{1e6 * V.get('depth', float('nan')):.0f} ppm", 'results.json'),
@@ -293,26 +305,26 @@ def _case_yaml(folder, tic, sig, today, rules):
         yaml.safe_dump(d, fh, sort_keys=False, allow_unicode=True, width=110)
 
 
-def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=None, rules=None):
+def run(tic, period=None, out=None, config=None, log=print, argv=(), progress=None):
     """Run DIPLO on one star; returns the result dict also written to results.json.
 
-    progress: an optional progress.Progress (display only; it never changes a result).
-    rules: None for a neutral report, or a rule file's path or a loaded RuleSet,
-    to add a tier (rules never change a measurement)."""
-    from . import ruleset
-    if isinstance(rules, str):
-        rules = ruleset.load(rules)
+    config: a shipped config name ('quick', 'full', 'full@1'), a config file's path or a loaded Config (default
+    'full'). It says which steps run, which frozen cutoff files they use, the rules for a tier (none: a neutral
+    report) and the reporters. progress: an optional progress.Progress (display only; it never changes a result)."""
+    from . import config as _config
+    if not isinstance(config, _config.Config):
+        config = _config.load(config or _config.DEFAULT)
+    rules, quick = config.rules, not config.triceratops
     import yaml, gates
     from . import data, known, pipeline, periodic
     started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
     tic = int(tic)
     folder = out or f'diplo-TIC{tic}'
     os.makedirs(folder, exist_ok=True)
-    cal = gates.load(*PERIODIC_GATES)
-    with open(cal_path(DEEP)) as fh:
+    cal = gates.load(*config.periodic_cutoffs)
+    with open(cal_path(config.deep_cutoffs)) as fh:
         dcal = yaml.safe_load(fh)
-    res = dict(tic=tic, diplo_version=__version__, period_asked=period, quick=bool(quick),
-               rules=rules.record() if rules else None)
+    res = dict(tic=tic, diplo_version=__version__, period_asked=period, config=config.record())
     clock = time.time()
     shown = progress is not None and progress.enabled
 
@@ -325,7 +337,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
         res.update(result='not measured', why=f'no data: {e}')
         notes = dict(headline=f'Not measured: the light curve or the star\'s catalogue data could not be fetched ({e}). '
                               'This is not a result about the star; try again later.')
-        _report(folder, tic, None, [], notes, rules); _dump(folder, res); _provenance(folder, argv, {}, started)
+        _report(folder, tic, None, [], notes, config); _dump(folder, res); _provenance(folder, argv, {}, started, config)
         return res
     try:
         kn = known.for_star(tic); fetched = known.fetched()
@@ -366,7 +378,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
             others = [dict(P=r['vet']['P'], sde=r['vet'].get('sde') or 0, why='not the period asked for') for r in best] or top_peaks
             res.update(result='not found', others=others)
             _show(progress, 'search', INFO, f'no repeating dip within 1% of {period} d in these sectors: nothing to test')
-            _report(folder, tic, None, others, notes, rules); _dump(folder, res); _provenance(folder, argv, fetched, started)
+            _report(folder, tic, None, others, notes, config); _dump(folder, res); _provenance(folder, argv, fetched, started, config)
             return res
         cands = match
     def strength(r):
@@ -377,8 +389,8 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
         notes = dict(headline=f"No signal: the search found no repeating dip strong enough to test in sectors {', '.join(map(str, sectors))}.",
                      fetched=fetched, sectors=sectors, sectors_without=without)
         _show(progress, 'search', INFO, 'no repeating dip strong enough to test')
-        res.update(result='no signal'); _report(folder, tic, None, top_peaks, notes, rules); _dump(folder, res)
-        _provenance(folder, argv, fetched, started)
+        res.update(result='no signal'); _report(folder, tic, None, top_peaks, notes, config); _dump(folder, res)
+        _provenance(folder, argv, fetched, started, config)
         return res
     t, f, sd, _ = periodic.prep(L, star=st)
     lead, others, sigs = None, [], []
@@ -399,7 +411,7 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
             progress.done('quick', checks=[c for c in cheap if c.test != 'search.sde'])
         # A signal below this star's cutoff still gets the deep tests when the user named its period (one may rule it
         # out), but never TRICERATOPS and never a tier above Unconfirmed signal.
-        if i == 0 and cheap_ok and (above or period):
+        if i == 0 and cheap_ok and (above or period) and config.deep:
             fpp = not quick and above
             say(f"P = {V['P']:.4f} d passes the quick tests; running the deep tests"
                 + (' and TRICERATOPS (this can take up to an hour)' if fpp else ''))
@@ -421,17 +433,17 @@ def run(tic, period=None, out=None, quick=False, log=print, argv=(), progress=No
             others.append(dict(P=V['P'], sde=V.get('sde') or 0, why=f'{rules.tier_name(key)} on the quick tests: {why}' if rules
                                else 'quick tests: ' + neutral_summary(cheap)['line']))
         sigs.append(sig)
-    _report(folder, tic, lead, others, dict(fetched=fetched, sectors=sectors, sectors_without=without), rules)
+    _report(folder, tic, lead, others, dict(fetched=fetched, sectors=sectors, sectors_without=without), config)
     if rules:
         res.update(result=rules.tier_name(lead['tier']), tier=lead['tier'], why=lead['why'])
-        _case_yaml(folder, tic, lead, datetime.date.today().isoformat(), rules)     # case.yaml is a Transit Trials page
+        _case_yaml(folder, tic, lead, datetime.date.today().isoformat(), config)     # case.yaml is a Transit Trials page
     else:                       # neutral: no tier anywhere in results.json
         ns = neutral_summary(lead['checks'])
         res.update(result='measured', why=ns['line'], summary={k: v for k, v in ns.items() if k != 'line'})
         for sg in sigs:
             sg.pop('tier', None); sg['why'] = neutral_summary(sg['checks'])['line']
     res.update(signals=sigs, lists_fetched_utc=fetched, seconds_total=round(time.time() - clock))
-    _dump(folder, res); _provenance(folder, argv, fetched, started)
+    _dump(folder, res); _provenance(folder, argv, fetched, started, config)
     return res
 
 
@@ -487,21 +499,17 @@ def parse_args(argv):
     ap.add_argument('words', nargs='*', help='the star: TIC259377017, TIC-259377017, TIC 259377017 or 259377017')
     ap.add_argument('--period', type=float, help='test a known signal at this period (days) instead of the strongest found')
     ap.add_argument('--out', help='output folder (default diplo-TIC<number>)')
-    ap.add_argument('--quick', action='store_true', help='skip TRICERATOPS')
     ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
     ap.add_argument('--check', action='store_true', help='check this computer is ready (about 30 s; runs no tests)')
-    ap.add_argument('--rules', default=None, metavar='NAME_OR_FILE',
-                    help='add a tier from a rule file (the path of a .yaml file, e.g. Transit Trials\' gauntlet.yaml) '
-                         '(default: neutral, measurements and cutoffs only)')
+    ap.add_argument('--config', default=None, metavar='NAME_OR_FILE',
+                    help='what the run does (docs/CONFIG.md): quick or full (default), or the path of your own .yaml')
     a = ap.parse_args(argv)
     a.error = ap.error
-    a.ruleset = None
-    if a.rules is not None:
-        from . import ruleset
-        try:
-            a.ruleset = ruleset.load(a.rules)
-        except ruleset.RulesError as ex:
-            ap.error(str(ex))
+    from . import config as _config
+    try:
+        a.cfg = _config.load(a.config or _config.DEFAULT)
+    except _config.ConfigError as ex:
+        ap.error(str(ex))
     return a
 
 
@@ -518,9 +526,9 @@ def main(argv=None):
         a.error('give a TIC number, e.g. diplo TIC259377017 (TIC-259377017, "TIC 259377017" and 259377017 also work)')
     # LEO-Vetter divides by zero on empty bins and says so; its result already reports that
     warnings.filterwarnings('ignore', category=RuntimeWarning, module='leo_vetter')
-    steps = _progress.SEARCH + _progress.DEEP + ([] if a.quick else ['triceratops'])
-    with _progress.Progress(enabled=not a.quiet, steps=steps, rules=a.ruleset is not None) as bar:
-        res = run(int(digits), a.period, a.out, a.quick, log=bar.log, argv=argv, progress=bar, rules=a.ruleset)
+    steps = _progress.SEARCH + (_progress.DEEP if a.cfg.deep else []) + (['triceratops'] if a.cfg.triceratops else [])
+    with _progress.Progress(enabled=not a.quiet, steps=steps, rules=a.cfg.rules is not None) as bar:
+        res = run(int(digits), a.period, a.out, a.cfg, log=bar.log, argv=argv, progress=bar)
     folder = a.out or f'diplo-TIC{int(digits)}'
     print(f"{res.get('result')}: {res.get('why', '')}".rstrip(': '))
     print(f'Report: {os.path.join(folder, "REPORT.md")}')

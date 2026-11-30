@@ -1,7 +1,8 @@
-# Design note: `--config` (DIPLO 0.2, draft for Derek, 30 Nov 2026)
+# `--config` (DIPLO 0.2; agreed with Derek and built, 30 Nov 2026)
 
-**Proposal:** one option, `--config <file>`, describes a whole run: what runs, how it is judged and how it is
-reported. Nothing is built yet; this note is for agreeing the shape first.
+One option, `--config <name or file>`, describes a whole run: what runs, how it is judged and how it is reported.
+The code is `tools/transit/config.py`, the shipped configs are `tools/transit/configs/`, and the tests are
+`tests/test_config.py`. Without `--config`, DIPLO uses `full`.
 
 ```
 diplo TIC259377017 --config quick.yaml
@@ -90,13 +91,13 @@ on it.
   of REPORT.md.
 - A config can't name a cutoff file that isn't frozen and shipped.
 
-## Open questions for Derek
-1. Built-in configs by name (`--config full`) or always by path (`--config full.yaml`)? Proposal: by name for
-   the shipped ones, by path for everything else.
-2. ~~Should `--period` move into the config?~~ Decided (Derek, 30 Nov 2026): `--period` stays on the command
-   line. It describes the star, not the recipe.
-3. File type: YAML (like the cutoff and rule files). Proposal: yes.
+## Decided (Derek, 30 Nov 2026)
+1. Shipped configs by name (`--config full`, or `--config full@1` for an exact version); anything else by path.
+2. `--period` stays on the command line: it describes the star, not the recipe.
+3. YAML, like the cutoff and rule files.
+4. No shortcuts while this is worked out: `--quick` and `--rules` are gone.
 
-## What changes from today's 0.2 branch
-`--rules` becomes the `rules:` key. `--quick` becomes the `quick` config. Neutral-by-default stays (`rules:
-none`). The rule-file code (`ruleset.py`) is reused as it is. 0.1.0 is not affected.
+## What changed from 0.1
+`--rules` (briefly on the 0.2 branch) became the `rules:` key. `--quick` became the `quick` config. Neutral-by-default stays (`rules:
+none`). The rule-file code (`ruleset.py`) is reused as it is. The Transit Trials configs used by DIPLO's own checks
+are copies in `tests/data/` (`tt-quick.yaml`, `tt-full.yaml`, `gauntlet.yaml`); the true copies will live in Transit Trials.

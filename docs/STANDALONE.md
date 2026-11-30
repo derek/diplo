@@ -57,7 +57,7 @@ pip install --pre "diplo[leo]"         # Python 3.13 or newer
 diplo-setup                     # once: makes TRICERATOPS's pytransit import under numpy 2
 diplo --check                   # is this computer ready? (about 30 seconds; runs no tests)
 diplo TIC259377017             # search a star, test its strongest signal, write diplo-TIC259377017/
-diplo TIC278139343 --period 6.2016 --quick   # test a known signal; --quick skips TRICERATOPS
+diplo TIC278139343 --period 6.2016 --config quick   # test a known signal; the quick config skips TRICERATOPS
 ```
 
 DIPLO needs Python 3.13 or newer: below 3.13, TRICERATOPS 1.1 requires numpy 1, so pip would fall back to

@@ -27,10 +27,10 @@ there can only be noise, so it sets how strong a real signal has to be on this p
 ## Example 1: a known planet system (TOI-270)
 
 ```
-diplo TIC259377017 --quick
+diplo TIC259377017 --config quick
 ```
 
-`--quick` skips TRICERATOPS, the slowest test (it estimates how likely the dip is a false positive). The
+`--config quick` skips TRICERATOPS, the slowest test (it estimates how likely the dip is a false positive). The
 run then takes a few minutes instead of up to an hour. The first run is slower, because the data is
 downloaded; later runs read it from your computer.
 
@@ -42,11 +42,12 @@ Open the folder `diplo-TIC259377017/` and read `REPORT.md`:
 
 - **The first lines say what was measured**: how many tests came out within their cutoffs, which came out
   outside, and which could not be measured. DIPLO gives no verdict of its own. To also get the Transit
-  Trials project's automatic tier, download its rule file once (`curl -LO https://raw.githubusercontent.com/derek/transit-trials/main/rules/gauntlet.yaml`) and run
-  `diplo TIC259377017 --quick --rules gauntlet.yaml`: for TOI-270 it
+  Trials project's automatic tier, download its config and rules once
+  (`curl -LO https://raw.githubusercontent.com/derek/diplo/main/tests/data/tt-quick.yaml -LO https://raw.githubusercontent.com/derek/diplo/main/tests/data/gauntlet.yaml`) and run
+  `diplo TIC259377017 --config tt-quick.yaml`: for TOI-270 it
   says `Vetted: passed every vetting test`. From best to worst the tiers are Strong candidate, Vetted, Weak
   candidate, Unconfirmed signal, Ruled out. Even "Strong candidate" means a candidate, never a confirmed
-  planet. The measurements are the same with or without `--rules`.
+  planet. The measurements are the same with or without rules.
 - **"Not a new find"** means NASA's lists already hold a signal at this period. For TOI-270 that is
   expected. On a star of your own, it is the first thing to check.
 - **The signal table** gives the period, how deep the dip is, how long it lasts and how many dips were
@@ -58,26 +59,26 @@ Open the folder `diplo-TIC259377017/` and read `REPORT.md`:
   recorded but don't count for or against the signal.
 - **"What a person should still check"** is the work DIPLO can't do for you.
 
-Without `--quick`, the report also gives TRICERATOPS's false-positive score as a mean and range over 20
+Without `--config quick` (the default is `full`), the report also gives TRICERATOPS's false-positive score as a mean and range over 20
 runs. The score assumes the dip is real and the star is a typical one.
 
 To test a signal you already know about, give its period in days:
 
 ```
-diplo TIC259377017 --period 5.66051 --quick
+diplo TIC259377017 --period 5.66051 --config quick
 ```
 
 ## Example 2: a star with no known planet (TIC 229738635)
 
 ```
-diplo TIC229738635 --quick
+diplo TIC229738635 --config quick
 ```
 
 This is a Sun-like star about 36 parsecs (120 light years) away, which TESS watched for 40 sectors (each
 about four weeks). Nobody has reported a planet around it. It takes longer than example 1, because there
 is much more data.
 
-**Expected answer:** several tests outside their cutoffs (with `--rules gauntlet.yaml`: `Ruled out`). DIPLO always reports the strongest thing its search found, and on a
+**Expected answer:** several tests outside their cutoffs (with `--config tt-quick.yaml`: `Ruled out`). DIPLO always reports the strongest thing its search found, and on a
 quiet star that is noise. Here the best signal is a very faint 155-day wobble. It is weaker than this
 star's upside-down cutoff, and it fails "Flat outside the dips", "Not one glitch" and "Dips look alike".
 That is what most stars look like. Tests outside their cutoffs are the normal answer, not a broken

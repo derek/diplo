@@ -41,14 +41,16 @@ First runs, with their expected answers: [docs/GUIDE.md](docs/GUIDE.md). Full in
 diplo TIC259377017                  # TOI-270, a known planet system: finds P = 5.66 d, every test within its cutoff
 diplo TIC229738635                  # a Sun-like star with no known planet: nothing above the noise cutoff
 diplo TIC259377017 --period 5.66051 # test a signal that is already known
-diplo TIC259377017 --rules gauntlet.yaml    # the same measurements, plus a tier from a rule file (Vetted)
+diplo TIC259377017 --config quick          # skip TRICERATOPS: minutes instead of up to an hour
+diplo TIC259377017 --config tt-quick.yaml  # your own config: here the Transit Trials rules add a tier (Vetted)
 ```
 
 The tool will generate a folder per star with:
 
 - a **summary of the measurements**: how many tests came out within their cutoffs, which came out outside,
-  and which could not be measured. DIPLO does not give a verdict by default. With `--rules` and a rule file it
-  also gives that file's tier with one line saying why. The Transit Trials project's rules,
+  and which could not be measured. DIPLO does not give a verdict by default. A config (`--config`, see
+  [docs/CONFIG.md](docs/CONFIG.md)) says which steps run, which frozen cutoff files they use and how the result is
+  reported; one that names a rule file also gives that file's tier with one line saying why. The Transit Trials project's rules,
   [gauntlet.yaml](https://github.com/derek/transit-trials/blob/main/rules/gauntlet.yaml), give Strong candidate,
   Vetted, Weak candidate, Unconfirmed signal or Ruled out; copy it to write your own. Rules only read the
   measurements, and something not measured never counts as a pass, whatever a rule file says;
