@@ -1,6 +1,8 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.png">
-  <img src="assets/header-light.png" alt="A Diplodocus silhouette crossing a glowing star, with the star's measured brightness dipping below it." width="100%">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/header-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/header-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark-animated.svg">
+  <img src="assets/header-light-animated.svg" alt="A Diplodocus silhouette walking across a glowing star while the star's measured brightness is drawn below it, dipping as it passes." width="100%">
 </picture>
 
 # DIPLO
