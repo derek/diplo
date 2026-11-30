@@ -6,6 +6,23 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.1.0-rc7](https://github.com/derek/diplo/compare/v0.1.0-rc6...v0.1.0-rc7) (2026-11-30)
+
+
+### Fixed
+
+* diplo --check warns instead of failing when VizieR or HEASARC (information-only catalogues) are down ([03d67b1](https://github.com/derek/diplo/commit/03d67b11aac961e0a9ec62c86b3b53f7f1fbcd09))
+
+
+### Documentation
+
+* animate the README header ([90929b9](https://github.com/derek/diplo/commit/90929b99c9a9b9211774a6c3a9f690290cb70ca4))
+* animate the README header (the Diplodocus walks across the star as the dip is drawn) ([da5dfa4](https://github.com/derek/diplo/commit/da5dfa4973d19fbffc98f97f338d8b83a454a292))
+* show measurement dots along the README header's light curve, add a social preview card ([14ebf16](https://github.com/derek/diplo/commit/14ebf1629fc06590bafa604b790aeacda5bc87a6))
+* step-by-step Mac test for each official release, usable as a dry run on a release candidate ([232744a](https://github.com/derek/diplo/commit/232744abf4ad3ada6c47399bfd75cd7236063d46))
+* wider, deeper dip and a higher light-curve line in the README header ([71bfcfb](https://github.com/derek/diplo/commit/71bfcfb7a6261861af5c4565be66ea0818d46cb3))
+* wider, deeper dip, a higher line and measurement dots in the README header ([15b03c4](https://github.com/derek/diplo/commit/15b03c45762c3054f7a8460b0d4bbd9c275786c7))
+
 ## [0.1.0-rc6](https://github.com/derek/diplo/compare/v0.1.0-rc5...v0.1.0-rc6) (2026-11-30)
 
 
