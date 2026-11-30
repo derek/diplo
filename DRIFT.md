@@ -1,4 +1,11 @@
-# DRIFT: where DIPLO and the Transit Trials toolkit differ
+# DRIFT: where DIPLO and the Transit Trials toolkit differed (closed 30 Nov 2026)
+
+**Closed.** On 30 Nov 2026 Transit Trials switched to DIPLO 0.1.0
+([PR #291](https://github.com/derek/transit-trials/pull/291)) and removed its own copy of the toolkit, so there is
+nothing left to drift from. This file is kept as the record of how the two were joined. From now on Transit
+Trials moves its pin to a newer DIPLO through a testing-flow pull request there (deep scorecard, nothing worse),
+after its DIPLO upgrade check (workflow `DIPLO case re-runs`) shows, case by case, what the new version changes.
+The rows still under "Open: in DIPLO" below are the 0.2 changes; they reach Transit Trials with that pin move.
 
 DIPLO is a copy of the Transit Trials toolkit (`tools/transit`, `tools/gates.py`, `tools/vetting_gates.py`,
 `tools/lccache.py`, `calibration/`). While the 0.x release candidates are tested, both sides change:
