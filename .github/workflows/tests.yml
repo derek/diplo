@@ -94,7 +94,7 @@ jobs:
           diplo-setup
       - name: TIC 278139343 at 6.2016 days must come out Ruled out (the project's hand-checked answer)
         run: |
-          diplo TIC278139343 --period 6.2016 --quick --quiet --out out
+          diplo TIC278139343 --period 6.2016 --quick --quiet --rules transit-trials --out out
           python -c "import json,sys; r=json.load(open('out/results.json')); print(r['result'], '-', r.get('why')); sys.exit(r['result'] != 'Ruled out')"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -123,7 +123,7 @@ jobs:
           diplo-setup
       - name: Ember in full must come out Weak candidate with TRICERATOPS measured
         run: |
-          diplo TIC38699429 --quiet --out ember
+          diplo TIC38699429 --quiet --rules transit-trials --out ember
           python - <<'PY'
           import json, sys
           r = json.load(open('ember/results.json'))
@@ -172,7 +172,7 @@ jobs:
           rows = list(csv.DictReader(open('tests/data/known_answers.csv')))
           assert len(rows) == 10, 'update the matrix in tests.yml to match tests/data/known_answers.csv'
           r = rows[${{ matrix.row }}]
-          cmd = ['diplo', 'TIC' + r['tic'], '--quick', '--quiet', '--out', 'ka']
+          cmd = ['diplo', 'TIC' + r['tic'], '--quick', '--quiet', '--rules', 'transit-trials', '--out', 'ka']
           if r['period_d']:
               cmd += ['--period', r['period_d']]
           print(' '.join(cmd)); subprocess.run(cmd, cwd='/tmp')
