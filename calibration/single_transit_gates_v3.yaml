@@ -1,0 +1,68 @@
+# Single-dip gates, version 3. FROZEN once registered. Never edit; add v4 instead.
+# Two changes from v2, both chosen together on the same pooled data (tools/transit/sreplay.py,
+# tests/data/single_dip_replay.csv.gz):
+#  1. The SES cutoff is no longer one fixed number. It is set for each search from how many stars it covers,
+#     using the upside-down (null) runs of every single-dip search so far, and never below the search's own null.
+#  2. C10 (quiet star) allows stars up to 5x the white-noise scatter (v2: 2.5x). Bright, spotty K dwarfs failed it
+#     although their noise is already counted in the dip score; the null shows C10 removed almost no noise bump that
+#     the cutoff would not.
+name: single_transit_gates
+version: 3
+status: current
+motivated_by: "fake single dips lost in TTS-0072 and TTS-0081 (K dwarfs, 29 Nov 2026; no real dip prompted it: the best real dips there score 11.2 and 8.1, below every cutoff considered)"
+changes_from_v2:
+  - "SES cutoff per search: max(the search's own null maximum after all other gates, ses_floor(n_stars)) per duration class (sgates.ses_cutoffs)."
+  - "ses_floor: lowest SES at which every pooled null sample predicts <= 0.1 upside-down survivors for a search of n_stars stars (rate per star x n_stars). Short dips: 23.04 up to 640 stars, 27.77 up to 1,280, 30.93 above (v2: 30.93 always). Long dips (6 h+): 15.82 for any size (v2: 11.03, but K-dwarf searches already used their own 14.1-15.8)."
+  - "C10 var_ratio cut 2.5 -> 5.0 (same measurement, single.metrics)."
+gates:
+  - {id: K0,  test: novelty.known_object, kind: not_known, field: host,      label: "star not a TOI/CTOI host"}
+  - {id: K1,  test: novelty.spoc_tce,     kind: not_known, field: tce_epoch, label: "no SPOC TCE transit within 0.3 d"}
+  - {id: C0,  test: single.metrics,       kind: computed,  label: "metrics computed"}
+  - {id: C1,  test: single.common_mode,   field: cm_p,       op: ">=", cut: 0.01}
+  - {id: C2,  test: single.coverage,      field: cov_score,  op: ">=", cut: 1.0}      # min(cov_in/0.7, cov_L/0.6, cov_R/0.6)
+  - {id: C3,  test: single.edge,          field: edge_d,     op: ">=", cut: 0.5}
+  - {id: C4,  test: single.quality_flags, field: n_badflag,  op: "==", cut: 0}
+  - {id: C5,  test: single.background,    field: bkg_z,      op: "abs<", cut: 4}
+  - {id: C6,  test: single.centroid,      field: cen_z,      op: "<",  cut: 5}
+  - {id: C7,  test: single.symmetry,      field: asym_z,     op: "<",  cut: 3}
+  - {id: C8,  test: single.bump,          kind: flag, field: flare_n, cut: 0, label: "no bump (2 bins >4 sig or 1 >6 sig) within 1 d"}
+  - {id: C10, test: single.quiet_star,    field: var_ratio,  op: "<",  cut: 5.0}   # v2: 2.5
+  - {id: C9,  test: single.local_depth,   field: dep_z,      op: ">=", cut: 5}
+  - {id: P1,  test: vet.size,             field: rp_re,      op: "<",  cut: 24}
+  - {id: P2,  test: vet.duration,         field: pmin,       op: "<",  cut: 3000}
+  - {id: A1,  test: single.asteroid,      kind: asteroid,    label: "no known asteroid V<=19 within 3' (SkyBoT VOTable, C57; geocentric 20' fallback)"}
+  - id: SES
+    test: search.ses
+    kind: ses_sized
+    classes: [[0, short], [6, long]]      # [min duration (h), class]
+    target_false_alarms: 0.1              # expected upside-down survivors per search, at most one search in ten
+    pool:                                 # null events passing every other gate (v3 gates incl. A1), SES by class
+      - name: TTS-0013
+        n_stars: 12820
+        complete_above: {short: 15.0, long: 10.0}
+        survivors: {short: [27.77, 30.93], long: [10.68, 11.03]}
+      - name: TTS-0042
+        n_stars: 512
+        complete_above: {short: 7.0, long: 7.0}
+        survivors: {short: [7.15, 7.38, 7.63, 8.31, 9.23, 9.32, 9.78, 9.88, 10.18, 10.50, 10.55, 10.67, 10.84, 11.43, 11.86], long: [8.22]}
+      - name: TTS-0072
+        n_stars: 400
+        complete_above: {short: 7.0, long: 7.0}
+        survivors: {short: [7.28, 8.47, 9.01, 11.02, 15.08, 23.04], long: [7.19, 7.53, 8.41, 8.94, 9.89, 14.14]}
+      - name: TTS-0081
+        n_stars: 400
+        complete_above: {short: 7.0, long: 7.0}
+        survivors: {short: [7.14, 7.36, 7.60, 7.62, 7.80, 10.19, 11.10, 11.68], long: [7.13, 7.60, 7.71, 7.95, 9.26, 10.44, 15.82]}
+ses_null:
+  rule: "SES must exceed max(own null max, ses_floor(n_stars)) per duration class. The own null is always run and never skipped."
+  why_sized: "A search of 12,820 stars gives noise 30 times more chances than one of 400, so one fixed cutoff was set by the largest search and was far too strict for small ones (look-elsewhere effect)."
+  why_max_over_samples: "Kinds of star differ: per star, bright K dwarfs made about 10 times more surviving bumps than the faint Sun-like stars. Taking the highest floor over samples lets the noisiest kind set it."
+  leave_one_out: "Each sample against the floor of the others only (own null not used): the Sun-like run's 27.77 and 30.93 bumps and slice 1's 15.08 and 23.04 bumps sit above what the other samples predict, and slice 2's 15.82 long bump too. So the pool does not forecast a new kind of star well; the own-null rule stays essential."
+  completeness: "TTS-0013 stored only events above SES 15 (short) and 10 (long); the others everything above 7."
+  tighter_for_big_searches: "The long-dip floor rises from 11.03 to 15.82 for big Sun-like searches too (set by K-dwarf slice 2), so the two TTS-0013 long-dip leads (TIC 88096786 SES 12.11, TIC 390606756 13.25; leads, never candidates) fall below it. Their v2 rows stay as recorded."
+  limit: "A search larger than the biggest pooled sample (12,820 stars) gets at most the pooled maximum; its own null still applies."
+  source: "searches/TTS-0013 (data/single_events*.csv, single_a1*.csv), searches/TTS-0042 (data/run/single_gated.jsonl.gz), searches/TTS-0072 and TTS-0081 (events and fakes re-measured with the same code, 29 Nov 2026); 23 events newly passing with C10 relaxed looked up in SkyBoT 29 Nov 2026"
+c10:
+  rule: "var_ratio < 5.0: robust scatter of dip-length averages (dip left out, 2-day running median removed) over the white-noise value"
+  null_effect: "Upside-down bumps that only C10 removed, all four samples: v2 cut 2.5 -> 5.0 adds 11 null survivors over the four samples (highest SES 11.10), none near any cutoff. No real event newly passes every gate."
+  fakes: "TTS-0072 + TTS-0081, 800 fakes: pass every gate and cutoff 93 (v2) -> 115 (sized cutoff only) -> 135 (with C10 5.0). Chosen on these fakes: the gain is measured in-sample; the next K-dwarf slice is the first fresh check."
