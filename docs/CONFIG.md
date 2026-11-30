@@ -34,7 +34,7 @@ description: Every test, including TRICERATOPS (up to an hour per star).
 steps: [search, quick_tests, deep_tests, triceratops]
 cutoffs:                  # names of frozen files that ship with DIPLO; never numbers
   periodic: periodic_gates_v7
-  deep: deep_tests_v6
+  deep: deep_tests_v8
 rules: none               # none = a neutral report; or a rule file, e.g. rules/gauntlet.yaml
 reporters: [plain-english, json]
 ```

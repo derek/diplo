@@ -26,8 +26,7 @@ diplo check                   # is this computer ready? (about 30 seconds; runs 
 ```
 
 Python 3.13 is needed because TRICERATOPS 1.1 (the version that no longer contacts the TRILEGAL server, whose
-security certificate fails) only works with numpy 2 from Python 3.13 on. On older Pythons pip stops with
-"requires a different Python". A progress bar shows each step and a rough time left; `--quiet` turns it off.
+security certificate fails) only works with numpy 2 from Python 3.13 on.
 
 If your Mac or PC has no Python 3.13, or pip is set up for a work package server, the
 [troubleshooting guide](docs/TROUBLESHOOTING.md) has a two-line route with uv.
@@ -35,15 +34,34 @@ If your Mac or PC has no Python 3.13, or pip is set up for a work package server
 Downloads are kept in `~/.cache/diplo` and `~/.cache/lccache` (set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them).
 First runs, with their expected answers: [docs/GUIDE.md](docs/GUIDE.md). Full install notes: [docs/STANDALONE.md](docs/STANDALONE.md). Something not working? [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). What changed: [CHANGELOG.md](CHANGELOG.md). What comes next: [ROADMAP.md](ROADMAP.md).
 
-## What you will get
+## Examples
 
+[TOI-270](https://en.wikipedia.org/wiki/TOI-270), a known planet system
 ```
-diplo TIC259377017                  # TOI-270, a known planet system: finds P = 5.66 d, every test within its cutoff
-diplo TIC229738635                  # a Sun-like star with no known planet: nothing above the noise cutoff
-diplo TIC259377017 --period 5.66051 # test a signal that is already known
-diplo TIC259377017 --config quick          # skip TRICERATOPS: minutes instead of up to an hour
-diplo TIC259377017 --config tt-quick.yaml  # a config file of your own: here the Transit Trials rules add a tier (Vetted)
+diplo TIC259377017
 ```
+
+Test a signal that is already known
+```
+diplo TIC259377017 --period 5.66051
+```
+
+A Sun-like star with no known planet: nothing passes
+```
+diplo TIC229738635
+```
+
+Skip TRICERATOPS, the slowest test: minutes instead of up to an hour
+```
+diplo TIC259377017 --config quick
+```
+
+A config file of your own ([docs/CONFIG.md](docs/CONFIG.md)): here the Transit Trials rules add a tier (Vetted)
+```
+diplo TIC259377017 --config tt-quick.yaml
+```
+
+More information can be found in [docs/GUIDE.md](docs/GUIDE.md).
 
 The tool will generate a folder per star with:
 
@@ -61,6 +79,18 @@ The tool will generate a folder per star with:
 - **plots**: the folded dip, odd against even dips, and which star in the image dims;
 - `REPORT.md`, `results.json` and `provenance.json` (exactly which code, config, data and cutoffs made it), and
   `case.yaml` for the Transit Trials website when the config asks for it.
+
+## Can I use this for actual science?
+
+Maybe? You tell me, cause I'm curious. I'm a software engineer, not an astronomer. This is just a tool that ties 
+together lots of other tools into a standard pipeline. Those underlying tools have been reviewed and are citable, 
+so perhaps this is most useful for easy access and quick analysis before the real science begins?
+
+If you use DIPLO in work you publish, please cite it: GitHub's **Cite this repository** button (from
+[CITATION.cff](CITATION.cff)) gives the reference. Every report DIPLO writes ends with the same credit line, and
+`provenance.json` records the exact version. A DOI per release will come with 1.0. Please also credit what
+DIPLO relies on: TESS data from MAST, Gaia (ESA), TRICERATOPS (Giacalone et al. 2021, AJ 161, 24) and LEO-Vetter
+(Kunimoto et al. 2025, AJ 170, 280).
 
 ## Credits
 

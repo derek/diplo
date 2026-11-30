@@ -6,6 +6,22 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.1.0-rc10](https://github.com/derek/diplo/compare/v0.1.0-rc9...v0.1.0-rc10) (2026-11-30)
+
+
+### Fixed
+
+* the dip-shape test judges the star's density from the fit's own profile, and the fit no longer crashes when its starting guess sits outside the allowed range (deep_tests_v8, from Transit Trials PR [#279](https://github.com/derek/diplo/issues/279)) ([04ee567](https://github.com/derek/diplo/commit/04ee5674c0925e60e0b860e93fd6637188f17faf))
+* the single-dip test's cutoff is sized by the number of stars searched and its quiet-star test is relaxed (single_transit_gates_v4, from Transit Trials PR [#269](https://github.com/derek/diplo/issues/269)) ([71c8613](https://github.com/derek/diplo/commit/71c8613249b5856cf48189b685b286fd7d52bd5f))
+* transit.record.Recorder no longer crashes when no verdicts table is given (transit.data.SHARED is back; Transit Trials PR [#278](https://github.com/derek/diplo/issues/278)) ([05c0de6](https://github.com/derek/diplo/commit/05c0de6892c17774e3ede47bf5e86b859c7a76a7))
+
+
+### Documentation
+
+* a roadmap of the planned releases, 0.1.0 to 1.0 ([c3bc9bb](https://github.com/derek/diplo/commit/c3bc9bba9225b505b76a780bbbcedabd7d4cfdab))
+* the roadmap's 0.2 now has rule files, with the Transit Trials rules kept in Transit Trials ([5e1fdd2](https://github.com/derek/diplo/commit/5e1fdd223384d485e284f5407121300804ef366f))
+* which light curves DIPLO reads, now in the guide and troubleshooting (moved out of the README) ([247fd2d](https://github.com/derek/diplo/commit/247fd2d867cb4eff865fa315d0bfef9e63ede81a))
+
 ## [0.1.0-rc9](https://github.com/derek/diplo/compare/v0.1.0-rc8...v0.1.0-rc9) (2026-11-30)
 
 

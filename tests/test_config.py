@@ -25,7 +25,7 @@ def test_shipped_configs_quick_and_full():
     assert q.steps == ('search', 'quick_tests', 'deep_tests') and not q.triceratops
     assert f.steps == ('search', 'quick_tests', 'deep_tests', 'triceratops') and f.triceratops
     assert f.parent.label() == 'quick@1'                          # full extends quick at an exact version
-    assert q.cutoff_files == f.cutoff_files == {'periodic': 'periodic_gates_v7.yaml', 'deep': 'deep_tests_v6.yaml'}
+    assert q.cutoff_files == f.cutoff_files == {'periodic': 'periodic_gates_v7.yaml', 'deep': 'deep_tests_v8.yaml'}
     assert (q.cutoff_files['deep'], q.periodic_cutoffs) == (cli.DEEP, cli.PERIODIC_GATES)   # same files as 0.1
     assert q.rules is None and q.reporters == ('plain-english', 'json')
     assert q.shipped and f.shipped and q.sha256 != f.sha256
