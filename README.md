@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.png">
-  <img src="assets/header-light.png" alt="A Diplodocus silhouette crossing a glowing star, with the star's light curve dipping below it." width="100%">
+  <img src="assets/header-light.png" alt="A Diplodocus silhouette crossing a glowing star, with the star's measured brightness dipping below it." width="100%">
 </picture>
 
 # DIPLO
