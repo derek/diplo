@@ -1,8 +1,8 @@
 """DIPLO's command: check one TESS star for a transiting-planet signal and write a plain report.
 
     diplo TIC259377017                    search the star, then test what it finds (TOI-270: a known planet
-                                          system; expect P = 5.66 d, Vetted)
-    diplo TIC229738635                    a Sun-like star with no known planet (expect nothing that passes)
+                                          system; expect P = 5.66 d, every test within its cutoff)
+    diplo TIC229738635                    a Sun-like star with no known planet (expect tests outside their cutoffs)
     diplo TIC259377017 --period 5.66051   test a signal that is already known (period in days)
     diplo TIC259377017 --config quick     skip TRICERATOPS (minutes instead of up to an hour)
     diplo TIC259377017 --quiet            no progress bar (for log files)

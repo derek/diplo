@@ -96,6 +96,8 @@ on it.
 2. `--period` stays on the command line: it describes the star, not the recipe.
 3. YAML, like the cutoff and rule files.
 4. No shortcuts while this is worked out: `--quick` and `--rules` are gone.
+5. Steps stay as the four stages; no list of single tests to skip for now. Which tests run is set by the
+   frozen cutoff files the config names, and the stages keep the order the tests depend on.
 
 ## What changed from 0.1
 `--rules` (briefly on the 0.2 branch) became the `rules:` key. `--quick` became the `quick` config. Neutral-by-default stays (`rules:

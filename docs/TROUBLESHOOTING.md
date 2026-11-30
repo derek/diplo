@@ -87,6 +87,24 @@ DIPLO reads TESS-SPOC full-frame light curves only. A star with only 2-minute or
 out "not found". Neither is evidence against the signal; the report lists the sectors it could and could not
 read.
 
+### `--quick` or `--rules` gives "unrecognized arguments" (0.2.0 and later)
+Since 0.2.0 one option, `--config`, describes a run ([CONFIG.md](CONFIG.md)). Use `--config quick` instead of
+`--quick`. Instead of `--rules my-rules.yaml`, write a small config that names the rule file:
+
+```
+format: 1
+name: mine
+version: 1
+extends: quick@1
+rules: my-rules.yaml
+```
+
+and run `diplo TIC... --config mine.yaml`.
+
+### The report gives no tier (0.2.0 and later)
+That is the default: DIPLO reports what it measured against each frozen cutoff and gives no verdict. A tier
+comes only from a rule file named in the config (`rules:`).
+
 ### The tier is lower than a published or hand-checked result
 The tier comes from the rule file the config names (`rules:`). The Transit Trials project's rules (gauntlet.yaml) are
 cautious by design: any test it could not measure caps the tier at Weak candidate,

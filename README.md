@@ -42,7 +42,7 @@ diplo TIC259377017                  # TOI-270, a known planet system: finds P = 
 diplo TIC229738635                  # a Sun-like star with no known planet: nothing above the noise cutoff
 diplo TIC259377017 --period 5.66051 # test a signal that is already known
 diplo TIC259377017 --config quick          # skip TRICERATOPS: minutes instead of up to an hour
-diplo TIC259377017 --config tt-quick.yaml  # your own config: here the Transit Trials rules add a tier (Vetted)
+diplo TIC259377017 --config tt-quick.yaml  # a config file of your own: here the Transit Trials rules add a tier (Vetted)
 ```
 
 The tool will generate a folder per star with:
@@ -59,7 +59,8 @@ The tool will generate a folder per star with:
 - a **false-positive score** from [TRICERATOPS](https://github.com/stevengiacalone/triceratops) (mean and range
   of repeated runs);
 - **plots**: the folded dip, odd against even dips, and which star in the image dims;
-- `REPORT.md`, `case.yaml`, `results.json` and `provenance.json` (exactly which code, data and cutoffs made it).
+- `REPORT.md`, `results.json` and `provenance.json` (exactly which code, config, data and cutoffs made it), and
+  `case.yaml` for the Transit Trials website when the config asks for it.
 
 ## Credits
 

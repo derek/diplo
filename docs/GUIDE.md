@@ -11,8 +11,8 @@ diplo --check
 
 Every line should be green. A yellow "not measured" line (for example LEO-Vetter not installed) means that
 test will be skipped. That is allowed, but it can never count as a pass, so the expected answers below need
-LEO-Vetter (`pip install --pre "diplo[leo]"`): without it, example 1 comes out Weak candidate instead of
-Vetted. A yellow VizieR or HEASARC line only means a catalogue was down. If anything is red, see
+LEO-Vetter (`pip install --pre "diplo[leo]"`): without it, LEO-Vetter is *not measured* in example 1, and with
+the Transit Trials rules the tier is Weak candidate instead of Vetted. A yellow VizieR or HEASARC line only means a catalogue was down. If anything is red, see
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## What DIPLO does, in one paragraph
