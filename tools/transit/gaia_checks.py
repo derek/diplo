@@ -36,26 +36,12 @@ def load(version=1):
     return cal
 
 
-def _snapshot_lc():
-    """tools/lccache.py (the repo snapshot), loaded under its own name. Used only for look-ups the project's
-    working copy in the shared folder does not have yet; it reads and writes the same cache folders."""
-    import importlib.util
-    path = os.path.join(os.path.dirname(HERE), 'lccache.py')
-    spec = importlib.util.spec_from_file_location('lccache_snapshot', path)
-    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-    return mod
-
-
 def _lc_fn(name):
-    fn = getattr(_data.lc, name, None)
-    return fn if fn is not None else getattr(_snapshot_lc(), name)
+    return getattr(_data.lc, name)      # data.lc is the toolkit's own lccache copy (one copy since 29 Nov 2026)
 
 
 def _table_lookup(table):
-    """gaia_table from whichever copy of lccache knows `table` (the shared working copy can lag the repo)."""
-    if table in getattr(_data.lc, 'GAIA_TABLES', {}):
-        return _data.lc.gaia_table
-    return _snapshot_lc().gaia_table
+    return _data.lc.gaia_table
 
 
 def _vg():

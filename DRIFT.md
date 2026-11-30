@@ -19,7 +19,6 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 | Since | File | Change | Changes results? | Into TT by |
 | --- | --- | --- | --- | --- |
-| 0.1.0rc7 | `tools/transit/selftest.py`, `tests/test_check_optional_archive.py` | `diplo --check` warns (yellow) instead of failing when VizieR or HEASARC, which feed only information-only tests, are down | no (the check runs no tests) | the step-4 PR (TT #259), after its scorecard |
 | 0.1.0rc1 | `tools/transit/__init__.py` | the version line (DIPLO's release-please number; TT's copy still says 0.1.0rc1) | no | at the switch-over (TT pins DIPLO's version) |
 
 ## Open: in Transit Trials, still to bring into DIPLO
@@ -33,13 +32,15 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 - `.github/workflows/tests.yml`: fresh installs on Linux, Intel Mac and Apple-silicon Mac; a real star before each PyPI upload.
 - `.github/workflows/workflow.yml`: PyPI publishing.
 - `.github/workflows/nightly.yml`: the slow Ember run and the known answers, nightly on main (since 30 Nov 2026).
-- `tests/test_gaia_dr4_lookup.py` and `tests/test_triceratops_pixel_exclusion.py` read the installed package's `lccache` and frozen files (DIPLO runs its tests against the installed package; Transit Trials' copies read the repo folders).
+- `tests/test_gaia_dr4_lookup.py`, `tests/test_triceratops_pixel_exclusion.py` and `tests/test_one_lccache.py` read the installed package's `lccache` and frozen files (DIPLO runs its tests against the installed package; Transit Trials' copies read the repo folders).
 - `scripts/drift.py`, this file, `assets/`, `README.md`, `CITATION.cff`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `docs/TROUBLESHOOTING.md`, `.github/ISSUE_TEMPLATE/`.
 
 ## Done (joined in both)
 
 | Change | DIPLO | Transit Trials |
 | --- | --- | --- |
+| one copy of the download module: the toolkit always loads the `lccache.py` next to it, and no module keeps its own fallback (`data.py`, `gaia_checks.py`, `kepler.py`, `lamost.py`, `pma.py`, `selftest.py`, `tests/test_one_lccache.py`; plan step 4) | 0.1.0rc8 | PR #259 (deep scorecard same on all 26 lines) |
+| `diplo --check` warns instead of failing when VizieR or HEASARC are down (`selftest.py`, `tests/test_check_optional_archive.py`) | 0.1.0rc7 | PR #259 |
 | flatness test fix (periodic_gates_v7: `G1_oot` passes when red-noise chi2 < 3 and the leftovers are under 3% of the dip) and notch cleaning for strongly variable stars (`gates.py`, `periodic.py`, `cli.py` uses v7, `calibration/periodic_gates_v7.yaml`, `tests/test_flatness_v7.py`) | 0.1.0rc6 | PR #250 (deep scorecard in that PR) |
 | the shape fit's sampler is seeded, so the same star gives the same numbers every run (`fit.py`) | 0.1.0rc5 | PR #244 (deep scorecard identical on every line) |
 | `diplo` examples: TOI-270 (TIC 259377017) and a Sun-like star with no known planet (TIC 229738635), not Transit Trials finds (`cli.py`) | 0.1.0rc5 | PR #244 |

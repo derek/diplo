@@ -33,10 +33,7 @@ def _info(test, flag, value, cut, reason, **extra):
 
 
 def _lookup():
-    fn = getattr(_data.lc, 'kervella_pma', None)
-    if fn is None:                              # the shared working copy can lag the repo
-        from .gaia_checks import _snapshot_lc
-        fn = _snapshot_lc().kervella_pma
+    fn = _data.lc.kervella_pma                 # the toolkit's own lccache copy (one copy since 29 Nov 2026)
     return fn
 
 

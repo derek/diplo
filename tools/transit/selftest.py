@@ -87,7 +87,7 @@ def _imports():
 
 
 def _folders():
-    import lccache
+    from .data import lc as lccache
     out = []
     for label, path in (('download folder', lccache.ROOT), ('light-curve folder', lccache.BULK)):
         try:

@@ -44,10 +44,7 @@ def _info(test, flag, value, cut, reason, **extra):
 
 
 def _lc_fn():
-    fn = getattr(_data.lc, 'kepler_lc', None)
-    if fn is None:                                   # the shared working copy can lag the repo
-        from .gaia_checks import _snapshot_lc
-        fn = _snapshot_lc().kepler_lc
+    fn = _data.lc.kepler_lc                 # the toolkit's own lccache copy (one copy since 29 Nov 2026)
     return fn
 
 

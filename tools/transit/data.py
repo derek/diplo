@@ -11,14 +11,39 @@ star as UNMEASURED, never as a pass or a fail.
 import os, sys
 import numpy as np
 
-SHARED = os.environ.get('LCCACHE_DIR', '/mnt/project-files/shared-data')
-if os.path.isdir(SHARED) and SHARED not in sys.path:
-    sys.path.insert(0, SHARED)
-try:
-    import lccache as lc                     # the project's working copy
-except ImportError:                          # fall back to the snapshot in tools/
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    import lccache as lc
+# One copy of the download code (DIPLO step 4, 29 Nov 2026): always the lccache.py that ships next to this
+# toolkit (tools/lccache.py, or the one installed with DIPLO), never a copy found earlier on sys.path, such as
+# the project's shared folder. The shared folder is still where the data lives (lccache.ROOT); only the code
+# comes from one place. If another lccache is already imported and its code is byte-identical, it is reused
+# (one module, one state); if it differs, the toolkit loads its own copy under a private name.
+import hashlib, importlib.util
+
+LCCACHE_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'lccache.py')
+
+
+def _digest(path):
+    try:
+        with open(path, 'rb') as fh:
+            return hashlib.sha256(fh.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def _own_lccache():
+    mine = _digest(LCCACHE_FILE)
+    have = sys.modules.get('lccache')
+    if have is not None and mine is not None and _digest(getattr(have, '__file__', '') or '') == mine:
+        return have
+    name = 'lccache' if have is None else '_transit_lccache'
+    spec = importlib.util.spec_from_file_location(name, LCCACHE_FILE)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+lc = _own_lccache()
+
 
 KEYS = ('t', 'f', 'e', 'q', 'b', 'c1', 'c2', 's', 'cam', 'ccd')
 
