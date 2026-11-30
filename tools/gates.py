@@ -35,6 +35,14 @@ def load(name, version):
     with open(path) as fh:
         cal = yaml.safe_load(fh)
     cal['_path'] = path
+    if name == 'periodic_gates':
+        # the light-curve cleaning that goes with this file: pre-whitening of pulsating stars from v8 on, off before.
+        # Kept in the environment (transit.periodic.PREWHITEN_ENV) so workers started by a search see it too.
+        import json
+        if cal.get('prewhiten'):
+            os.environ['DIPLO_PREWHITEN'] = json.dumps(cal['prewhiten'], sort_keys=True)
+        else:
+            os.environ.pop('DIPLO_PREWHITEN', None)
     return cal
 
 

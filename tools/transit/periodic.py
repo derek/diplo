@@ -19,7 +19,9 @@ masked and the search is repeated so a second planet is not hidden by the first.
     res = periodic.search(L, st)             # dict with 'peaks': [{P, t0, dur, depth, sde, mode, iter}]
     null = periodic.search(L, st, invert=True)   # same search on the flipped light curve
 """
+import json
 import math
+import os
 import numpy as np
 from numba import njit, prange
 from scipy.ndimage import median_filter
@@ -173,6 +175,9 @@ ROT_BINS = 40
 ROT_PASSES = 3           # spot patterns removed per stretch at most (a binary has two spot clocks, plus one spare)
 ROT_WIN_SCALE = 0.5      # on a star whose spot pattern was removed, the running-median window is this much shorter...
 ROT_WIN_FRAC = 0.5       # ...only when a pattern was removed in at least this share of the stretches
+PW_NARROW = 0.3         # pre-whitening shape guard: a fold with under 30% of its phase in the lower (upper) half is a dip (bump), as in remove_rotation
+PW_RESOLVE = 1.5         # frequencies closer than this / span are not separate waves (Loumos & Deeming 1978)
+PW_MIN_SPAN = 5.0        # days: a stretch with less data than this is left alone
 ROT_WIN_MIN = 0.25       # ...but never below this (days), so it follows the faster leftover wobble
 
 
@@ -235,12 +240,112 @@ def remove_rotation(t, f, chunk=7.0, passes=None):
                      skipped_narrow_dips=skipped)
 
 
+PREWHITEN_ENV = 'DIPLO_PREWHITEN'   # the pre-whitening settings of the periodic cutoff file in use (gates.load sets it)
+
+
+def use_prewhitening(settings):
+    """Switch pre-whitening on (a dict of prewhiten() settings) or off (None) for every prep() in this process and
+    in any worker it starts. gates.load('periodic_gates', N) calls this with the file's `prewhiten:` block, so the
+    frozen cutoff file decides it, and the real and upside-down runs always get the same setting."""
+    if settings:
+        os.environ[PREWHITEN_ENV] = json.dumps(settings, sort_keys=True)
+    else:
+        os.environ.pop(PREWHITEN_ENV, None)
+
+
+def prewhitening():
+    """The pre-whitening settings in force (a dict), or None when it is off (every cutoff file up to v7)."""
+    s = os.environ.get(PREWHITEN_ENV)
+    return json.loads(s) if s else None
+
+
+def _wave_shape(t, y, freq, bins=ROT_BINS):
+    """'dip', 'bump' or 'wave': the light folded at 1/freq (mean in each phase bin). A pulsation is a smooth wave;
+    a row of transits or eclipses (or, upside down, the same flipped) folds into a narrow dip (bump). None if a
+    phase bin is empty."""
+    k = np.minimum((((t - t[0]) * freq) % 1 * bins).astype(int), bins - 1)
+    c = np.bincount(k, minlength=bins)
+    if (c == 0).any():
+        return None
+    prof = np.bincount(k, y, minlength=bins) / c
+    amp = prof.max() - prof.min()
+    if not amp > 0:
+        return 'wave'
+    if np.mean(prof < prof.max() - 0.5 * amp) < PW_NARROW:
+        return 'dip'
+    if np.mean(prof > prof.min() + 0.5 * amp) < PW_NARROW:
+        return 'bump'
+    return 'wave'
+
+
+def prewhiten(t, f, snr=4.0, fmin=1 / 3, fmax=48.0, nmax=20, chunk=27.0, noise_window=2.0, mask=None, oversample=5):
+    """Remove a pulsating star's steady waves: in each ~27-day stretch, find the strongest wave in the amplitude
+    spectrum (fmin-fmax cycles/day), and if it stands at least `snr` times above the mean amplitude within
+    +-noise_window/2 c/d of it, fit sine waves at every frequency found so far together and subtract them;
+    repeat up to `nmax` times. Shape guard: a frequency whose fold is a narrow dip or bump (a row of transits or
+    eclipses, not a wave) is never removed, and pre-whitening stops for that stretch. `mask` (True = in a known
+    transit) is left out of the fit but the waves are subtracted there too.
+
+    Returns (flux, info); info is None when nothing was removed. The upside-down run flips the flux first (prep), so
+    both runs go through exactly the same steps."""
+    from astropy.timeseries import LombScargle
+    out = f.copy()
+    waves, stretches, guarded, tried, strongest = 0, 0, 0, 0, None
+    for a in np.arange(t[0], t[-1], chunk):
+        m = (t >= a) & (t < a + chunk)
+        w = m & (~mask if mask is not None else True)
+        if w.sum() < 3 * ROT_BINS or np.ptp(t[w]) < PW_MIN_SPAN:
+            continue
+        tried += 1
+        tm, fm, ww = t[m], f[m], w[m]
+        span = np.ptp(tm[ww])
+        grid = np.arange(fmin, fmax, 1.0 / (oversample * span))
+        freqs, model = [], np.zeros(len(tm))
+        for _ in range(nmax):
+            r = (fm - model)[ww]
+            ls = LombScargle(tm[ww], r, fit_mean=True, center_data=True)
+            amp = np.sqrt(4 * np.maximum(ls.power(grid, normalization='psd'), 0) / len(r))
+            noise = amp.copy()
+            for q in freqs:       # a wave closer than 1.5 / span to one already fitted can't be told apart from it
+                amp[np.abs(grid - q) < PW_RESOLVE / span] = 0
+            i = int(np.argmax(amp))
+            near = np.abs(grid - grid[i]) <= noise_window / 2
+            if not amp[i] >= snr * float(np.mean(noise[near])):
+                break
+            # the grid step is 1 / (oversample x span): polish the peak on a 50x finer grid, so the fitted wave
+            # matches the star's and does not leave a neighbour behind
+            fine = np.linspace(grid[max(i - 1, 0)], grid[min(i + 1, len(grid) - 1)], 101)
+            fq = float(fine[int(np.argmax(ls.power(fine, normalization='psd')))])
+            shape = _wave_shape(tm[ww], r, fq)
+            if shape != 'wave':
+                guarded += 1
+                break
+            i_amp = float(amp[i])
+            freqs.append(fq)
+            X = [np.ones(len(tm))]
+            for q in freqs:
+                X += [np.sin(2 * np.pi * q * tm), np.cos(2 * np.pi * q * tm)]
+            X = np.array(X).T
+            coef, *_ = np.linalg.lstsq(X[ww], fm[ww], rcond=None)
+            model = X[:, 1:] @ coef[1:]
+            if strongest is None or i_amp > strongest[1]:
+                strongest = (1 / fq, i_amp)
+        if freqs:
+            out[m] = fm - model
+            waves += len(freqs)
+            stretches += 1
+    if not waves:
+        return f, (dict(guarded=guarded, stretches=tried) if guarded else None)
+    return out, dict(waves=waves, stretches_changed=stretches, stretches=tried, guarded=guarded,
+                     strongest_P=strongest[0], strongest_amp_ppm=round(1e6 * strongest[1], 1))
+
+
 def _rsd(x):
     x = x[np.isfinite(x)]
     return 1.4826 * float(np.median(np.abs(x - np.median(x)))) if len(x) else np.nan
 
 
-def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask=None, notch=None):
+def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask=None, notch=None, prewhiten_with=None):
     """Good cadences -> 15-min bins -> detrended -> clipped (flares up, wild points down).
     For the null, the flux is flipped FIRST, so clipping treats both runs the same way.
 
@@ -248,7 +353,11 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
     where the notch cleaning (detrend_notch, no spot-pattern removal) leaves less than YOUNG_SD_RATIO of the running
     median's scatter: then the notch cleaning is used. The choice is made on the light curve without `mask`, so the
     search and the vetting of its signals use the same cleaning, and the upside-down null is treated the same way.
-    `notch`: None = automatic (only when the window and spot removal are left at their defaults), False = never."""
+    `notch`: None = automatic (only when the window and spot removal are left at their defaults), False = never.
+    Pre-whitening (a pulsating star's steady waves removed, prewhiten()) runs first, right after binning, when the
+    periodic cutoff file in use switches it on (periodic_gates_v8 and later; see prewhitening()), or when
+    `prewhiten_with` gives settings (False = never). The spot-pattern removal (one wave shape per 7-day stretch)
+    can't follow several waves at once, so it then works on what the waves leave."""
     g = _data.good(L)
     if g.sum() < 100:
         raise _data.Unavailable('fewer than 100 good cadences')
@@ -261,6 +370,14 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
     win0 = win
     b = bin_min / 1440.
     tb, fb, _ = binlc(t, f, b)
+    mk = None
+    if mask is not None:                                  # (P, t0, dur): keep this transit out of the baseline
+        mP, mt0, md = mask
+        mk = np.abs((((tb - mt0) / mP + 0.5) % 1 - 0.5) * mP) < 0.75 * md
+    pw_cfg = prewhitening() if prewhiten_with is None else (prewhiten_with or None)
+    pul = None
+    if pw_cfg:             # first, so the spot-pattern removal and the notch cleaning see the star without its waves
+        fb, pul = prewhiten(tb, fb, mask=mk, **pw_cfg)
     fb0 = fb
     rot = None
     if derotate:
@@ -275,10 +392,6 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
             short = max(ROT_WIN_MIN, ROT_WIN_SCALE * win)
             if short <= 0.5 * rot['P']:
                 win = short
-    mk = None
-    if mask is not None:                                  # (P, t0, dur): keep this transit out of the baseline
-        mP, mt0, md = mask
-        mk = np.abs((((tb - mt0) / mP + 0.5) % 1 - 0.5) * mP) < 0.75 * md
     fl = detrend(tb, fb, win, b, mask=mk)
     method = 'median'
     if notch is None:
@@ -311,7 +424,7 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
         raise _data.Unavailable('zero scatter after detrending')
     keep = (fl < 1 + 4 * sd) & (fl > 1 - 20 * sd)
     return tb[keep], fl[keep], float(sd), dict(win=win, bin_min=bin_min, invert=invert, rotation=rot, dead_points=int(dead.sum()),
-                                              cleaning=method)
+                                              cleaning=method, **({'pulsation': pul} if pw_cfg else {}))
 
 
 @njit(cache=True, fastmath=True, parallel=True)
