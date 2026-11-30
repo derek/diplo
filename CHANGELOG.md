@@ -6,6 +6,31 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.2.0-rc1](https://github.com/derek/diplo/compare/v0.1.0...v0.2.0-rc1) (2026-11-30)
+
+
+### New
+
+* --config describes a whole run: which steps, which frozen cutoff files (by name, never numbers), which rules (none gives a neutral report) and which reports. DIPLO ships the quick and full configs; --quick and --rules are gone. Every result records the config's name, version and fingerprint ([a50f92e](https://github.com/derek/diplo/commit/a50f92e064a4082a5091e968e81298d27ecbe453))
+* diplo check [--config ...] checks this computer for a config, and every run first does its fast local part (about a second) and stops before downloading anything if the config needs something missing (LEO-Vetter, diplo-setup, a writable folder). --check is gone ([a50f92e](https://github.com/derek/diplo/commit/a50f92e064a4082a5091e968e81298d27ecbe453))
+* reports are neutral by default: what was measured and against which cutoff, with no verdict. A config with a rule file (such as the Transit Trials rules, gauntlet.yaml) adds a tier; the measurements are the same either way ([a50f92e](https://github.com/derek/diplo/commit/a50f92e064a4082a5091e968e81298d27ecbe453))
+* tiers come from a rule file; DIPLO ships no rules of its own. Rules only read measurements, and something not measured never counts as a pass whatever a rule file says ([a50f92e](https://github.com/derek/diplo/commit/a50f92e064a4082a5091e968e81298d27ecbe453))
+
+
+### Fixed
+
+* the Gaia archive's maintenance page no longer floods the screen during the TRICERATOPS step (display only; an outage still makes the score not measured) ([a50f92e](https://github.com/derek/diplo/commit/a50f92e064a4082a5091e968e81298d27ecbe453))
+
+
+### Documentation
+
+* README, guide, install notes, troubleshooting and roadmap describe --config, neutral reports and rule files; AGENTS.md says DIPLO is now the only copy of the toolkit (Transit Trials pins it since 30 Nov 2026) and DRIFT.md is closed ([a50f92e](https://github.com/derek/diplo/commit/a50f92e064a4082a5091e968e81298d27ecbe453))
+
+
+### Other
+
+* start the 0.2 release candidates (0.2.0-rc1): --config, neutral reports and rule files; no science change ([a50f92e](https://github.com/derek/diplo/commit/a50f92e064a4082a5091e968e81298d27ecbe453))
+
 ## [0.1.0](https://github.com/derek/diplo/compare/v0.1.0-rc10...v0.1.0) (2026-11-30)
 
 
