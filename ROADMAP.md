@@ -46,6 +46,10 @@ How "Flat outside the dips" is measured. Two signs of trouble so far: an upside-
 TIC 30270183, and a young-star search where it rejected 7 of 8 small planted fake planets that the search had
 found. First in this list because it is the change most likely to be costing real planets.
 
+The same release brings the giant-planet gate set (`giant_gates`) up to the v7 flatness rule, which it still
+lacks: in the blind test TTS-0057, 6 of the 8 real planets the flatness check dropped were giant-sized (Transit
+Trials PR #225; Derek agreed, 30 Nov 2026). After 0.3, a fresh blind test on new stars.
+
 ## 0.4: hold-out "missing" fix
 
 The hold-out test (refit with part of the data left out) called 20 of 135 real signals "missing"
