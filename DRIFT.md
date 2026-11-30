@@ -20,6 +20,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 | Since | File | Change | Changes results? | Into TT by |
 | --- | --- | --- | --- | --- |
 | 0.2.0 (branch next-0.2) | `tools/transit/cli.py`, `tools/transit/progress.py`, `tests/test_neutral_report.py`, docs | `diplo` reports are neutral by default (measurements and cutoffs, no tier); `--rules transit-trials` gives today's report and `case.yaml` | no: wording only, every measurement and outcome the same | after the switch, through the pin; Transit Trials' case re-runs then pass `--rules transit-trials` |
+| 0.2.0 (branch next-0.2) | `tools/transit/vetters.py`, `tests/test_quiet_triceratops.py` | the Gaia archive's status page (a whole HTML page during maintenance) no longer reaches the terminal in the TRICERATOPS step | no: display only; an outage is still read from the tool's log and makes the score not measured | after the switch, through the pin |
 | 0.1.0rc1 | `tools/transit/__init__.py` | the version line (DIPLO's release-please number; TT's copy still says 0.1.0rc1) | no | at the switch-over (TT pins DIPLO's version) |
 
 ## Open: in Transit Trials, still to bring into DIPLO

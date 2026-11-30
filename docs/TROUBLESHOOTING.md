@@ -71,6 +71,11 @@ That is TRICERATOPS 1.0.x, which asks the TRILEGAL server (stev.oapd.inaf.it) fo
 server's certificate fails. TRICERATOPS 1.1 uses Gaia instead. `pip show triceratops` should say 1.1 or newer;
 DIPLO 0.1.0rc2 and later require it (and Python 3.13).
 
+### Pages of HTML ("Archive down for maintenance") during the TRICERATOPS step
+That is ESA's Gaia archive answering with its maintenance page, which a library printed to the screen.
+Up to 0.1.x it can appear when ESA's Gaia archive is under maintenance; from 0.2.0 it is hidden. It is only
+noise on the screen: the run goes on, and if the archive really was needed the score says *not measured*.
+
 ### A test says "not measured: an archive the tool needs was down"
 An archive did not answer (ESA's Gaia archive has maintenance windows; NASA's archives are sometimes busy).
 DIPLO already uses the Heidelberg copy of Gaia and NASA's download service as fallbacks. Run `diplo --check`,

@@ -114,9 +114,9 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
     try:
         if int(n_runs) < 1:
             raise ValueError('n_runs must be at least 1')
-        _patch_triceratops()
-        with contextlib.redirect_stdout(io.StringIO()):     # display only: on import astroquery prints the Gaia
-            import triceratops.triceratops as tr          # archive's status page (a whole HTML page in outages)
+        with contextlib.redirect_stdout(io.StringIO()):     # display only: on import astroquery.gaia prints the
+            _patch_triceratops()                          # Gaia archive's status page (a whole HTML page in
+            import triceratops.triceratops as tr          # outages), and _patch_triceratops is its first import
         kw = {}
         if exptime is not None:
             kw['exptime'] = float(exptime)
