@@ -420,7 +420,7 @@ def run(tic, period=None, out=None, config=None, log=print, argv=(), progress=No
             deep, det = pipeline.deep_periodic(tic, V, dcal, run_triceratops='survivors' if fpp else False, L=L, st=st,
                                                progress=progress.done if progress is not None else None)
             sig['details'] = det
-        key, why = tier(cheap, deep, above, dcal, rules)
+        key, why = tier(cheap, deep, above, dcal, rules) if rules else (None, None)   # neutral: no tier at all
         sig.update(tier=key, why=why, checks=cheap + (deep or []), size_earth=_size_earth(V, det))
         tri = next((c for c in (deep or []) if c.test == 'fpp.triceratops'), None)
         if tri is not None and tri.value is not None:

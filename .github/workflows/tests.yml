@@ -96,6 +96,16 @@ jobs:
         run: |
           diplo TIC278139343 --period 6.2016 --quiet --config tests/data/tt-quick.yaml --out out
           python -c "import json,sys; r=json.load(open('out/results.json')); print(r['result'], '-', r.get('why')); sys.exit(r['result'] != 'Ruled out')"
+      - name: The same star with the shipped quick config gives a neutral report with the same measurements and no tier
+        run: |
+          diplo TIC278139343 --period 6.2016 --quiet --config quick --out neutral
+          python - <<'PY'
+          import json, sys
+          a, b = json.load(open('neutral/results.json')), json.load(open('out/results.json'))
+          same = lambda r: [(c['test'], c['outcome'], c.get('value')) for c in r['signals'][0]['checks']]
+          print(a['result'], '-', a.get('why'))
+          sys.exit(0 if a['result'] == 'measured' and 'tier' not in a and same(a) == same(b) else 1)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
