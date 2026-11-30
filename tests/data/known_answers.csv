@@ -2,7 +2,7 @@ tic,period_d,name,kind,expect,why
 259377017,5.66051,TOI-270 c,must_pass,Vetted,confirmed planet; passes every vetting test
 307210830,3.6906764,L 98-59 c,must_pass,Vetted,confirmed planet; grazing dips put its shape test near the cutoff (2.8 sigma vs 3)
 413248763,3.9306,GJ 357 b,must_pass,Weak candidate,confirmed planet; the dip-shape (diluted object) test cannot be measured
-261136679,6.267823,pi Men c,known_miss,Ruled out,confirmed planet; shape test fails at 3.6 sigma: cause under investigation (not its orbit: pi Men c is near-circular)
+261136679,6.267823,pi Men c,must_pass,Weak candidate,confirmed planet; passes the shape test since deep_tests_v8; the dip-on-star test cannot be measured (a very bright star: a planted test dip is not recovered)
 98796344,5.3587635,LTT 1445 A b,known_miss,Ruled out,confirmed planet; LEO-Vetter false-alarm flag (uneven dip strengths)
 257241363,5.5870396,TOI-1718 b,known_miss,Ruled out,confirmed planet; shape test 3.5 sigma and LEO-Vetter FP flag
 410153553,0.4629297,LHS 3844 b,known_miss,not found,confirmed planet below the 0.5-day search floor
