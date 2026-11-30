@@ -84,8 +84,8 @@ install.
 - **A different tier on example 1 or 2:** first check that `diplo --check` is all green and that the data
   downloaded fully (a line in the report says how many sectors were used). Then open an
   [issue](https://github.com/derek/diplo/issues) with the report folder attached.
-- **"not found"** on a star of your own usually means TESS has no SPOC light curves for it. DIPLO reads
-  only those. Some stars were observed only in data DIPLO doesn't read yet.
+- **"not measured: no data"** on a star of your own usually means TESS has no TESS-SPOC full-frame light
+  curves for it (only 2-minute or QLP ones). DIPLO reads only those for now.
 - **"not measured"** on a test means an archive was down or a number was missing. That test can't let a
   signal through. Run the star again later.
 
