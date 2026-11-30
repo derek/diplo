@@ -77,9 +77,10 @@ DIPLO already uses the Heidelberg copy of Gaia and NASA's download service as fa
 then the same command again later: downloads are kept, so a second run is faster.
 
 ### "Not found" for a known signal
-DIPLO reads NASA's SPOC and TESS-SPOC light curves only. A star with only QLP light curves, or a long period
-with fewer than two or three dips in the sectors available, comes out "not found". That is not evidence
-against the signal; the report lists the sectors it could and could not read.
+DIPLO reads TESS-SPOC full-frame light curves only. A star with only 2-minute or QLP light curves comes out
+"not measured: no data", and a long period with fewer than two or three dips in the sectors available comes
+out "not found". Neither is evidence against the signal; the report lists the sectors it could and could not
+read.
 
 ### The tier is lower than a published or hand-checked result
 DIPLO's automatic tier is cautious by design: any test it could not measure caps the tier at Weak candidate,
