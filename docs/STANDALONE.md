@@ -33,7 +33,10 @@ Release candidates release themselves once every automatic check passes. An offi
 later one) is merged by Derek only, after these:
 
 - The full automatic checks pass on its release pull request (installs on Linux, Intel Mac and Apple-silicon
-  Mac; the ruled-out star; Ember with all 20 TRICERATOPS runs).
+  Mac; the ruled-out star; Ember with all 20 TRICERATOPS runs; the ten known answers in
+  `tests/data/known_answers.csv`). Release candidates get only the installs and the ruled-out star on their PR;
+  the Ember run and the known answers run every night on main (`nightly.yml`, Derek, 30 Nov 2026), and a
+  release candidate does not merge while the latest nightly run failed.
 - Testing outside CI: a fresh install and full run on Derek's own computer, and the same stars giving the
   same answers there.
 

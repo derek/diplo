@@ -194,7 +194,10 @@ jobs:
     # release-please pull request for an rc version, merge it and let release-please tag and publish it.
     # Official (non-rc) versions never merge themselves: Derek merges those after the 1.0 checklist
     # (docs/STANDALONE.md "Before 1.0"), which includes testing outside CI.
-    if: ${{ inputs.full_star && startsWith(github.ref_name, 'release-please--') }}
+    # Since 30 Nov 2026 (Derek: "make it nightly now") the slow Ember run and the known answers run nightly on main
+    # (nightly.yml), not on release-candidate PRs; an official version still runs them on its PR. A release
+    # candidate does not merge while the latest nightly run on main failed.
+    if: ${{ always() && startsWith(github.ref_name, 'release-please--') && needs.install.result == 'success' && needs.old-python-refused.result == 'success' && needs.real-star.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.full-star.result) && contains(fromJSON('["success","skipped"]'), needs.known-answers.result) }}
     needs: [install, old-python-refused, real-star, full-star, known-answers]
     runs-on: ubuntu-latest
     permissions:
@@ -212,6 +215,10 @@ jobs:
             *-rc*) ;;
             *) echo "$v is an official release: Derek merges it by hand"; exit 0 ;;
           esac
+          last=$(gh run list --repo "${{ github.repository }}" --workflow nightly.yml --branch main --status completed --limit 1 --json conclusion --jq '.[0].conclusion // "none"')
+          if [ "$last" != "success" ] && [ "$last" != "none" ]; then
+            echo "the latest nightly run on main ended '$last': fix it before a release candidate merges"; exit 1
+          fi
           n=$(gh pr list --repo "${{ github.repository }}" --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number')
           [ -n "$n" ] || { echo "no open release PR"; exit 0; }
           # merge only the commit the checks ran on

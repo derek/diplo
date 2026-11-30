@@ -1,0 +1,23 @@
+# The slow checks, every night on main (Derek, 30 Nov 2026: "make it nightly now"): Ember in full with all 20
+# TRICERATOPS runs, and the ten known answers (tests/data/known_answers.csv), after fresh installs on three
+# kinds of computer. They used to run on every release-candidate PR (about 1.5 hours each time). A release
+# candidate does not merge while the latest nightly run failed (tests.yml, auto-release); an official version
+# still runs all of this on its own release PR.
+name: nightly
+
+on:
+  schedule:
+    - cron: '23 10 * * *'      # 10:23 UTC = 2:23 AM Pacific
+  workflow_dispatch:
+
+permissions:
+  contents: write              # tests.yml's auto-release job asks for these; it is skipped on main
+  pull-requests: write
+  actions: write
+
+jobs:
+  slow-checks:
+    uses: ./.github/workflows/tests.yml
+    with:
+      real_star: true
+      full_star: true

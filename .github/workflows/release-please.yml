@@ -1,6 +1,7 @@
 # Keeps one open "Release x.y.z" pull request with the CHANGELOG written from conventional commits
 # (feat:, fix:, docs:, ...) and the version bumped, and starts the full checks on it (installs on three kinds
-# of computer, two real stars, one of them with all 20 TRICERATOPS runs). A release candidate (x.y.z-rcN)
+# of computer and a real star; an official version also gets Ember with all 20 TRICERATOPS runs and the ten
+# known answers, which for release candidates run nightly on main instead, nightly.yml). A release candidate (x.y.z-rcN)
 # merges itself when they all pass (Derek, 28 Nov 2026); an official version waits for Derek to merge it.
 # Merging the PR is the release:
 # release-please then tags it and publishes the GitHub release, and starts workflow.yml on the new tag,
@@ -34,7 +35,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for b in $(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq '.[].head.ref | select(startswith("release-please--"))'); do
-            gh workflow run tests.yml --repo "${{ github.repository }}" --ref "$b" -f real_star=true -f full_star=true
+            # a release candidate gets the install checks and the real star; the slow Ember run and the known
+            # answers run nightly (nightly.yml, since 30 Nov 2026); an official version gets everything
+            v=$(gh api "repos/${{ github.repository }}/contents/.release-please-manifest.json?ref=$b" --jq '.content' | base64 -d | python3 -c "import json,sys; print(json.load(sys.stdin)['.'])")
+            case "$v" in *-rc*) full=false ;; *) full=true ;; esac
+            gh workflow run tests.yml --repo "${{ github.repository }}" --ref "$b" -f real_star=true -f full_star=$full
           done
       - name: Upload the new release to PyPI (after all checks)
         if: ${{ steps.rp.outputs.release_created }}
