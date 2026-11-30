@@ -1,4 +1,8 @@
-# Pulsating-star fix (DIPLO 0.2; designed and built 30 Nov 2026, deep scorecard still to run)
+# Pulsating-star fix (designed and built 30 Nov 2026; PARKED, not in 0.2)
+
+**Status (30 Nov 2026, Derek's choice):** parked. The pulsator check below showed that the fix does not meet its
+goal on the A/F-star sample, so 0.2 ships without it. The code lives on the branch `park/pulsation-prewhiten`,
+switched off; revisit after the 0.3 flatness work. See "Result of the pulsator check" at the end.
 
 The first science change built in DIPLO itself. One change, measured with the deep scorecard; nothing may get
 worse.
@@ -85,3 +89,32 @@ change does not ship in 0.2 and a new design goes to Derek.
 
 ## Out of scope
 Heartbeat-shaped searches, Kepler data, and changing the flatness test itself (that is 0.3).
+
+## Result of the pulsator check (30 Nov 2026)
+
+96 A and F stars (every star of TTS-0078 and TTS-0082 with a light curve), each searched right way up and upside
+down, with v7 (no pre-whitening) and v8 (pre-whitening), and one planted fake planet per star (the same fakes for
+both). Script: `scripts/pulsation_check.py` on the parked branch. Ranges are 95% Wilson intervals.
+
+| | v7 | v8 |
+|---|---|---|
+| Stars with waves removed | 0/96 | 92/96 |
+| Coherent cutoff from the upside-down run | 14.86 (the frozen floor) | 17.49 |
+| Strongest upside-down signal | SDE 4547 | SDE 157 |
+| Upside-down signals failing only "flat outside the dips" | 61 on 33 stars | 66 on 32 stars |
+| Fakes found above the cutoff | 51/96 (43-63%) | 57/96 (49-69%) |
+| Fakes found and passing every gate | 32/96 (25-43%) | 32/96 (25-43%) |
+
+Same fakes, paired: v8 found 7 that v7 missed and missed 1 that v7 found (not significant, p about 0.07).
+
+**Why it does not meet its goal.** On this sample the cutoff is not pushed up under v7: the v7 flatness rule
+(Transit Trials PR #250) already holds the pulsators' upside-down signals back. With pre-whitening one upside-down
+signal passes every other gate and sets the cutoff to 17.49: TIC 219898822 at 0.648 d, a leftover of the star's
+strongest wave at 0.659 d. The two are closer than one 27-day stretch can separate (1.5/27 c/d), so the
+per-stretch fit cannot remove it, and its flatness score was 2.87 against the limit of 3. This is a pattern, not a
+one-off: about 60 upside-down signals on a third of the stars are stopped only by the flatness test, under both
+versions. Pre-whitening makes them far weaker but does not remove the need for that backstop.
+
+Not checked here: the doubly eclipsing (TTS-0086) and heartbeat-star samples, where the original cutoff jumps were
+largest. Ideas for a revisit (decided before any new numbers are seen): fitting waves across a whole season or
+the whole span so close rhythms separate; running the check again after the 0.3 flatness change.

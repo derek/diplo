@@ -1,0 +1,60 @@
+{
+ "v7": {
+  "stars": 96,
+  "stars_with_waves_removed": 0,
+  "cutoffs": {
+   "semi": 12.0,
+   "coherent": 14.86
+  },
+  "null_signals_passing_other_gates": 0,
+  "real_signals_above_cut": 285,
+  "real_signals_passing_every_gate": 1,
+  "real_passing": [
+   {
+    "tic": 229762720,
+    "P": 0.7054266094346064,
+    "sde": 15.143418079517833
+   }
+  ],
+  "fakes": 96,
+  "fakes_found": 51,
+  "fakes_found_and_passing": 32,
+  "fakes_found_by_size": {
+   "1-2 Re": "13/39",
+   "2-4 Re": "23/39",
+   "4-6 Re": "15/18"
+  },
+  "fakes_passing_by_size": {
+   "1-2 Re": "8/39",
+   "2-4 Re": "11/39",
+   "4-6 Re": "13/18"
+  },
+  "errors": 0
+ },
+ "v8": {
+  "stars": 96,
+  "stars_with_waves_removed": 92,
+  "cutoffs": {
+   "semi": 12.0,
+   "coherent": 17.48782634667565
+  },
+  "null_signals_passing_other_gates": 1,
+  "real_signals_above_cut": 201,
+  "real_signals_passing_every_gate": 0,
+  "real_passing": [],
+  "fakes": 96,
+  "fakes_found": 57,
+  "fakes_found_and_passing": 32,
+  "fakes_found_by_size": {
+   "1-2 Re": "14/39",
+   "2-4 Re": "27/39",
+   "4-6 Re": "16/18"
+  },
+  "fakes_passing_by_size": {
+   "1-2 Re": "9/39",
+   "2-4 Re": "10/39",
+   "4-6 Re": "13/18"
+  },
+  "errors": 0
+ }
+}

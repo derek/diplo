@@ -1,0 +1,32 @@
+# Periodic-transit triage gates, version 8: v7 plus pre-whitening of pulsating stars before the search.
+# FROZEN once registered. Never edit; add v9 instead.
+name: periodic_gates
+version: 8
+status: "proposed for DIPLO 0.2 (30 Nov 2026); registered only once the deep scorecard shows nothing worse. v7 stays the record for searches run before."
+sample: same as v7 (G0_stat cutoffs unchanged; every search still sets its own cutoff from its own upside-down run)
+motivated_by:
+  - "Three hunts where pulsating stars set the upside-down cutoffs or failed the flatness gate: TTS-0078 (A/F stars: 39 of 68 new signals and 7 of 9 found-but-rejected fakes failed G1_oot), TTS-0086 (doubly eclipsing, north: cutoffs 412.9 / 171.9 set by pulsators, planted 0.3% second pairs found 2/15 vs 11/15 in the south), heartbeat stars (pulsating A/F stars raised the own-null cutoff to SDE 470-1280). No single star chose any setting below; design in DIPLO docs/PULSATION.md."
+changes_from_v7:
+  - "New `prewhiten:` block (light-curve cleaning, not a gate): periodic.prep removes a star's steady waves (sine waves, 0.33-48 cycles/day) in each 27-day stretch, strongest first, while the strongest stands at least 4 times above the mean amplitude within 1 c/d of it, up to 20 waves; a wave whose fold is a narrow dip or bump is never removed (shape guard) and stops that stretch. Same steps on the upside-down copy (the flux is flipped first). Settings chosen before any result: S/N 4 is the usual rule of thumb in pulsation work (Breger et al. 1993)."
+  - "Every gate and cutoff unchanged, including the null-derived G0_stat."
+prewhiten: {snr: 4.0, fmin: 0.3333333333333333, fmax: 48.0, nmax: 20, chunk: 27.0, noise_window: 2.0}
+known_object_match:
+  max_n_m: 10
+  tolerance: 0.003
+gates:
+  - {id: G0_stat,   label: "G0 search statistic above null", field: sde,   op: ">",  cut_by: {key: search_mode, cuts: {semi: 12.0, coherent: 14.86}}}
+  - {id: G0b_known, label: "G0b not TOI/CTOI/known planet"}
+  - {id: G0b_tce,   label: "G0b not SPOC TCE"}
+  - {id: G1_depth,  label: "G1 depth>0",                 field: depth,          op: ">",  cut: 0}
+  - {id: G1_snr,    label: "G1 SNR>7",                   field: snr,            op: ">",  cut: 7}
+  - {id: G1_oe,     label: "G1 odd-even<3sig (scatter errors)", field: oe_sig_scatter, op: "<", cut: 3}
+  - {id: G1_sec,    label: "G1 secondary<3sig",          field: sec_sig,        op: "<",  cut: 3}
+  - {id: G1_oot,    label: "G1 OOT chi2<3 (or red<3 and leftovers <3% of dip)", field: oot_chi2, op: "<", cut: 3, rel_cut: 0.03}
+  - {id: G1_rot,    label: "G1 not rotation",            rot_tolerance: 0.01, rot_min_power: 0.05}
+  - {id: G1_echo,   label: "G1 not a starspot echo (n x or 1/n x spin)", multiples: [3, 25], fractions: [3, 4], tolerance: 0.0005, min_power: 0.05}
+  - {id: G1_single, label: "G1 no single event>max(30%,1.5/N)", field: max_ev_frac, op: "<",  cut: 0.3, cut_per_transit: 1.5}
+  - {id: G1b_consistency, label: "G1b median/mean transit depth>0.5", field: depth_med_over_mean, op: ">", cut: 0.5}
+  - {id: G1_seasons,label: "G1 >=2 seasons, each SNR>2", min_seasons: 2, cut: 2}
+  - {id: G2_ntr,    label: "G2 >=3 transits",            field: ntr,            op: ">=", cut: 3}
+  - {id: G3_size,   label: "G3 Rp<8 Re",                 field: rp_re,          op: "<",  cut: 8}
+  - {id: G4_dur,    label: "G4 duration ratio 0.25-2",   field: dur_ratio,      op: "between", cut: [0.25, 2.0]}
