@@ -6,6 +6,21 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.1.0-rc5](https://github.com/derek/diplo/compare/v0.1.0-rc4...v0.1.0-rc5) (2026-11-29)
+
+
+### Fixed
+
+* the dip-shape fit gives the same numbers every run; catch up with Transit Trials (pixel exclusion, Gaia DR4 lookup); examples use Ember ([4f213e2](https://github.com/derek/diplo/commit/4f213e24f11c6694991c21a6379fa6c7a9f770f5))
+
+
+### Documentation
+
+* 1.0 waits for professional review, not only for passing checks ([3a3caa9](https://github.com/derek/diplo/commit/3a3caa938d8fbaa68136d4059c62674efd7db5a0))
+* examples use TOI-270 (a known planet system) and a Sun-like star with no known planet ([de4a108](https://github.com/derek/diplo/commit/de4a108cdc021fe6c742a7b2f2a104cc2094e99e))
+* plan diplo timing and a read-only AAVSO step for older eclipse times ([01a8e57](https://github.com/derek/diplo/commit/01a8e573c86708e5ce44bdcec2779d65d9361bb0))
+* restore the opening of the README's first sentence ([bf72c87](https://github.com/derek/diplo/commit/bf72c8768e5619a20f5dbf3df40f17d1a790312f))
+
 ## [0.1.0-rc4](https://github.com/derek/diplo/compare/v0.1.0-rc3...v0.1.0-rc4) (2026-11-29)
 
 

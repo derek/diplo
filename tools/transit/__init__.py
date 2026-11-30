@@ -25,4 +25,4 @@ Rules built in (see AGENTS.md):
 - missing data, NaN, empty input or an outage is 'unmeasured', and unmeasured never passes;
 - cutoffs are never written in code; they come from frozen files in calibration/.
 """
-__version__ = '0.1.0-rc4'  # x-release-please-version (PEP 440 reads it as 0.1.0rc3)
+__version__ = '0.1.0-rc5'  # x-release-please-version (PEP 440 reads it as 0.1.0rc3)
