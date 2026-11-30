@@ -1,0 +1,8 @@
+# The Transit Trials project's quick config (a copy for DIPLO's tests and checks; the one true copy will live in
+# derek/transit-trials): DIPLO's quick run, judged by the project's rules (gauntlet.yaml, next to this file).
+format: 1
+name: transit-trials-quick
+version: 1
+extends: quick@1
+rules: gauntlet.yaml
+reporters: [plain-english, json, case-yaml]

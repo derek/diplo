@@ -1,0 +1,8 @@
+# The Transit Trials project's full config (a copy for DIPLO's tests and checks; the one true copy will live in
+# derek/transit-trials): DIPLO's full run, judged by the project's rules (gauntlet.yaml, next to this file).
+format: 1
+name: transit-trials-full
+version: 1
+extends: full@1
+rules: gauntlet.yaml
+reporters: [plain-english, json, case-yaml]

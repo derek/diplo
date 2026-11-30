@@ -48,7 +48,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip build
           python -m build --wheel
-          python -m pip install dist/*.whl pytest
+          python -m pip install "$(ls dist/*.whl)[leo]" pytest   # as users are told to install it; a run with deep tests needs LEO-Vetter (0.2)
       - name: diplo-setup (TRICERATOPS must import)
         run: |
           diplo-setup | tee setup.log
@@ -59,8 +59,10 @@ jobs:
           python -m pytest -q tests
       - name: The command starts
         run: diplo --help
-      - name: diplo --check (imports, folders, every archive reachable)
-        run: diplo --check
+      - name: diplo check (imports, folders, every archive reachable), for the default config and for quick
+        run: |
+          diplo check
+          diplo check --config quick
 
   old-python-refused:
     runs-on: ubuntu-latest
@@ -90,12 +92,22 @@ jobs:
         run: |
           python -m pip install --upgrade pip build
           python -m build --wheel
-          python -m pip install dist/*.whl
+          python -m pip install "$(ls dist/*.whl)[leo]"
           diplo-setup
       - name: TIC 278139343 at 6.2016 days must come out Ruled out (the project's hand-checked answer)
         run: |
-          diplo TIC278139343 --period 6.2016 --quick --quiet --out out
+          diplo TIC278139343 --period 6.2016 --quiet --config tests/data/tt-quick.yaml --out out
           python -c "import json,sys; r=json.load(open('out/results.json')); print(r['result'], '-', r.get('why')); sys.exit(r['result'] != 'Ruled out')"
+      - name: The same star with the shipped quick config gives a neutral report with the same measurements and no tier
+        run: |
+          diplo TIC278139343 --period 6.2016 --quiet --config quick --out neutral
+          python - <<'PY'
+          import json, sys
+          a, b = json.load(open('neutral/results.json')), json.load(open('out/results.json'))
+          same = lambda r: [(c['test'], c['outcome'], c.get('value')) for c in r['signals'][0]['checks']]
+          print(a['result'], '-', a.get('why'))
+          sys.exit(0 if a['result'] == 'measured' and 'tier' not in a and same(a) == same(b) else 1)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -123,7 +135,7 @@ jobs:
           diplo-setup
       - name: Ember in full must come out Weak candidate with TRICERATOPS measured
         run: |
-          diplo TIC38699429 --quiet --out ember
+          diplo TIC38699429 --quiet --config tests/data/tt-full.yaml --out ember
           python - <<'PY'
           import json, sys
           r = json.load(open('ember/results.json'))
@@ -168,11 +180,11 @@ jobs:
       - name: Known answer ${{ matrix.row }}
         run: |
           python - <<'PY'
-          import csv, json, subprocess, sys
+          import csv, json, os, subprocess, sys
           rows = list(csv.DictReader(open('tests/data/known_answers.csv')))
           assert len(rows) == 10, 'update the matrix in tests.yml to match tests/data/known_answers.csv'
           r = rows[${{ matrix.row }}]
-          cmd = ['diplo', 'TIC' + r['tic'], '--quick', '--quiet', '--out', 'ka']
+          cmd = ['diplo', 'TIC' + r['tic'], '--quiet', '--config', os.path.abspath('tests/data/tt-quick.yaml'), '--out', 'ka']
           if r['period_d']:
               cmd += ['--period', r['period_d']]
           print(' '.join(cmd)); subprocess.run(cmd, cwd='/tmp')

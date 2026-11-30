@@ -9,7 +9,7 @@ install it and run it on their own computer. Its home is [github.com/derek/diplo
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Installable package; frozen cutoff files shipped inside it; version stamp without git | done |
-| 2 | One command, `diplo`: give it a TIC (and optionally a period), get a folder with an automatic tier, a test table, a TRICERATOPS score, plots, `case.yaml` and a plain report | done |
+| 2 | One command, `diplo`: give it a TIC (and optionally a period), get a folder with a plain report of every measurement against its frozen cutoff, a test table, a TRICERATOPS score, plots and results.json; a config (`--config`, [CONFIG.md](CONFIG.md)) chooses the steps, a rule file for a tier and the reports (0.2) | done |
 | 3 | Slow real-star scorecard for steps 1 and 2 | done: identical to the in-repo toolkit on every line (29 Nov) |
 | 4 | Downloads kept in a folder on the user's own computer (first version in 0.1.0rc1); one copy of the data-cache code; the project's verdicts table optional | done (0.1.0rc8: one copy of the download code; `diplo` never writes the project's verdicts table) |
 | 5 | Guide for newcomers, a worked example with its expected answer, a fresh-install test | guide written ([GUIDE.md](GUIDE.md), 29 Nov); fresh-install test = the install checks |
@@ -28,6 +28,8 @@ Version numbers (Derek, 29 Nov 2026): release candidates 0.1.0-rcN until DIPLO m
 toolkit; then **0.1.0**, the first non-RC version and the one Transit Trials switches to (merged by Derek after
 testing on his Mac, like every non-RC release); then 0.2, 0.3, ... as new commands land; **1.0** only after
 professional review.
+
+What each release will hold: [ROADMAP.md](../ROADMAP.md).
 
 Release candidates release themselves once every automatic check passes. An official version (1.0 and every
 later one) is merged by Derek only, after these:
@@ -53,9 +55,9 @@ later one) is merged by Derek only, after these:
 ```bash
 pip install --pre "diplo[leo]"         # Python 3.13 or newer
 diplo-setup                     # once: makes TRICERATOPS's pytransit import under numpy 2
-diplo --check                   # is this computer ready? (about 30 seconds; runs no tests)
-diplo TIC259377017             # search a star, test its strongest signal, write diplo-TIC259377017/
-diplo TIC278139343 --period 6.2016 --quick   # test a known signal; --quick skips TRICERATOPS
+diplo check                   # is this computer ready? (about 30 seconds; runs no tests)
+diplo TIC259377017             # search a star, test its strongest signal, write diplo-TIC259377017/ (config full)
+diplo TIC278139343 --period 6.2016 --config quick   # test a known signal; the quick config skips TRICERATOPS
 ```
 
 DIPLO needs Python 3.13 or newer: below 3.13, TRICERATOPS 1.1 requires numpy 1, so pip would fall back to
@@ -71,7 +73,7 @@ the same fix the project's own runs use. Without it the false-positive test is *
 Downloads are kept in `~/.cache/diplo` and `~/.cache/lccache` (set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them).
 
 Known limits: it reads NASA's SPOC and TESS-SPOC light curves only (a star with only QLP light curves comes
-out "not found"), and the automatic tier can sit below a hand-checked tier.
+out "not found"), and a tier from a rule file can sit below a hand-checked tier.
 
 ## What is in the package
 
@@ -86,5 +88,6 @@ folder. Nothing is sent anywhere: results stay on the user's computer.
 ## Rules that still apply
 
 Results are candidates, never planets, and nothing is called "validated". An outage, missing value or
-empty input is *not measured*, never a pass. The tier words are those of the project's
+empty input is *not measured*, never a pass, whatever a config or rule file says. DIPLO gives no tier by default;
+the Transit Trials rules (its `rules/gauntlet.yaml`) use the project's
 [tier ladder](https://github.com/derek/transit-trials/blob/main/docs/PROCESS_GUIDE.md#tier-ladder-27-nov-2026).

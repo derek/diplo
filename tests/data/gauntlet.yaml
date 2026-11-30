@@ -1,0 +1,51 @@
+# The gauntlet: the Transit Trials project's rules for turning DIPLO's measurements into a tier
+# (named by `rules:` in a config; proposed in the DIPLO plan, 28 Nov 2026). The one true copy lives in
+# derek/transit-trials (rules/gauntlet.yaml); this copy is for DIPLO's own tests and checks.
+#
+# Write your own: copy this file, change it, and name it in your config (`rules: my-rules.yaml`).
+# Rules only read the measurements; they can never move a cutoff or change a measurement.
+# Every report records which rules made its tier: name, version and a fingerprint of this file.
+name: gauntlet
+version: 1
+description: >-
+  Cautious. One failed test that can rule a signal out rules it out; a test that could not be measured caps
+  the tier at Weak candidate; a Strong candidate also needs a false-positive score under the frozen line.
+
+# The tiers, best first. counts_as_pass: a tier that says "passed". DIPLO never gives such a tier while a test
+#   that could rule the signal out was not measured, or the deep tests did not run, whatever the rules say.
+# outcome: the colour of the result (pass, unmeasured or fail). site_verdict: the Transit Trials website's word
+#   (only these rules write case.yaml for that site; leave it out in your own rules).
+tiers:
+  strong:      {name: Strong candidate,   counts_as_pass: true,  outcome: pass,       site_verdict: strong}
+  vetted:      {name: Vetted,             counts_as_pass: true,  outcome: pass,       site_verdict: survives}
+  weak:        {name: Weak candidate,     counts_as_pass: false, outcome: unmeasured, site_verdict: weak}
+  unconfirmed: {name: Unconfirmed signal, counts_as_pass: false, outcome: unmeasured, site_verdict: lead}
+  ruled_out:   {name: Ruled out,          counts_as_pass: false, outcome: fail,       site_verdict: convicted}
+
+# Checked from the top; the first rule whose `when` is true gives the tier, and `why` is its one-line reason.
+# `when` can use these measurements (names in {braces} in `why` print the list of tests, or the number):
+#   quick_failed          quick tests that came out outside their cutoff (not counting the search strength)
+#   quick_unmeasured      quick tests that could not be measured
+#   below_noise_cutoff    the dip is not stronger than this star's upside-down (noise) cutoff
+#   deep_run              the deep tests ran
+#   deep_ruled_out        a deep test that can rule a signal out came out outside its cutoff
+#   deep_failed           those deep tests;  deep_why: their own reasons
+#   deep_unmeasured       deep tests that can rule a signal out but could not be measured
+#   deep_unmeasured_share the share of those deep tests not measured (0 to 1)
+#   fpp_measured          the TRICERATOPS false-positive score was computed
+#   fpp, fpp_runs         the mean score (0 to 1) and how many runs it is the mean of
+#   fpp_line              the frozen line for that score (in the cutoff file)
+#   fpp_pct, fpp_line_pct the same two, in percent
+# and `and`, `or`, `not`, numbers, comparisons (< <= > >= == !=) and `true`.
+rules:
+  - {tier: ruled_out,   when: quick_failed,                                       why: "it failed {quick_failed}"}
+  - {tier: ruled_out,   when: deep_ruled_out and deep_failed,                     why: "it failed {deep_failed} (details in the table below)"}
+  - {tier: ruled_out,   when: deep_ruled_out,                                     why: "{deep_why}"}
+  - {tier: unconfirmed, when: below_noise_cutoff,                                 why: "the dip is not stronger than what this star's upside-down light curve produces by chance"}
+  - {tier: unconfirmed, when: quick_unmeasured,                                   why: "some quick tests could not be measured: {quick_unmeasured}"}
+  - {tier: unconfirmed, when: not deep_run,                                       why: "deep tests not run"}
+  - {tier: unconfirmed, when: deep_unmeasured_share > 0.5,                        why: "most deep tests could not be measured: {deep_unmeasured}"}
+  - {tier: weak,        when: deep_unmeasured,                                    why: "nothing failed, but these could not be measured: {deep_unmeasured}"}
+  - {tier: vetted,      when: not fpp_measured,                                   why: "passed every vetting test; false-positive score not computed"}
+  - {tier: strong,      when: fpp_runs >= 5 and fpp < fpp_line,                   why: "passed every vetting test, and the false-positive score ({fpp_pct:.2g}%) is under {fpp_line_pct:g}%"}
+  - {tier: vetted,      when: true,                                               why: "passed every vetting test; the false-positive score ({fpp_pct:.2g}%) is not under {fpp_line_pct:g}%"}

@@ -22,7 +22,7 @@ run it on their own computer.
 python3.13 -m venv diplo-env && source diplo-env/bin/activate   # needs Python 3.13 or newer
 pip install --pre "diplo[leo]"  # about 1 GB of scientific packages; [leo] adds LEO-Vetter (without it, that test is not measured)
 diplo-setup                     # one-time fix for TRICERATOPS's pytransit on numpy 2
-diplo --check                   # is this computer ready? (about 30 seconds; runs no tests)
+diplo check                   # is this computer ready? (about 30 seconds; runs no tests)
 ```
 
 Python 3.13 is needed because TRICERATOPS 1.1 (the version that no longer contacts the TRILEGAL server, whose
@@ -51,18 +51,34 @@ A Sun-like star with no known planet: nothing passes
 diplo TIC229738635
 ```
 
+Skip TRICERATOPS, the slowest test: minutes instead of up to an hour
+```
+diplo TIC259377017 --config quick
+```
+
+A config file of your own ([docs/CONFIG.md](docs/CONFIG.md)): here the Transit Trials rules add a tier (Vetted)
+```
+diplo TIC259377017 --config tt-quick.yaml
+```
+
 More information can be found in [docs/GUIDE.md](docs/GUIDE.md).
 
 The tool will generate a folder per star with:
 
-- an **automatic tier**: Strong candidate, Vetted, Weak candidate, Unconfirmed signal or Ruled out, with one
-  line saying why;
+- a **summary of the measurements**: how many tests came out within their cutoffs, which came out outside,
+  and which could not be measured. DIPLO does not give a verdict by default. A config (`--config`, see
+  [docs/CONFIG.md](docs/CONFIG.md)) says which steps run, which frozen cutoff files they use and how the result is
+  reported; one that names a rule file also gives that file's tier with one line saying why. The Transit Trials project's rules,
+  [gauntlet.yaml](https://github.com/derek/transit-trials/blob/main/rules/gauntlet.yaml), give Strong candidate,
+  Vetted, Weak candidate, Unconfirmed signal or Ruled out; copy it to write your own. Rules only read the
+  measurements, and something not measured never counts as a pass, whatever a rule file says;
 - the **signal**: period, dip depth and length, estimated size in Earth radii;
-- a **test table**: each vetting test marked pass, caveat, fail or not measured, with its reason;
+- a **test table**: each vetting test with its value, its cutoff and whether it came out within it, outside it or not measured, with its reason;
 - a **false-positive score** from [TRICERATOPS](https://github.com/stevengiacalone/triceratops) (mean and range
   of repeated runs);
 - **plots**: the folded dip, odd against even dips, and which star in the image dims;
-- `REPORT.md`, `case.yaml`, `results.json` and `provenance.json` (exactly which code, data and cutoffs made it).
+- `REPORT.md`, `results.json` and `provenance.json` (exactly which code, config, data and cutoffs made it), and
+  `case.yaml` for the Transit Trials website when the config asks for it.
 
 ## Can I use this for actual science?
 

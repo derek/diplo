@@ -1,10 +1,10 @@
 # Troubleshooting
 
-Start with `diplo --check`. In about 30 seconds it checks Python, the compiled parts, the download folders and
+Start with `diplo check`. In about 30 seconds it checks Python, the compiled parts, the download folders and
 every archive DIPLO uses, and says what each failure would mean for a run. A problem it finds is never a result
 about a star: the affected tests come out *not measured*, which never counts as a pass.
 
-When asking for help, paste the output of `diplo --check` and the exact command you ran.
+When asking for help, paste the output of `diplo check` and the exact command you ran.
 
 ## Installing
 
@@ -71,7 +71,7 @@ is *not measured*.
 
 ## Running
 
-### `diplo --check` shows a yellow line for VizieR or HEASARC
+### `diplo check` shows a yellow line for VizieR or HEASARC
 
 Those two catalogues feed only information-only tests. When one is slow or down, the check warns in yellow
 and still ends with "Ready" (before 0.1.0rc7 it ended "Not ready" and failed). Nothing to fix on your side;
@@ -82,9 +82,14 @@ That is TRICERATOPS 1.0.x, which asks the TRILEGAL server (stev.oapd.inaf.it) fo
 server's certificate fails. TRICERATOPS 1.1 uses Gaia instead. `pip show triceratops` should say 1.1 or newer;
 DIPLO 0.1.0rc2 and later require it (and Python 3.13).
 
+### Pages of HTML ("Archive down for maintenance") during the TRICERATOPS step
+That is ESA's Gaia archive answering with its maintenance page, which a library printed to the screen.
+Up to 0.1.x it can appear when ESA's Gaia archive is under maintenance; from 0.2.0 it is hidden. It is only
+noise on the screen: the run goes on, and if the archive really was needed the score says *not measured*.
+
 ### A test says "not measured: an archive the tool needs was down"
 An archive did not answer (ESA's Gaia archive has maintenance windows; NASA's archives are sometimes busy).
-DIPLO already uses the Heidelberg copy of Gaia and NASA's download service as fallbacks. Run `diplo --check`,
+DIPLO already uses the Heidelberg copy of Gaia and NASA's download service as fallbacks. Run `diplo check`,
 then the same command again later: downloads are kept, so a second run is faster.
 
 ### "Not found" for a known signal
@@ -93,8 +98,36 @@ DIPLO reads TESS-SPOC full-frame light curves only. A star with only 2-minute or
 out "not found". Neither is evidence against the signal; the report lists the sectors it could and could not
 read.
 
+### "Not started: this computer is missing something the ... config needs" (0.2.0 and later)
+Every run first checks, in about a second and without the internet, that this computer has what its config
+needs: LEO-Vetter for the deep tests, `diplo-setup` having been run for TRICERATOPS, a download folder that can
+be written. If not, it stops before downloading anything and lists what to fix. `diplo check --config <name>`
+gives the full check, archives included.
+
+### `--check` gives "unrecognized arguments" (0.2.0 and later)
+It is a command now: `diplo check`, or `diplo check --config quick` to check for that config.
+
+### `--quick` or `--rules` gives "unrecognized arguments" (0.2.0 and later)
+Since 0.2.0 one option, `--config`, describes a run ([CONFIG.md](CONFIG.md)). Use `--config quick` instead of
+`--quick`. Instead of `--rules my-rules.yaml`, write a small config that names the rule file:
+
+```
+format: 1
+name: mine
+version: 1
+extends: quick@1
+rules: my-rules.yaml
+```
+
+and run `diplo TIC... --config mine.yaml`.
+
+### The report gives no tier (0.2.0 and later)
+That is the default: DIPLO reports what it measured against each frozen cutoff and gives no verdict. A tier
+comes only from a rule file named in the config (`rules:`).
+
 ### The tier is lower than a published or hand-checked result
-DIPLO's automatic tier is cautious by design: any test it could not measure caps the tier at Weak candidate,
+The tier comes from the rule file the config names (`rules:`). The Transit Trials project's rules (gauntlet.yaml) are
+cautious by design: any test it could not measure caps the tier at Weak candidate,
 and a signal not clearly stronger than this star's upside-down light curve is at most an Unconfirmed signal.
 A hand check can measure things DIPLO cannot yet (for example the dip-shape test on light curves with
 2-minute data).
@@ -102,7 +135,7 @@ A hand check can measure things DIPLO cannot yet (for example the dip-shape test
 ### It seems stuck
 Some steps are slow: the pixel test downloads TESS image cut-outs for every sector (several minutes the first
 time) and TRICERATOPS runs several times. The bar at the bottom shows the step running and how long it has
-taken. `--quick` skips TRICERATOPS.
+taken. `--config quick` skips TRICERATOPS.
 
 ### Where do downloads go? Can I move them?
 `~/.cache/diplo` and `~/.cache/lccache`. Set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them. Deleting them is

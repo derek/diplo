@@ -24,12 +24,16 @@ The version Transit Trials switches to ([checklist](https://github.com/derek/tra
 
 - **Neutral reports by default.** A report says what was measured and against which frozen cutoff: within the
   cutoff, outside it, or not measured. It gives no verdict.
-- **Rule files.** `--rules my-rules.yaml` adds a tier from a rule file anyone can write. DIPLO ships no rules
+- **Configs** (`--config`, [docs/CONFIG.md](docs/CONFIG.md)). One file describes a whole run: which steps run,
+  which frozen cutoff files they use (by name, never numbers), which rules give a tier and which reports are
+  written. DIPLO ships `quick` and `full`; configs are versioned and every result records the config's
+  fingerprint. `--quick` and `--rules` are gone.
+- **Rule files.** A config's `rules:` names a rule file that anyone can write. DIPLO ships no rules
   of its own. The Transit Trials tier ladder (Strong candidate, Vetted, Weak candidate, Unconfirmed signal,
   Ruled out) becomes Transit Trials' own file, `rules/gauntlet.yaml`, frozen there like a cutoff file, so a
   change to it needs no new DIPLO version but still gets the deep scorecard. Rules only read the measurements,
   and something not measured never counts as a pass, whatever a rule file says. No measurement changes, so
-  Transit Trials keeps identical results by passing `--rules rules/gauntlet.yaml`.
+  Transit Trials keeps identical results with its own config, which names `rules/gauntlet.yaml`.
 - **Pulsating-star fix.** Pulsating stars push the noise cutoff up and hide real signals (seen in two
   searches). It is the first science change built in DIPLO itself.
 

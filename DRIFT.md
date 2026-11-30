@@ -1,4 +1,11 @@
-# DRIFT: where DIPLO and the Transit Trials toolkit differ
+# DRIFT: where DIPLO and the Transit Trials toolkit differed (closed 30 Nov 2026)
+
+**Closed.** On 30 Nov 2026 Transit Trials switched to DIPLO 0.1.0
+([PR #291](https://github.com/derek/transit-trials/pull/291)) and removed its own copy of the toolkit, so there is
+nothing left to drift from. This file is kept as the record of how the two were joined. From now on Transit
+Trials moves its pin to a newer DIPLO through a testing-flow pull request there (deep scorecard, nothing worse),
+after its DIPLO upgrade check (workflow `DIPLO case re-runs`) shows, case by case, what the new version changes.
+The rows still under "Open: in DIPLO" below are the 0.2 changes; they reach Transit Trials with that pin move.
 
 DIPLO is a copy of the Transit Trials toolkit (`tools/transit`, `tools/gates.py`, `tools/vetting_gates.py`,
 `tools/lccache.py`, `calibration/`). While the 0.x release candidates are tested, both sides change:
@@ -19,6 +26,9 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 | Since | File | Change | Changes results? | Into TT by |
 | --- | --- | --- | --- | --- |
+| 0.2.0 (branch next-0.2) | `tools/transit/cli.py`, `tools/transit/progress.py`, `tests/test_neutral_report.py`, docs | `diplo` reports are neutral by default (measurements and cutoffs, no tier); `--rules <file>` gives a tier from a rule file (`tools/transit/ruleset.py`); the tier code moves out of `cli.py` into Transit Trials' own rule file `rules/gauntlet.yaml` (DIPLO keeps a copy for its tests, `tests/data/gauntlet.yaml`; `tests/test_rules.py` shows it gives exactly the old tier and reason on 20,000 planted cases). The running "so far" line counts results instead of naming a tier | no: wording only, every measurement, outcome and (with gauntlet.yaml) tier the same | after the switch, through the pin. Transit Trials adds `rules/gauntlet.yaml` as a frozen file (registered with `tools/frozen.py`; any edit is a judging change with the deep scorecard), and its runs and case re-runs pass `--rules rules/gauntlet.yaml` |
+| 0.2.0 (branch next-0.2) | `tools/transit/vetters.py`, `tests/test_quiet_triceratops.py` | the Gaia archive's status page (a whole HTML page during maintenance) no longer reaches the terminal in the TRICERATOPS step | no: display only; an outage is still read from the tool's log and makes the score not measured | after the switch, through the pin |
+| 0.2.0 (branch next-0.2) | `tools/transit/config.py`, `tools/transit/configs/quick_v1.yaml`, `full_v1.yaml`, `cli.py`, `tests/test_config.py`, docs | `--config` describes a run (steps, frozen cutoff files by name, rules, reporters; docs/CONFIG.md); `--quick` and `--rules` are gone (`--config quick`; `rules:` in a config). `diplo --check` became `diplo check [--config ...]` (`selftest.py`, `fix_pytransit.py` can count without writing), and every run first runs its fast local part (`tests/test_preflight.py`). The shipped configs name the same cutoff files as 0.1 (periodic_gates_v7, deep_tests_v8) | no: `quick` and `full` run exactly what `--quick` and the default run did | after the switch, through the pin. Transit Trials keeps its own configs (copies: `tests/data/tt-quick.yaml`, `tt-full.yaml`), and its runs pass `--config` |
 | 0.1.0rc1 | `tools/transit/__init__.py` | the version line (DIPLO's release-please number; TT's copy still says 0.1.0rc1) | no | at the switch-over (TT pins DIPLO's version) |
 
 ## Open: in Transit Trials, still to bring into DIPLO
