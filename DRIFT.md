@@ -31,6 +31,7 @@ Last common point: DIPLO 0.1.0rc1 (`6e8ba18`) = Transit Trials branch `claude/pr
 
 - `.github/workflows/tests.yml`: fresh installs on Linux, Intel Mac and Apple-silicon Mac; a real star before each PyPI upload.
 - `.github/workflows/workflow.yml`: PyPI publishing.
+- `.github/workflows/nightly.yml`: the slow Ember run and the known answers, nightly on main (since 30 Nov 2026).
 - `tests/test_gaia_dr4_lookup.py` and `tests/test_triceratops_pixel_exclusion.py` read the installed package's `lccache` and frozen files (DIPLO runs its tests against the installed package; Transit Trials' copies read the repo folders).
 - `scripts/drift.py`, this file, `assets/`, `README.md`, `CITATION.cff`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `docs/TROUBLESHOOTING.md`, `.github/ISSUE_TEMPLATE/`.
 
