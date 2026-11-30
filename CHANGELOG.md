@@ -6,6 +6,20 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.1.0-rc6](https://github.com/derek/diplo/compare/v0.1.0-rc5...v0.1.0-rc6) (2026-11-30)
+
+
+### Fixed
+
+* the flatness test no longer rules out strong real signals (Transit Trials periodic_gates_v7); notch cleaning for strongly variable stars ([ad24dd5](https://github.com/derek/diplo/commit/ad24dd5ddf41cc1c865c606c02a20b4d834ea14b))
+
+
+### Documentation
+
+* a first-runs guide with two stars whose answers are known (TOI-270 and a Sun-like star with no known planet) ([ad24dd5](https://github.com/derek/diplo/commit/ad24dd5ddf41cc1c865c606c02a20b4d834ea14b))
+* list the nightly check among DIPLO's own files ([ad24dd5](https://github.com/derek/diplo/commit/ad24dd5ddf41cc1c865c606c02a20b4d834ea14b))
+* version plan: 0.1.0 is the first non-RC release and the switch-over version; 1.0 after review ([ad24dd5](https://github.com/derek/diplo/commit/ad24dd5ddf41cc1c865c606c02a20b4d834ea14b))
+
 ## [0.1.0-rc5](https://github.com/derek/diplo/compare/v0.1.0-rc4...v0.1.0-rc5) (2026-11-29)
 
 
