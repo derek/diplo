@@ -7,13 +7,14 @@
 
 # DIPLO
 
-**DIPLO** (**D**ip **I**nvestigation **P**ipeline for **L**ight-curve **O**bservations) checks
-whether a dip in a star's brightness looks like a planet passing in front of it. You give it a star from
-[NASA's TESS mission](https://science.nasa.gov/mission/tess/) (a TIC number), and optionally a period, and it runs a fixed list of vetting tests on
-public data and writes a plain-language report.
+**DIPLO** (**D**ip **I**nvestigation **P**ipeline for **L**ight-curve **O**bservations) is a toolkit to search 
+known stars for potential planetary candidates. It accomplishes this by looking at public light-curve data and
+analyzing whether a dip in a star's brightness looks like a planet passing in front of it.
 
 It is the vetting toolkit of [Transit Trials](https://derek.io/transit-trials/), packaged so that anyone can
-run it on their own computer. **0.x versions are an honest attempt at being accurate, not a reviewed scientific tool: don't cite them as one.** Release candidates (0.1.0rcN) are test releases; 0.1.0 is the version Transit Trials itself switches to, once DIPLO gives identical results. 1.0 waits for professional review.
+run it on their own computer. 
+
+**0.x versions are an honest attempt at being accurate, not a reviewed scientific tool: don't cite them as one.**
 
 ## Install
 
@@ -42,7 +43,7 @@ diplo TIC229738635                  # a Sun-like star with no known planet: noth
 diplo TIC259377017 --period 5.66051 # test a signal that is already known
 ```
 
-A folder per star with:
+The tool will generate a folder per star with:
 
 - an **automatic tier**: Strong candidate, Vetted, Weak candidate, Unconfirmed signal or Ruled out, with one
   line saying why;
@@ -52,51 +53,6 @@ A folder per star with:
   of repeated runs);
 - **plots**: the folded dip, odd against even dips, and which star in the image dims;
 - `REPORT.md`, `case.yaml`, `results.json` and `provenance.json` (exactly which code, data and cutoffs made it).
-
-## Status
-
-| Step | What | State |
-| --- | --- | --- |
-| 1 | Installable package, frozen cutoff files shipped inside it | done (0.1.0rc1) |
-| 2 | The `diplo` command, `diplo --check` and the automatic tier | done (0.1.0rc1-rc4) |
-| 3 | Slow real-star check that results match the Transit Trials toolkit | done: identical on every line (29 Nov 2026) |
-| 4 | Downloads kept in a folder on your own computer; one copy of the download code | done (0.1.0rc8) |
-| 5 | [First-runs guide](docs/GUIDE.md) with two stars whose answers are known | done (0.1.0rc6) |
-
-Next, after 0.1.0: `diplo inject` (planting fake planets to see what a search would miss), `diplo survey` (a
-list of stars), `diplo scorecard`, `diplo timing` (eclipse timing for triple stars) and older eclipse times from
-AAVSO (read only).
-
-## Where the code is
-
-DIPLO is a copy of the toolkit in [derek/transit-trials](https://github.com/derek/transit-trials)
-(`tools/transit`, with the frozen cutoffs in `calibration/`), where every change still has to pass that project's
-tests and its "never get worse" scorecard. Transit Trials switches to installing DIPLO only once both give
-exactly the same results on every test star and every existing case. How the toolkit works:
-[docs/TOOLKIT.md](https://github.com/derek/transit-trials/blob/main/docs/TOOLKIT.md) in that repo.
-
-Known limits: it reads TESS-SPOC full-frame light curves only, so a star with only 2-minute or QLP light curves
-comes out "not measured: no data"; and its automatic tier can sit below a hand-checked tier (no own photometry
-yet).
-
-## How to credit DIPLO
-
-If you use DIPLO in work you publish, please cite it: GitHub's **Cite this repository** button (from
-[CITATION.cff](CITATION.cff)) gives the reference. Every report DIPLO writes ends with the same credit line, and
-`provenance.json` records the exact version. A DOI per release will come with 1.0. Please also credit what
-DIPLO relies on: TESS data from MAST, Gaia (ESA), TRICERATOPS (Giacalone et al. 2021, AJ 161, 24) and LEO-Vetter
-(Kunimoto et al. 2025, AJ 170, 280).
-
-DIPLO is MIT-licensed. Two of the packages it installs, batman and LEO-Vetter, are GPL-3.0: DIPLO uses them
-without copying their code, but anyone who bundles them into one combined program takes on the GPL's terms.
-
-## Rules it follows
-
-- A result is a **candidate**, never a planet; nothing is called "validated". That takes follow-up
-  observations and a refereed paper.
-- A test that could not run (an archive outage, missing data) is **not measured**, never a pass.
-- The cutoffs are frozen files, never loosened to let a signal through.
-- Nothing is sent anywhere: results stay on your computer.
 
 ## Credits
 
