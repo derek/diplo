@@ -1,0 +1,38 @@
+# Shows the release checks on the release pull request itself.
+# release-please opens its pull request with the built-in token, and GitHub starts no pull-request workflow for
+# that, so release-please.yml starts the checks (tests.yml) by hand on the PR's branch. Runs started that way
+# do their work but are not listed on the PR (Derek, 30 Nov 2026: "for a PR like this there's no CI"). This
+# workflow follows every tests.yml run on a release-please branch and puts its state on the PR's commit as a
+# status named "release checks", with a link to the run: yellow while it runs, then green or red.
+name: release-pr-status
+
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [requested, in_progress, completed]
+
+permissions:
+  statuses: write
+
+jobs:
+  status:
+    if: ${{ startsWith(github.event.workflow_run.head_branch, 'release-please--') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Put the run's state on the release PR's commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          URL: ${{ github.event.workflow_run.html_url }}
+          STATUS: ${{ github.event.workflow_run.status }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          if [ "$STATUS" != "completed" ]; then
+            state=pending; text="installs on Linux and both Macs, the test suite and a real star: running"
+          elif [ "$CONCLUSION" = "success" ]; then
+            state=success; text="every release check passed"
+          else
+            state=failure; text="a release check ended '$CONCLUSION': open the run"
+          fi
+          gh api "repos/${{ github.repository }}/statuses/$SHA" -f state="$state" -f context="release checks" \
+            -f target_url="$URL" -f description="$text"
