@@ -48,7 +48,11 @@ found. First in this list because it is the change most likely to be costing rea
 
 The same release brings the giant-planet gate set (`giant_gates`) up to the v7 flatness rule, which it still
 lacks: in the blind test TTS-0057, 6 of the 8 real planets the flatness check dropped were giant-sized (Transit
-Trials PR #225; Derek agreed, 30 Nov 2026). After 0.3, a fresh blind test on new stars.
+Trials PR #225; Derek agreed, 30 Nov 2026). `giant_gates_v1` still has the old `G1_oot`; the v7 rule (Transit
+Trials PR #250) is ported as `giant_gates_v2` and scored on the deep scorecard and the giant-gate study (TTS-0054).
+The 40 TTS-0057 stars are spent: they are not used to design or check it. After 0.3, a fresh blind test on new
+stars, following the TTS-0057 pre-registered design, with a longer TRICERATOPS limit per star (2 stars took over
+4 hours there) or a look at why it is that slow.
 
 ## 0.4: hold-out "missing" fix
 
