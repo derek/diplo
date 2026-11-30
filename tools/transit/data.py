@@ -18,6 +18,10 @@ import numpy as np
 # (one module, one state); if it differs, the toolkit loads its own copy under a private name.
 import hashlib, importlib.util
 
+# The project's shared folder (data, and the shared verdicts table that transit.record writes to). Only the folder
+# name: no code is imported from it.
+SHARED = os.environ.get('LCCACHE_DIR', '/mnt/project-files/shared-data')
+
 LCCACHE_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'lccache.py')
 
 
