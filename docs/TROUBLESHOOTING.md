@@ -39,6 +39,17 @@ env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null \
   pip install --index-url https://pypi.org/simple --pre "diplo[leo]"
 ```
 
+### uv says "there is no version of diplo==..." for a version that was just released
+
+uv keeps a copy of the package list it last saw, so a version published after that looks missing. Add
+`--refresh` to make it look again: `uv pip install --refresh --default-index https://pypi.org/simple "diplo[leo]==$V"`.
+A brand-new version can also take a few minutes to appear after its release, while its install checks run once more.
+
+### `FileNotFoundError: [Errno 2] No such file or directory` for the output folder
+
+The Terminal window is in a folder that was deleted (for example `~/diplo-test` removed from another window).
+Run `cd ~` and set the folder up again; close Terminal windows whose folder is gone.
+
 ### llvmlite or numba fails to build on an Intel Mac
 Newer numba versions publish no Intel-Mac builds, so pip tries to compile them and fails. DIPLO 0.1.0rc2 and
 later hold numba below 0.62 on Intel Macs, which has ready-made builds. With an older DIPLO:
