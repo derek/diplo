@@ -93,7 +93,8 @@ on it.
 ## Open questions for Derek
 1. Built-in configs by name (`--config full`) or always by path (`--config full.yaml`)? Proposal: by name for
    the shipped ones, by path for everything else.
-2. Should `--period` move into the config as well? Proposal: no. It changes per star, not per recipe.
+2. ~~Should `--period` move into the config?~~ Decided (Derek, 30 Nov 2026): `--period` stays on the command
+   line. It describes the star, not the recipe.
 3. File type: YAML (like the cutoff and rule files). Proposal: yes.
 
 ## What changes from today's 0.2 branch
