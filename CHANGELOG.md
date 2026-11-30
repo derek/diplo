@@ -6,6 +6,13 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.1.0-rc9](https://github.com/derek/diplo/compare/v0.1.0-rc8...v0.1.0-rc9) (2026-11-30)
+
+
+### Documentation
+
+* README brought up to date (status, install with LEO-Vetter, known limits) and a linked list of the data and tools DIPLO relies on ([d5ade5e](https://github.com/derek/diplo/commit/d5ade5e6d5bae8593772858e11d7ea7d610da12f))
+
 ## [0.1.0-rc8](https://github.com/derek/diplo/compare/v0.1.0-rc7...v0.1.0-rc8) (2026-11-30)
 
 
