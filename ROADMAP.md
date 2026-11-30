@@ -1,0 +1,68 @@
+# Roadmap
+
+What is planned for DIPLO, release by release (proposed 30 Nov 2026; Derek decides the order from 0.3 on).
+
+Two rules apply to every release after 0.1.0:
+
+- **One science change per release.** If a number moves, there is only one change that could have moved it.
+- **Every science change runs the deep scorecard, with nothing worse** (the Transit Trials "never get worse"
+  rule). The scorecard is run in Transit Trials against the new DIPLO version.
+
+Release candidates (x.y.z-rcN) release themselves when their checks pass. Every official version is tested on
+Derek's Mac ([docs/RELEASE_TEST.md](docs/RELEASE_TEST.md)) and merged by Derek.
+
+## 0.1.0: the same results as the Transit Trials toolkit
+
+The version Transit Trials switches to ([checklist](https://github.com/derek/transit-trials/blob/main/docs/SWITCH_TO_DIPLO.md)).
+
+- Copy the last two Transit Trials fixes (the dip-shape test with its fit-crash fix, and the single-dip cutoff).
+- The deep scorecard on DIPLO matches the toolkit's, star for star.
+- The case re-runs give the same verdict on 16 of 16 cases.
+- Derek's Mac test, then Derek merges the release pull request. Transit Trials then pins `diplo==0.1.0`.
+
+## 0.2: neutral reports, then the pulsating-star fix
+
+- **Neutral reports by default.** A report says what was measured and against which frozen cutoff: within the
+  cutoff, outside it, or not measured. It gives no verdict. `--rules transit-trials` adds the Transit Trials
+  tier ladder (Strong candidate, Vetted, Weak candidate, Unconfirmed signal, Ruled out). No measurement
+  changes, so Transit Trials keeps identical results by passing `--rules transit-trials`.
+- **Pulsating-star fix.** Pulsating stars push the noise cutoff up and hide real signals (seen in two
+  searches). It is the first science change built in DIPLO itself.
+
+Before 0.3, the false alarms on upside-down light curves are recounted with the 0.2 code, so the next three
+fixes are measured against a fresh starting point.
+
+## 0.3: flatness measurement review
+
+How "Flat outside the dips" is measured. Two signs of trouble so far: an upside-down false alarm on
+TIC 30270183, and a young-star search where it rejected 7 of 8 small planted fake planets that the search had
+found. First in this list because it is the change most likely to be costing real planets.
+
+## 0.4: hold-out "missing" fix
+
+The hold-out test (refit with part of the data left out) called 20 of 135 real signals "missing"
+(Transit Trials PR #272). The fix is already designed.
+
+## 0.5: a second noise test for single dips
+
+A second, independent check of whether a single dip stands out from the star's noise (design written).
+
+## 0.6: more light curves
+
+Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six
+Transit Trials cases currently come out "not measured: no data" because of this. It will change more results
+than any other item here, so it goes in a release of its own.
+
+## 0.7: Kepler and K2
+
+Search Kepler and K2 data as well as TESS. Exomoon searches wait on this.
+
+## 1.0: after professional review
+
+1.0 waits until DIPLO has been reviewed by professional astronomers, not only until its checks pass. Zenodo
+is switched on for derek/diplo just before 1.0.
+
+## Separate from the releases
+
+- **Cloud service** (running DIPLO for people without installing it; leaning towards Modal): waiting on
+  Derek's yes, the account and a budget cap.
