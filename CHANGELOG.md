@@ -6,6 +6,18 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.1.0-rc8](https://github.com/derek/diplo/compare/v0.1.0-rc7...v0.1.0-rc8) (2026-11-30)
+
+
+### Fixed
+
+* the toolkit always uses the download module installed next to it, never another copy found first (Transit Trials PR [#259](https://github.com/derek/diplo/issues/259), plan step 4) ([ea55c89](https://github.com/derek/diplo/commit/ea55c892ea293322f141d29dc23897e086a93c65))
+
+
+### Documentation
+
+* plan step 4 is done ([766bd74](https://github.com/derek/diplo/commit/766bd741a3ef8e5c8a89bbac4bc701c4c7ea0be6))
+
 ## [0.1.0-rc7](https://github.com/derek/diplo/compare/v0.1.0-rc6...v0.1.0-rc7) (2026-11-30)
 
 
