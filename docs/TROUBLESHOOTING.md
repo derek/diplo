@@ -15,7 +15,7 @@ TRICERATOPS 1.0.x instead, which fails with SSL errors (below). Install 3.13 and
 pyenv install 3.13                        # or python.org / Homebrew
 "$(pyenv root)/versions/$(pyenv latest 3.13)/bin/python" -m venv .venv13   # `pyenv versions` lists what is installed
 source .venv13/bin/activate
-pip install --pre diplo && diplo-setup
+pip install --pre "diplo[leo]" && diplo-setup
 ```
 With pyenv older than 2.4, upgrade it first (`brew upgrade pyenv`): old versions don't know Python 3.13.
 
@@ -36,7 +36,7 @@ Your pip is set to use a work package index (often through `PIP_INDEX_URL` or `P
 shell). Install from the public index for this one command:
 ```
 env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null \
-  pip install --index-url https://pypi.org/simple --pre diplo
+  pip install --index-url https://pypi.org/simple --pre "diplo[leo]"
 ```
 
 ### llvmlite or numba fails to build on an Intel Mac

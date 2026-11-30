@@ -13,13 +13,13 @@ whether a dip in a star's brightness looks like a planet passing in front of it.
 public data and writes a plain-language report.
 
 It is the vetting toolkit of [Transit Trials](https://derek.io/transit-trials/), packaged so that anyone can
-run it on their own computer. **0.x versions are test releases for working out install and packaging problems: don't use them for actual science.** The Transit Trials project keeps using its own copy of the toolkit until DIPLO gives identical results.
+run it on their own computer. **0.x versions are an honest attempt at being accurate, not a reviewed scientific tool: don't cite them as one.** Release candidates (0.1.0rcN) are test releases; 0.1.0 is the version Transit Trials itself switches to, once DIPLO gives identical results. 1.0 waits for professional review.
 
 ## Install
 
 ```
 python3.13 -m venv diplo-env && source diplo-env/bin/activate   # needs Python 3.13 or newer
-pip install --pre diplo         # about 1 GB of scientific packages
+pip install --pre "diplo[leo]"  # about 1 GB of scientific packages; [leo] adds LEO-Vetter (without it, that test is not measured)
 diplo-setup                     # one-time fix for TRICERATOPS's pytransit on numpy 2
 diplo --check                   # is this computer ready? (about 30 seconds; runs no tests)
 ```
@@ -27,6 +27,9 @@ diplo --check                   # is this computer ready? (about 30 seconds; run
 Python 3.13 is needed because TRICERATOPS 1.1 (the version that no longer contacts the TRILEGAL server, whose
 security certificate fails) only works with numpy 2 from Python 3.13 on. On older Pythons pip stops with
 "requires a different Python". A progress bar shows each step and a rough time left; `--quiet` turns it off.
+
+If your Mac or PC has no Python 3.13, or pip is set up for a work package server, the
+[troubleshooting guide](docs/TROUBLESHOOTING.md) has a two-line route with uv.
 
 Downloads are kept in `~/.cache/diplo` and `~/.cache/lccache` (set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them).
 First runs, with their expected answers: [docs/GUIDE.md](docs/GUIDE.md). Full install notes: [docs/STANDALONE.md](docs/STANDALONE.md). Something not working? [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). What changed: [CHANGELOG.md](CHANGELOG.md).
@@ -55,24 +58,26 @@ A folder per star with:
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Installable package, frozen cutoff files shipped inside it | done (0.1.0rc1) |
-| 2 | The `diplo` command and the automatic tier | done (0.1.0rc1) |
-| 3 | Slow real-star check that results are unchanged | done: identical on every line (29 Nov); under review in Transit Trials |
-| 4 | Downloads kept in a folder on your own computer | first version in 0.1.0rc1; one copy of the download code next |
-| 5 | Guide and a worked example with its expected answer | planned |
+| 2 | The `diplo` command, `diplo --check` and the automatic tier | done (0.1.0rc1-rc4) |
+| 3 | Slow real-star check that results match the Transit Trials toolkit | done: identical on every line (29 Nov 2026) |
+| 4 | Downloads kept in a folder on your own computer; one copy of the download code | done (0.1.0rc8) |
+| 5 | [First-runs guide](docs/GUIDE.md) with two stars whose answers are known | done (0.1.0rc6) |
 
-Later: `diplo selftest`, `diplo inject` (planting fake planets to see what a search would miss), our own
-photometry from the raw images, `diplo timing` (eclipse timing for triple stars) and `diplo circumbinary`.
+Next, after 0.1.0: `diplo inject` (planting fake planets to see what a search would miss), `diplo survey` (a
+list of stars), `diplo scorecard`, `diplo timing` (eclipse timing for triple stars) and older eclipse times from
+AAVSO (read only).
 
 ## Where the code is
 
-This release candidate is a copy of the toolkit in [derek/transit-trials](https://github.com/derek/transit-trials)
+DIPLO is a copy of the toolkit in [derek/transit-trials](https://github.com/derek/transit-trials)
 (`tools/transit`, with the frozen cutoffs in `calibration/`), where every change still has to pass that project's
 tests and its "never get worse" scorecard. Transit Trials switches to installing DIPLO only once both give
 exactly the same results on every test star and every existing case. How the toolkit works:
 [docs/TOOLKIT.md](https://github.com/derek/transit-trials/blob/main/docs/TOOLKIT.md) in that repo.
 
-Known limits in 0.1.0rc2: it reads NASA's SPOC and TESS-SPOC light curves only (stars with only QLP light curves
-come out "not found"), and its automatic tier can sit below a hand-checked tier (no own photometry yet).
+Known limits: it reads TESS-SPOC full-frame light curves only, so a star with only 2-minute or QLP light curves
+comes out "not measured: no data"; and its automatic tier can sit below a hand-checked tier (no own photometry
+yet).
 
 ## How to credit DIPLO
 
@@ -95,6 +100,25 @@ without copying their code, but anyone who bundles them into one combined progra
 
 ## Credits
 
-DIPLO uses public data from NASA's TESS mission (MAST), ESA's Gaia mission and other public catalogues, and
-other people's open tools: TRICERATOPS (Giacalone et al.), LEO-Vetter (Kunimoto et al. 2025), batman,
-astropy and others. MIT License.
+DIPLO stands on public data and other people's open tools. Thank you to all of them.
+
+**Data**
+- [TESS](https://science.nasa.gov/mission/tess/) light curves and images from NASA's
+  [MAST](https://archive.stsci.edu/missions-and-data/tess) archive, including the
+  [TESS-SPOC](https://archive.stsci.edu/hlsp/tess-spoc) light curves and [TESScut](https://mast.stsci.edu/tesscut/) cut-outs
+- [Gaia](https://www.cosmos.esa.int/web/gaia) (ESA), through the [Heidelberg Gaia archive](https://gaia.ari.uni-heidelberg.de/)
+- The [TESS Input Catalog](https://tess.mit.edu/science/tess-input-catalogue/) (through MAST)
+- [ExoFOP](https://exofop.ipac.caltech.edu/tess/) TOI list and the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/)
+- [LAMOST](https://www.lamost.org/) spectra through [VizieR](https://vizier.cds.unistra.fr/) (CDS), and [HEASARC](https://heasarc.gsfc.nasa.gov/)
+
+**Tools**
+- [TRICERATOPS](https://github.com/stevengiacalone/triceratops): false-positive score (Giacalone et al. 2021)
+- [LEO-Vetter](https://github.com/mkunimoto/LEO-Vetter): second-opinion vetting (Kunimoto et al. 2025)
+- [batman](https://github.com/lkreidberg/batman): transit model (Kreidberg 2015)
+- [emcee](https://github.com/dfm/emcee): shape fit sampler (Foreman-Mackey et al. 2013)
+- [wotan](https://github.com/hippke/wotan): light-curve flattening (Hippke et al. 2019)
+- [Astropy](https://www.astropy.org/) and [astroquery](https://github.com/astropy/astroquery): astronomy basics and archive queries
+- [NumPy](https://numpy.org/), [SciPy](https://scipy.org/), [pandas](https://pandas.pydata.org/), [PyArrow](https://arrow.apache.org/docs/python/), [Numba](https://numba.pydata.org/) and [Matplotlib](https://matplotlib.org/)
+- [Requests](https://requests.readthedocs.io/) and [PyYAML](https://pyyaml.org/)
+
+DIPLO itself is MIT-licensed.

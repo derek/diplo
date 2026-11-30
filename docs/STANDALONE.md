@@ -51,7 +51,7 @@ later one) is merged by Derek only, after these:
 ## Install
 
 ```bash
-pip install --pre diplo         # Python 3.13 or newer
+pip install --pre "diplo[leo]"         # Python 3.13 or newer
 diplo-setup                     # once: makes TRICERATOPS's pytransit import under numpy 2
 diplo --check                   # is this computer ready? (about 30 seconds; runs no tests)
 diplo TIC259377017             # search a star, test its strongest signal, write diplo-TIC259377017/
