@@ -145,3 +145,8 @@ safe: DIPLO downloads again when needed.
 Modal's tool talks to `api.modal.com` over gRPC (HTTP/2). Networks that only pass ordinary HTTPS through a
 proxy, such as some company networks and Claude's cloud sessions, block it even when plain HTTPS to that host
 works. Run `modal run` from a computer with a direct internet connection.
+
+### `pip install modal` fails building cbor2 ("can't find Rust compiler" or "x86_64-apple-darwin target may not be installed")
+cbor2 6.3.0, which Modal pulls in, ships no ready-made Intel-Mac (x86_64) wheel, so pip tries to compile it from
+Rust. This happens with an Intel Python, including one running under Rosetta on an Apple-silicon Mac. Ask for
+the last version that has the wheel: `uv pip install --default-index https://pypi.org/simple "cbor2<6" modal`.
