@@ -21,3 +21,4 @@ jobs:
     with:
       real_star: true
       full_star: true
+      live_data: true          # the real star runs against the live archives and saves their answers for release checks
