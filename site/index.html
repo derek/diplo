@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIPLO</title>
+<meta name="description" content="DIPLO: a toolkit that searches public TESS light curves for dips that look like a planet crossing its star.">
+<meta property="og:title" content="DIPLO">
+<meta property="og:description" content="Dip Investigation Pipeline for Light-curve Observations">
+<meta property="og:image" content="assets/social-card.png">
+<style>
+:root { --bg:#fbfaf7; --card:#fff; --ink:#1d1f23; --muted:#5d6470; --line:#e4e1da; --a:#3b6fd4; --code:#f2f0eb; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15171b; --card:#1d2026; --ink:#eceae4;
+        --muted:#a3a9b3; --line:#30343c; --a:#7ea2ff; --code:#23262d; } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif }
+main { max-width:860px; margin:0 auto; padding:16px 16px 56px }
+header picture img { width:100%; height:auto; display:block; border-radius:12px }
+h1 { font-size:2rem; margin:20px 0 4px } h2 { font-size:1.15rem; margin:32px 0 8px }
+.lead { color:var(--muted); margin:0 0 8px } .note { font-size:.9rem; color:var(--muted) }
+pre { background:var(--code); border:1px solid var(--line); border-radius:10px; padding:12px 14px; overflow-x:auto; font-size:.88rem; line-height:1.5 }
+.grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px }
+a.card { display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px }
+a.card:hover { border-color:var(--a) } a.card b { color:var(--a) } a.card span { display:block; color:var(--muted); font-size:.9rem }
+a { color:var(--a) } footer { margin-top:36px; color:var(--muted); font-size:.85rem }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <picture>
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/header-dark.png">
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/header-light.png">
+      <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark-animated.svg">
+      <img src="assets/header-light-animated.svg" alt="A Diplodocus silhouette walking across a glowing star while the star's measured brightness is drawn below it, dipping as it passes.">
+    </picture>
+  </header>
+  <h1>DIPLO</h1>
+  <p class="lead"><b>D</b>ip <b>I</b>nvestigation <b>P</b>ipeline for <b>L</b>ight-curve <b>O</b>bservations: a toolkit that
+  searches public TESS light curves of known stars and tests whether a dip in a star's brightness looks like a planet
+  passing in front of it.</p>
+  <p class="note">0.x versions are an honest attempt at being accurate, not a reviewed scientific tool: don't cite them as one.
+  It is the vetting toolkit of <a href="https://derek.io/transit-trials/">Transit Trials</a>.</p>
+
+  <h2>Install</h2>
+<pre>python3.13 -m venv diplo-env && source diplo-env/bin/activate
+pip install --pre "diplo[leo]"
+diplo-setup
+diplo check</pre>
+
+  <h2>Try it</h2>
+<pre># TOI-270, a known planet system, without the slowest test
+diplo TIC259377017 --config quick</pre>
+
+  <h2>More</h2>
+  <div class="grid">
+    <a class="card" href="strata/"><b>Strata</b><span>Every release compared: what it finds and how fast it runs (Trackway results).</span></a>
+    <a class="card" href="https://github.com/derek/diplo/blob/main/docs/GUIDE.md"><b>Guide</b><span>First runs, with their expected answers.</span></a>
+    <a class="card" href="https://github.com/derek/diplo/blob/main/docs/TROUBLESHOOTING.md"><b>Troubleshooting</b><span>Install and run problems, with fixes.</span></a>
+    <a class="card" href="https://github.com/derek/diplo/blob/main/docs/CONFIG.md"><b>Configs</b><span>Which steps run, which cutoffs, which rules.</span></a>
+    <a class="card" href="https://github.com/derek/diplo/blob/main/ROADMAP.md"><b>Roadmap</b><span>What each release is planned to change.</span></a>
+    <a class="card" href="https://github.com/derek/diplo/blob/main/CHANGELOG.md"><b>Changelog</b><span>What changed in each release.</span></a>
+  </div>
+  <footer><a href="https://github.com/derek/diplo">Source on GitHub</a> · <a href="https://pypi.org/project/diplo/">PyPI</a></footer>
+</main>
+</body>
+</html>

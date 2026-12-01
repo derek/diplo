@@ -1,0 +1,60 @@
+# The DIPLO website on GitHub Pages: the home page (site/) with Strata at /strata/, drawn from the Trackway results
+# kept on the `trackway-results` branch (docs/TRACKWAY.md). Rebuilt when the site changes on main, after every
+# Trackway run, or by hand. Settings > Pages > Source must be "GitHub Actions".
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'assets/**', 'scripts/trackway.py', '.github/workflows/pages.yml']
+  workflow_run:
+    workflows: [trackway]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build the site
+        run: |
+          python -m pip install -q pyyaml packaging
+          mkdir -p _site/strata _site/assets
+          cp -r site/. _site/
+          cp assets/*.svg assets/*.png _site/assets/
+          if git ls-remote --exit-code origin trackway-results > /dev/null; then
+            git fetch -q origin trackway-results
+            mkdir -p results && git archive FETCH_HEAD results | tar -x
+          fi
+          if ls results/*.json > /dev/null 2>&1; then
+            python scripts/trackway.py strata results/*.json --out _site/strata/STRATA.md --html _site/strata/index.html
+          else
+            printf '<!doctype html><meta charset="utf-8"><title>Strata</title><p>No Trackway results yet.</p>' > _site/strata/index.html
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
