@@ -8,6 +8,7 @@
 m: single.metrics(...) dict; ev: (t, dur_h, depth, ses, sector); star: dict(rad, mass);
 cm_p: common-mode Poisson p; known: dict(host=bool|None, tce_epoch=bool|None);
 asteroid_status: (status, hits) from asteroid.near, or None when not yet looked up (unmeasured).
+v5 (draft, DIPLO 0.5): the cutoff is also at least the search's own empty-sky control maximum (skyctl.py).
 v3+ (29 Nov 2026; current v4): the SES cutoff depends on the search (ses_cutoffs: number of stars and the search's own null);
 without ses_cuts the SES gate is unmeasured. v2 keeps its fixed cutoffs.
 """
@@ -76,16 +77,31 @@ def ses_floor(cal, n_stars, cls):
     return best
 
 
-def ses_cutoffs(cal, n_stars, null_ses):
+def ses_cutoffs(cal, n_stars, null_ses, control_ses=None):
     """{class: cutoff} for one search: the higher of ses_floor(n_stars) and the search's OWN upside-down maximum
     (null_ses = {class: [SES of upside-down events that passed every other gate]}). The own null is never
-    skipped: a missing class in null_ses raises (pass [] when the null run had no survivors)."""
+    skipped: a missing class in null_ses raises (pass [] when the null run had no survivors).
+
+    v5+ (a `control:` block in the file): the search's own empty-sky control (skyctl.py) is a second null that
+    keeps dips as dips. control_ses = {class: [SES of control dips that passed every other gate], 'coverage':
+    share of searched stars whose control was measured}. The cutoff is then also at least the control maximum.
+    No control, or coverage below `min_coverage`, gives no cutoff for any class (the SES gate is then
+    unmeasured, so nothing passes)."""
     g = _ses_gate(cal)
+    ctl = cal.get('control')
+    if ctl is not None:
+        cov = None if control_ses is None else control_ses.get('coverage')
+        if not ok(cov) or float(cov) < float(ctl['min_coverage']):
+            return {cls: None for _, cls in g['classes']}
     out = {}
     for _, cls in g['classes']:
         if cls not in null_ses:
             raise ValueError(f'null_ses has no {cls!r} list: run the upside-down search first')
         own = max([float(x) for x in null_ses[cls]], default=0.0)
+        if ctl is not None:
+            if cls not in control_ses:
+                raise ValueError(f'control_ses has no {cls!r} list: run the empty-sky control first')
+            own = max(own, max([float(x) for x in control_ses[cls]], default=0.0))
         out[cls] = max(ses_floor(cal, n_stars, cls), own)
     return out
 
@@ -121,9 +137,11 @@ def evaluate(m, ev, star, cm_p, known, asteroid_status, cal, disabled=(), ses_cu
             dur = num(ev[1]) if ev is not None and len(ev) > 1 else float('nan')
             cls = duration_class(g, dur)
             cut = None if ses_cuts is None or cls is None else ses_cuts.get(cls)
+            why = 'event duration missing' if cls is None else \
+                'no cutoff given for this search (call ses_cutoffs)' if ses_cuts is None or cls not in ses_cuts else \
+                'empty-sky control not measured for enough stars'
             c = compare(gid, D['ses'], '>', cut) if cut is not None else \
-                Check(gid, UNMEASURED, None, 'SES cutoff from ses_cutoffs()',
-                      'event duration missing' if cls is None else 'no cutoff given for this search (call ses_cutoffs)')
+                Check(gid, UNMEASURED, None, 'SES cutoff from ses_cutoffs()', why)
         elif kind == 'ses_by_duration':        # one cutoff per duration class, each from its own null
             dur = num(ev[1]) if ev is not None and len(ev) > 1 else float('nan')
             cuts = [(float(lo), float(cut)) for lo, cut in g['cuts']]
