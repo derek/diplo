@@ -60,9 +60,11 @@ jobs:
       - name: The command starts
         run: diplo --help
       - name: diplo check (imports, folders, every archive reachable), for the default config and for quick
+        # An outside archive that times out once (Gaia Heidelberg and the NASA Exoplanet Archive both did on
+        # 1 Dec 2026) is tried again a minute later; a second failure still fails the job.
         run: |
-          diplo check
-          diplo check --config quick
+          diplo check || { echo "Retrying in 60 s"; sleep 60; diplo check; }
+          diplo check --config quick || { echo "Retrying in 60 s"; sleep 60; diplo check --config quick; }
 
   old-python-refused:
     runs-on: ubuntu-latest
