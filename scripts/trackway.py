@@ -240,6 +240,11 @@ def run_many(pythons, bench_path, out_dir, only=None):
                            why=f'run failed (exit {p.returncode}): ' + (p.stderr or '')[-300:], seconds={},
                            seconds_total=round(time.time() - t, 2), version=None)
             rows[label].append(row)
+            # a partial summary after every star, so a run that is stopped (time limit, cancel) still leaves its
+            # numbers so far (in partial/, which is never saved to Strata)
+            os.makedirs(os.path.join(out_dir, 'partial'), exist_ok=True)
+            with open(os.path.join(out_dir, 'partial', f'{label}.json'), 'w') as fh:
+                json.dump(summarize(rows[label], label, bench.get('version')), fh, indent=1)
             print(f"[{i + 1}/{len(js)}] {label:>10} {row['id']:<28} {row['seconds_total']:7.1f} s  {row.get('result')}",
                   flush=True)
     paths = []

@@ -1,8 +1,8 @@
 # Trackway: the release benchmark
 
 Trackway runs the same fixed set of stars on every DIPLO release and records two things: **what DIPLO found**
-(science) and **how long each step took** (speed). It compares each release with the one before it, on the same
-machine and in the same run. Paleontologists work out how fast a dinosaur walked from its trackway; this is the
+(science) and **how long each step took** (speed). It compares each release with the one before it, in the same
+run, on GitHub machines of the same type working at the same time. Paleontologists work out how fast a dinosaur walked from its trackway; this is the
 same idea, with each release leaving its own set of tracks on the same ground.
 
 **Strata** is the history: one layer per release, newest on top, with charts and a picker to compare any two
@@ -19,7 +19,7 @@ If you know Lighthouse CI, it works the same way:
 | Scores (performance, SEO...) | Science numbers: planets found, false alarms let through, planted fakes found |
 | Timings (LCP, TBT...) | Seconds per step: download, search, upside-down search, quick tests, each deep test, report |
 | Network throttling | Light curves and catalogue lookups are cached, and the steps that wait on archives (download, Gaia, Kepler, NASA lists) are left out of the speed budgets |
-| Several runs, median | Versions take turns star by star on one machine; the median time per star is compared |
+| Several runs, median | Each version runs on its own GitHub machine of the same type, at the same time; the median time per star is compared |
 | Budgets in lighthouserc | The budgets below |
 | Comparison with the base branch | Comparison with the previous release |
 
@@ -83,9 +83,11 @@ candidates. Official releases never merge by themselves anyway, so Derek sees th
 - **By hand:** Actions, *trackway*, *Run workflow*, on any branch. Leave `before` empty to compare with the newest
   release, or list versions (`0.1.0 0.2.0 0.2.1`) to measure several. A branch that is not a release is saved as
   `version+gSHA`, which Strata leaves out.
-- **Cost:** derek/diplo is public, so standard GitHub runners cost nothing. Expect about an hour per version, so about
-  two hours for a release pull request. That's an estimate from one measured star (TOI-270 c with deep tests, 4 to 6
-  minutes); a search-only star should take 1.5 to 2 minutes.
+- **Cost:** derek/diplo is public, so standard GitHub runners cost nothing. Measured on GitHub (1 Dec 2026): a known
+  planet with the deep tests takes 200 to 1,000 seconds (pi Men is the slowest), a search-only star about 2 minutes,
+  so one version takes about 1.75 hours. The versions run in parallel, so a release run takes about that long too.
+  Partial results are saved after every star (`out/partial/`), so a run stopped by the time limit still leaves its
+  numbers.
 - **Science releases** (0.3, 0.4, ...) still run the full deep scorecard in Transit Trials as well
   (`deep-scorecard-branch.yml`, about 5.5 hours). Trackway is the quick check for every release, and it doesn't
   replace that.
