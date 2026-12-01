@@ -201,6 +201,40 @@ jobs:
           name: known-answer-${{ matrix.row }}
           path: /tmp/ka/
 
+  release-status-start:
+    # Shows the release checks on the release pull request (Derek, 30 Nov 2026: "for a PR like this there's no
+    # CI"). release-please.yml starts these checks by hand, and such runs are not listed on the PR, and a separate
+    # workflow_run follower does not fire for them either, so this file posts the status itself: yellow now,
+    # green or red from release-status at the end, with a link to this run.
+    if: ${{ startsWith(github.ref_name, 'release-please--') }}
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state=pending -f context="release checks" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f description="installs on Linux and both Macs, the test suite and a real star: running"
+
+  release-status:
+    if: ${{ always() && startsWith(github.ref_name, 'release-please--') }}
+    needs: [install, old-python-refused, real-star, full-star, known-answers]
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          OK: ${{ needs.install.result == 'success' && needs.old-python-refused.result == 'success' && needs.real-star.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.full-star.result) && contains(fromJSON('["success","skipped"]'), needs.known-answers.result) }}
+        run: |
+          if [ "$OK" = "true" ]; then state=success; text="every release check passed"
+          else state=failure; text="a release check did not pass: open the run"; fi
+          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state="$state" -f context="release checks" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f description="$text"
+
   auto-release:
     # Release candidates release themselves (Derek, 28 Nov 2026): when every check above passed on a
     # release-please pull request for an rc version, merge it and let release-please tag and publish it.
