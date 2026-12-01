@@ -118,3 +118,6 @@ versions. Pre-whitening makes them far weaker but does not remove the need for t
 Not checked here: the doubly eclipsing (TTS-0086) and heartbeat-star samples, where the original cutoff jumps were
 largest. Ideas for a revisit (decided before any new numbers are seen): fitting waves across a whole season or
 the whole span so close rhythms separate; running the check again after the 0.3 flatness change.
+
+**Version number (1 Dec 2026):** the DIPLO 0.3 work takes `periodic_gates_v8` (keep deep dips in the prep clip).
+If this fix is unparked, its draft here becomes the next free number (v9 or later), rebuilt on top of that file.
