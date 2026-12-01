@@ -20,6 +20,8 @@ masked and the search is repeated so a second planet is not hidden by the first.
     null = periodic.search(L, st, invert=True)   # same search on the flipped light curve
 """
 import math
+import os
+
 import numpy as np
 from numba import njit, prange
 from scipy.ndimage import median_filter
@@ -240,6 +242,16 @@ def _rsd(x):
     return 1.4826 * float(np.median(np.abs(x - np.median(x)))) if len(x) else np.nan
 
 
+KEEP_DEEP_DIPS_ENV = 'DIPLO_KEEP_DEEP_DIPS'
+
+
+def keep_deep_dips():
+    """True when the cutoff file in use (periodic_gates v8 on) keeps dips deeper than 20 x the scatter; set by
+    gates.load in the environment, so worker processes started by a search see it too. Off by default: older
+    cutoff files give exactly their old results."""
+    return os.environ.get(KEEP_DEEP_DIPS_ENV) == '1'
+
+
 def prep_base(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, notch=None):
     """The part of prep() that does not depend on `mask`: good cadences, flipping for the null, 15-min bins,
     spot-pattern removal, the running-median window, and the choice between the running median and the notch
@@ -330,7 +342,18 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
     sd = 1.4826 * np.median(np.abs(fl - np.median(fl)))
     if not sd > 0:
         raise _data.Unavailable('zero scatter after detrending')
-    keep = (fl < 1 + 4 * sd) & (fl > 1 - 20 * sd)
+    low = fl <= 1 - 20 * sd
+    if keep_deep_dips():
+        # Keep a low point when the 15-minute bin next to it (same stretch of data) is low too: a glitch is one
+        # bin, a dip deeper than 20 x the scatter (a giant planet on a bright star, an eclipse) is several.
+        # The old rule deleted the middle of such dips and left their edges (WASP-18: 4 of ~314 bins kept,
+        # depth a third of the real one, flatness 124). Applied the same way to the upside-down null.
+        near = np.diff(tb) < 1.5 * b
+        run = np.zeros(len(tb), bool)
+        run[1:] |= low[:-1] & near
+        run[:-1] |= low[1:] & near
+        low &= ~run
+    keep = (fl < 1 + 4 * sd) & ~low
     return tb[keep], fl[keep], float(sd), dict(win=win, bin_min=bin_min, invert=invert, rotation=rot, dead_points=int(dead.sum()),
                                               cleaning=method)
 

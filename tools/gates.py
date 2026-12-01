@@ -35,6 +35,13 @@ def load(name, version):
     with open(path) as fh:
         cal = yaml.safe_load(fh)
     cal['_path'] = path
+    if name == 'periodic_gates':
+        # the light-curve cleaning that goes with this file: deep dips kept from v8 on (transit.periodic), off before.
+        # Kept in the environment so worker processes started by a search see it too.
+        if (cal.get('cleaning') or {}).get('keep_deep_dips'):
+            os.environ['DIPLO_KEEP_DEEP_DIPS'] = '1'
+        else:
+            os.environ.pop('DIPLO_KEEP_DEEP_DIPS', None)
     return cal
 
 
