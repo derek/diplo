@@ -102,3 +102,16 @@ def test_strata_newest_on_top(tmp_path):
 def test_frozen_set_has_every_part(kind):
     bench = tw._load_set(tw.DEFAULT_SET)
     assert bench['version'] == 1 and bench[kind]
+
+
+def test_strata_web_page_carries_every_layer(tmp_path):
+    import json
+    paths = []
+    for label in ('0.1.0', '0.2.0'):
+        s = tw.summarize(base_rows(), label, 1)
+        p = tmp_path / f'{label}.json'; p.write_text(json.dumps(s)); paths.append(str(p))
+    page = tw.strata_html(paths)
+    assert page.startswith('<!doctype html>') and '__DATA__' not in page
+    data = json.loads(page.split('const D = ', 1)[1].split(', W = ', 1)[0])
+    assert [d['label'] for d in data] == ['0.1.0', '0.2.0'] and data[0]['median'] == 11.0
+    assert 'download' not in data[0]['steps']                   # archive lookups stay out of the speed chart

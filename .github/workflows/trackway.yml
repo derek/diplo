@@ -7,14 +7,15 @@
 # Started by release-please.yml on every release pull request (a PR opened by the built-in token starts no
 # workflow itself), or by hand ("Run workflow") on any branch. Public repository: standard runners cost nothing.
 # Each version's first result is kept on the `trackway-results` branch (results/<version>.json) and Strata
-# (STRATA.md there) is redrawn: one row per release, with charts.
+# (STRATA.md and index.html there) is redrawn: one row per release, with charts. GitHub Pages serves that branch
+# (Settings > Pages > Deploy from a branch > trackway-results, / (root)).
 name: trackway
 
 on:
   workflow_dispatch:
     inputs:
       before:
-        description: 'Released versions to compare against, from PyPI, oldest first, space-separated (empty: the newest release before this branch)'
+        description: 'Released versions to compare against (built from their git tags), oldest first, space-separated (empty: the newest release before this branch)'
         required: false
         default: ''
       include_this:
@@ -77,7 +78,18 @@ jobs:
           # a release pull request is measured as the version it releases; any other branch as version+sha,
           # which Strata leaves out
           this = str(here) if ref.startswith('release-please--') and str(here) not in released else f'{here}+g{sha}'
+          # each version is built from its git tag (a tag may be missing from PyPI: 0.2.1's upload never ran)
+          tag_of = {}
+          for t in subprocess.run(['git', 'tag', '-l', 'v*'], capture_output=True, text=True).stdout.split():
+              try:
+                  tag_of[str(Version(t[1:]))] = t
+              except InvalidVersion:
+                  pass
+          missing = [v for v in before if str(Version(v)) not in tag_of]
+          if missing:
+              raise SystemExit(f'no git tag for {missing}')
           print('before=' + ' '.join(str(Version(v)) for v in before))
+          print('tags=' + ' '.join(f'{Version(v)}={tag_of[str(Version(v))]}' for v in before))
           print('this=' + this)
           print('release_pr=' + ('true' if ref.startswith('release-please--') else 'false'))
           PY
@@ -91,14 +103,16 @@ jobs:
           restore-keys: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-
       - name: Install each version in its own environment
         env:
-          BEFORE: ${{ steps.pick.outputs.before }}
+          TAGS: ${{ steps.pick.outputs.tags }}
           THIS: ${{ steps.pick.outputs.this }}
           INCLUDE_THIS: ${{ inputs.include_this }}
         run: |
           args=""
-          for v in $BEFORE; do
+          for vt in $TAGS; do
+            v="${vt%%=*}"; t="${vt#*=}"
+            git worktree add -q "src/$v" "$t"
             python -m venv "venvs/$v"
-            "venvs/$v/bin/pip" install -q "diplo[leo]==$v"
+            "venvs/$v/bin/pip" install -q "./src/$v[leo]"
             "venvs/$v/bin/diplo-setup" > /dev/null
             args="$args --python $v=venvs/$v/bin/python"
           done
@@ -154,8 +168,9 @@ jobs:
             # is replaced by each newer run of that pull request
             if [ ! -e "keep/results/$v.json" ] || [ "$v" = "$THIS" ]; then cp "$f" "keep/results/$v.json"; fi
           done
-          python scripts/trackway.py strata keep/results/*.json --out keep/STRATA.md
+          python scripts/trackway.py strata keep/results/*.json --out keep/STRATA.md --html keep/index.html
           cp keep/STRATA.md keep/README.md
+          touch keep/.nojekyll                                # GitHub Pages serves index.html as it is
           git -C keep add -A
           git -C keep diff --cached --quiet || git -C keep commit -q -m "Trackway results from run ${{ github.run_id }} (${{ github.ref_name }})"
           git -C keep push -q origin trackway-results
