@@ -21,12 +21,16 @@ BASE = 'format: 1\nname: mine\nversion: 1\n'
 
 def test_shipped_configs_quick_and_full():
     assert set(config.shipped()) >= {'quick', 'full'}
-    q, f = config.load('quick'), config.load('full@1')
+    q, f = config.load('quick'), config.load('full')
     assert q.steps == ('search', 'quick_tests', 'deep_tests') and not q.triceratops
     assert f.steps == ('search', 'quick_tests', 'deep_tests', 'triceratops') and f.triceratops
-    assert f.parent.label() == 'quick@1'                          # full extends quick at an exact version
-    assert q.cutoff_files == f.cutoff_files == {'periodic': 'periodic_gates_v7.yaml', 'deep': 'deep_tests_v8.yaml'}
-    assert (q.cutoff_files['deep'], q.periodic_cutoffs) == (cli.DEEP, cli.PERIODIC_GATES)   # same files as 0.1
+    assert f.parent.label() == 'quick@2'                          # full extends quick at an exact version
+    assert q.cutoff_files == f.cutoff_files == {'periodic': 'periodic_gates_v8.yaml', 'deep': 'deep_tests_v8.yaml'}
+    assert (q.cutoff_files['deep'], q.periodic_cutoffs) == (cli.DEEP, cli.PERIODIC_GATES)
+    # the 0.2 configs stay shipped, unchanged, so an older result can be reproduced exactly
+    q1, f1 = config.load('quick@1'), config.load('full@1')
+    assert f1.parent.label() == 'quick@1'
+    assert q1.cutoff_files == f1.cutoff_files == {'periodic': 'periodic_gates_v7.yaml', 'deep': 'deep_tests_v8.yaml'}
     assert q.rules is None and q.reporters == ('plain-english', 'json')
     assert q.shipped and f.shipped and q.sha256 != f.sha256
     assert config.load().name == config.DEFAULT == 'full'
@@ -34,8 +38,8 @@ def test_shipped_configs_quick_and_full():
 
 def test_the_record_says_which_config_made_a_result():
     r = config.load('full').record()
-    assert (r['name'], r['version'], r['extends'], r['shipped']) == ('full', 1, 'quick@1', True)
-    assert len(r['sha256']) == 64 and r['files'] == ['shipped: full_v1.yaml', 'shipped: quick_v1.yaml']
+    assert (r['name'], r['version'], r['extends'], r['shipped']) == ('full', 2, 'quick@2', True)
+    assert len(r['sha256']) == 64 and r['files'] == ['shipped: full_v2.yaml', 'shipped: quick_v2.yaml']
 
 
 def test_your_own_config_with_rules(tmp_path):

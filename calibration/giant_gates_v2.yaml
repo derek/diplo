@@ -1,0 +1,38 @@
+# Giant-planet triage gates, version 2: giant_gates_v1 with the v7 flatness rule.
+# FROZEN once registered. Never edit; add giant_gates_v3 instead.
+name: giant_gates
+version: 2
+status: "current for giant-sized repeating dips from DIPLO 0.3 (1 Dec 2026). giant_gates_v1 stays the record for searches run before."
+why: "giant_gates_v1 still has the old flatness gate (oot_chi2 < 3). periodic_gates_v7 added a way through it for a dip that dwarfs the leftovers; the giant set never got it. On the settled giant TOI answer key (TTS-0054) flatness was the first failure of 20 of the 36 lost planets."
+motivated_by:
+  - "TTS-0054 answer key (60 confirmed giant planets, 60 false positives): G1_oot first failure for 20 of 36 lost planets."
+  - "Exoplanet Watch giant set (DIPLO 0.3, design half only): WASP-113 b and HAT-P-56 b fail G1_oot first."
+split_rule: "Fixed 1 Dec 2026 12:20Z before any re-gating: TTS-0054 development half = even TIC numbers, held-back half = odd TIC numbers. Exoplanet Watch: alternating rows of ew_set.json (dev / heldout)."
+changes_from_giant_gates_v1:
+  - "G1_oot: the periodic_gates_v7 rule, unchanged: fail when oot_chi2 >= 3 UNLESS both the red-noise version oot_chi2_red < 3 and sqrt(oot_chi2) / snr < 0.03. Either number missing: fail. Not re-tuned for giants: the same rel_cut 0.03."
+  - "All other gates and cutoffs unchanged from giant_gates_v1."
+scores:
+  - "Design halves (seen while building): TTS-0054 even TICs, saved measurements, giant planets kept 11 -> 16 of 32, false positives let through 4 -> 4 of 26. Exoplanet Watch design half (with periodic_gates_v8 cleaning) 10 -> 11 of 20."
+  - "Held-back halves (graded once, 1 Dec 2026 13:20Z, after the rule was fixed): TTS-0054 odd TICs: planets 13 -> 14 of 28, false positives 7 -> 7 of 34. Exoplanet Watch held-back half: 0.2.0 10 of 20, v8 cleaning + giant_gates_v1 9 (HAT-P-18 b now fails G1_rot), v8 + giant_gates_v2 12."
+  - "G1_seasons left unchanged: as information only it would keep 1 more design-half planet (HAT-P-13 b, one TESS season) but let 5 more settled false positives through."
+  - "Deep scorecard (Transit Trials, GitHub run 46647947044, with periodic_gates_v8 + this file): 28 of 28 metrics the same as DIPLO 0.2 with the size-routed scorecard (TT PR #324); nothing worse."
+known_object_match:
+  max_n_m: 10
+  tolerance: 0.003
+gates:
+  - {id: G0_stat,   label: "G0 search statistic above null", field: sde,   op: ">",  cut_by: {key: search_mode, cuts: {semi: 12.0, coherent: 14.86}}}
+  - {id: G0b_known, label: "G0b not TOI/CTOI/known planet"}
+  - {id: G0b_tce,   label: "G0b not SPOC TCE"}
+  - {id: G1_depth,  label: "G1 depth>0",                 field: depth,          op: ">",  cut: 0}
+  - {id: G1_snr,    label: "G1 SNR>7",                   field: snr,            op: ">",  cut: 7}
+  - {id: G1_oe,     label: "G1 odd-even<3sig (scatter errors)", field: oe_sig_scatter, op: "<", cut: 3}
+  - {id: G1_sec,    label: "G1 secondary<3sig",          field: sec_sig,        op: "<",  cut: 3}
+  - {id: G1_oot,    label: "G1 OOT chi2<3 (or red<3 and leftovers <3% of dip)", field: oot_chi2, op: "<", cut: 3, rel_cut: 0.03}
+  - {id: G1_rot,    label: "G1 not rotation",            rot_tolerance: 0.01, rot_min_power: 0.05}
+  - {id: G1_echo,   label: "G1 not a starspot echo (n x or 1/n x spin)", multiples: [3, 25], fractions: [3, 4], tolerance: 0.0005, min_power: 0.05}
+  - {id: G1_single, label: "G1 no single event>max(30%,1.5/N)", field: max_ev_frac, op: "<",  cut: 0.3, cut_per_transit: 1.5}
+  - {id: G1b_consistency, label: "G1b median/mean transit depth>0.5", field: depth_med_over_mean, op: ">", cut: 0.5}
+  - {id: G1_seasons,label: "G1 >=2 seasons, each SNR>2", min_seasons: 2, cut: 2}
+  - {id: G2_ntr,    label: "G2 >=3 transits",            field: ntr,            op: ">=", cut: 3}
+  - {id: G3_size,   label: "G3 giant size 8-22.4 Re",    field: rp_re,          op: "between", cut: [8.0, 22.4]}
+  - {id: G4_dur,    label: "G4 duration ratio 0.25-2",   field: dur_ratio,      op: "between", cut: [0.25, 2.0]}

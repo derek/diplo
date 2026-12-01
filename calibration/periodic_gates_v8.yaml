@@ -1,0 +1,34 @@
+# Periodic-transit triage gates, version 8: v7's gates unchanged, plus the light-curve cleaning keeps dips deeper than 20 x the scatter.
+# FROZEN once registered. Never edit; add v9 instead.
+name: periodic_gates
+version: 8
+status: "current from DIPLO 0.3 (registered 1 Dec 2026 after the deep scorecard: 28 of 28 metrics unchanged). v7 stays the record for searches run before."
+motivated_by:
+  - "WASP-18 (TIC 100100827), a known hot Jupiter, 1.09% deep: the cleaning (transit.periodic.prep) deleted every 15-minute bin more than 20 x the scatter below normal, so 4 of ~314 mid-dip bins were left and the depth came out 3,761 ppm (snr 126). With this change: 8,968 ppm, snr 623. Found by the DIPLO 0.3 thread on 1 Dec 2026 while checking the flatness measurement on made-up light curves."
+  - "searches/TTS-0054 (giant-planet answer key, 120 measured signals): no measured depth above 17.5 x the scatter, a ceiling just under the 20 x cut."
+cleaning:
+  keep_deep_dips: true
+changes_from_v7:
+  - "Cleaning, not a gate: a 15-minute bin more than 20 x the scatter below normal is still removed as a glitch, UNLESS the bin next to it (same stretch of data) is that low too. A glitch is one bin; a real dip that deep (a giant planet on a bright star, an eclipse) is several. Applied the same way to the upside-down null run, so the null cutoffs stay meaningful. Code: transit.periodic.prep, switched on by gates.load from the `cleaning` block above."
+  - "Expected effect: deeper, stronger, correctly sized dips for giant planets and eclipsing stars on bright stars; dip sizes (G3_size), snr and depth gates see the real dip. Flatness (G1_oot) is NOT expected to change much: WASP-18's flatness stays 125 because its light really varies around the orbit."
+  - "All gates and cutoffs identical to v7, including the null-derived G0_stat."
+known_object_match:
+  max_n_m: 10
+  tolerance: 0.003
+gates:
+  - {id: G0_stat,   label: "G0 search statistic above null", field: sde,   op: ">",  cut_by: {key: search_mode, cuts: {semi: 12.0, coherent: 14.86}}}
+  - {id: G0b_known, label: "G0b not TOI/CTOI/known planet"}
+  - {id: G0b_tce,   label: "G0b not SPOC TCE"}
+  - {id: G1_depth,  label: "G1 depth>0",                 field: depth,          op: ">",  cut: 0}
+  - {id: G1_snr,    label: "G1 SNR>7",                   field: snr,            op: ">",  cut: 7}
+  - {id: G1_oe,     label: "G1 odd-even<3sig (scatter errors)", field: oe_sig_scatter, op: "<", cut: 3}
+  - {id: G1_sec,    label: "G1 secondary<3sig",          field: sec_sig,        op: "<",  cut: 3}
+  - {id: G1_oot,    label: "G1 OOT chi2<3 (or red<3 and leftovers <3% of dip)", field: oot_chi2, op: "<", cut: 3, rel_cut: 0.03}
+  - {id: G1_rot,    label: "G1 not rotation",            rot_tolerance: 0.01, rot_min_power: 0.05}
+  - {id: G1_echo,   label: "G1 not a starspot echo (n x or 1/n x spin)", multiples: [3, 25], fractions: [3, 4], tolerance: 0.0005, min_power: 0.05}
+  - {id: G1_single, label: "G1 no single event>max(30%,1.5/N)", field: max_ev_frac, op: "<",  cut: 0.3, cut_per_transit: 1.5}
+  - {id: G1b_consistency, label: "G1b median/mean transit depth>0.5", field: depth_med_over_mean, op: ">", cut: 0.5}
+  - {id: G1_seasons,label: "G1 >=2 seasons, each SNR>2", min_seasons: 2, cut: 2}
+  - {id: G2_ntr,    label: "G2 >=3 transits",            field: ntr,            op: ">=", cut: 3}
+  - {id: G3_size,   label: "G3 Rp<8 Re",                 field: rp_re,          op: "<",  cut: 8}
+  - {id: G4_dur,    label: "G4 duration ratio 0.25-2",   field: dur_ratio,      op: "between", cut: [0.25, 2.0]}

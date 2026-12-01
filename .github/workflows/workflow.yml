@@ -18,10 +18,14 @@ jobs:
     uses: ./.github/workflows/tests.yml
     # tests.yml's auto-release job asks for these; GitHub refuses to start the whole run unless the caller
     # grants them, even though that job is skipped here (rc3's publish failed to start on 29 Nov 2026)
+    # 0.2.1's upload failed to start on 1 Dec 2026 for the same reason: tests.yml gained two jobs that post the
+    # "release checks" status (statuses: write) and this caller did not grant it. Keep this list a superset of
+    # every permissions block in tests.yml.
     permissions:
       contents: write
       pull-requests: write
       actions: write
+      statuses: write
     with:
       real_star: true
 
