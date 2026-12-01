@@ -91,6 +91,26 @@ getting the light curves becomes the next limit.
   known sample, then one full-frame sector as a trial. A GPU costs roughly $1 to $3 an hour, so it is for a few big
   runs, not a permanent all-sky search.
 
+## Later: a faster TRICERATOPS (number given when it is scheduled)
+
+One TRICERATOPS score takes 45 to 90 minutes per candidate on 4 cores (measured 1 Dec 2026: Ember 166 s a run,
+20 to 25 runs; three quarters of each run is drawing fake transit curves). The aim is a few minutes, so Transit
+Trials can score every candidate that survives the quick checks, not only the last few. Plan and measurements:
+[docs/FAST_TRICERATOPS.md](docs/FAST_TRICERATOPS.md).
+
+- Step A, no result change: run the 25 runs side by side on separate machines (Modal, in Transit Trials), cache
+  each star's setup, keep the compiled model. About 70 minutes down to about 5 of waiting; same cost.
+- Step B, a science change in its own minor release: the slow part rewritten in JAX for a GPU, same one million
+  draws and same 20 runs, first proven to match TRICERATOPS draw for draw on the processor, then on a GPU; deep
+  scorecard and every case's FPP old vs new. Estimate 1 to 3 minutes and a few cents per candidate. Optional extra
+  (`diplo[gpu]`); without a GPU, today's TRICERATOPS.
+- Order: after 0.3. GPU trials within the Modal budget; anything beyond a few dollars is asked first.
+
+## Later: ExoMiner++ as an optional extra
+
+ExoMiner++ as an optional DIPLO extra (needs Docker; information only, a peer to TRICERATOPS; code currently in
+Transit Trials PR #318; moves over in a later release).
+
 ## 1.0: after professional review
 
 1.0 waits until DIPLO has been reviewed by professional astronomers, not only until its checks pass. Zenodo

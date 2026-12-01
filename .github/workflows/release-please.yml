@@ -40,6 +40,8 @@ jobs:
             v=$(gh api "repos/${{ github.repository }}/contents/.release-please-manifest.json?ref=$b" --jq '.content' | base64 -d | python3 -c "import json,sys; print(json.load(sys.stdin)['.'])")
             case "$v" in *-rc*) full=false ;; *) full=true ;; esac
             gh workflow run tests.yml --repo "${{ github.repository }}" --ref "$b" -f real_star=true -f full_star=$full
+            # Trackway, the release benchmark (docs/TRACKWAY.md): report only, it never holds the release
+            gh workflow run trackway.yml --repo "${{ github.repository }}" --ref "$b" || echo "Trackway could not start (report only)"
           done
       - name: Upload the new release to PyPI (after all checks)
         if: ${{ steps.rp.outputs.release_created }}

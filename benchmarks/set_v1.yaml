@@ -1,0 +1,38 @@
+# The release benchmark's star list, version 1 (frozen 1 Dec 2026). Never edit this file: a change is a new file,
+# set_v2.yaml, with the reason written at the top, and its first run starts a new history line.
+#
+# Every star here was already used by the Transit Trials deep scorecard or DIPLO's nightly known-answer check,
+# so the benchmark exposes no new stars to tuning. Nobody designs a fix by looking at these stars' results
+# (Transit Trials AGENTS.md: no tuning on a scorecard set).
+version: 1
+frozen: '2026-12-01'
+
+# Known answers, tested at their known period with the version's own "quick" config (search, quick tests and
+# deep tests; no TRICERATOPS). From tests/data/known_answers.csv.
+#   within:  a confirmed planet that should come out with every test within its cutoff
+#   outside: a signal that should have at least one test outside its cutoff
+planets:
+  - {tic: 259377017, period: 5.66051, name: TOI-270 c, expect: within}
+  - {tic: 307210830, period: 3.6906764, name: L 98-59 c, expect: within}
+  - {tic: 413248763, period: 3.9306, name: GJ 357 b, expect: within}
+  - {tic: 261136679, period: 6.267823, name: pi Men c, expect: within}
+  - {tic: 278139343, period: 6.2016, name: TIC 278139343 (hand-checked false positive), expect: outside}
+  - {tic: 100100827, period: 0.94145223, name: WASP-18 b (giant with a secondary eclipse), expect: outside}
+
+# Quiet stars from the deep scorecard's upside-down list (Transit Trials searches/TTS-0013/data/null500.csv,
+# rows 1-100, every 12th). Each is searched upside down, where any signal that passes is a false alarm, and
+# again with a fake planet planted in its real light curve. Search and quick tests only: the deep tests look at
+# the TESS images, where an upside-down or planted dip does not exist.
+upside_down: [7685737, 31743274, 31928970, 41231040, 51922591, 138471034, 141539151, 141750185]
+
+# Fake planets: flat-bottomed dips (transit.inject.periodic), 2 hours long, depth from the planet size and the
+# star's catalogue radius, first dip at `phase` x period after the light curve starts.
+fakes:
+  - {tic: 7685737, period: 1.37, rp_earth: 3.0, phase: 0.31}
+  - {tic: 31743274, period: 2.11, rp_earth: 4.5, phase: 0.72}
+  - {tic: 31928970, period: 3.29, rp_earth: 2.5, phase: 0.05}
+  - {tic: 41231040, period: 4.83, rp_earth: 5.5, phase: 0.48}
+  - {tic: 51922591, period: 7.06, rp_earth: 3.5, phase: 0.90}
+  - {tic: 138471034, period: 10.4, rp_earth: 6.0, phase: 0.17}
+  - {tic: 141539151, period: 15.2, rp_earth: 4.0, phase: 0.63}
+  - {tic: 141750185, period: 22.7, rp_earth: 5.0, phase: 0.36}

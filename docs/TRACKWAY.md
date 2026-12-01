@@ -1,0 +1,103 @@
+# Trackway: the release benchmark
+
+Trackway runs the same fixed set of stars on every DIPLO release and records two things: **what DIPLO found**
+(science) and **how long each step took** (speed). It compares each release with the one before it, on the same
+machine and in the same run. Paleontologists work out how fast a dinosaur walked from its trackway; this is the
+same idea, with each release leaving its own set of tracks on the same ground.
+
+**Strata** is the history: one layer per release, newest on top, with charts. It lives on the
+[`trackway-results`](https://github.com/derek/diplo/tree/trackway-results) branch (`STRATA.md`, with one
+`results/<version>.json` per release).
+
+If you know Lighthouse CI, it works the same way:
+
+| Lighthouse CI | Trackway |
+|---|---|
+| A fixed list of URLs | A fixed list of stars, [benchmarks/set_v1.yaml](../benchmarks/set_v1.yaml), frozen |
+| Scores (performance, SEO...) | Science numbers: planets found, false alarms let through, planted fakes found |
+| Timings (LCP, TBT...) | Seconds per step: download, search, upside-down search, quick tests, each deep test, report |
+| Network throttling | Light curves and catalogue lookups are cached, and the steps that wait on archives (download, Gaia, Kepler, NASA lists) are left out of the speed budgets |
+| Several runs, median | Versions take turns star by star on one machine; the median time per star is compared |
+| Budgets in lighthouserc | The budgets below |
+| Comparison with the base branch | Comparison with the previous release |
+
+## What is in the set (version 1, frozen 1 Dec 2026)
+
+- **6 known answers**, each tested at its known period with that release's own `quick` config (search, quick tests and
+  deep tests, without TRICERATOPS): 4 confirmed planets that should pass every test, and 2 signals that should
+  fail at least one (TIC 278139343, the project's hand-checked false positive, and WASP-18 b, a giant with a
+  secondary eclipse).
+- **8 quiet stars searched upside down.** A dip in an upside-down light curve can't be a planet, so any signal
+  that passes every quick test is a false alarm.
+- **8 fake planets** planted in the same 8 stars' real light curves (2 to 6 Earth radii, 1.4 to 23 days). Search and
+  quick tests only, because the deep tests look at the TESS images, where a planted dip doesn't exist.
+
+Every star was already used by the Transit Trials deep scorecard or DIPLO's nightly known-answer check, so
+Trackway adds no new stars that could be tuned on. **Nobody designs a fix by looking at these stars' results.**
+The list is frozen: changing it means adding `set_v2.yaml` with the reason at the top, and Strata then starts a
+new line.
+
+TRICERATOPS is left out. It takes 45 to 90 minutes per candidate, and the nightly check already times it on Ember
+every night.
+
+## The numbers
+
+Science (each against the previous release):
+
+| Number | Better when |
+|---|---|
+| known planets found again at their period (of 4) | higher |
+| known planets with every test within its cutoff (of 4) | higher |
+| known false positives with a test outside its cutoff (of 2) | higher |
+| upside-down signals that pass every quick test | lower |
+| planted fakes found (of 8) | higher |
+| planted fakes found with every quick test within its cutoff (of 8) | higher |
+
+The table also lists the stars whose results changed at all. A patch release (0.2.1) must not change any.
+
+Speed: the median seconds per star (without archive lookups), and the total seconds for each step across all stars.
+
+There is no single 0-100 score. A blended number would let a speed-up hide a lost planet, so the science numbers
+stay separate.
+
+## Budgets (report only for now)
+
+- **Science:** any number worse than the previous release is flagged. For a patch release, any changed star is
+  flagged.
+- **Speed:** the median time per star more than 20% slower, or any step more than 50% slower in total (steps
+  under 30 seconds in total are ignored as noise), is flagged.
+- **Not measured:** an archive outage, a crash or a missing value is *not measured*, never a pass. A comparison with
+  any star not measured can't approve a release; run it again.
+
+Derek decided on 1 Dec 2026 to start with Trackway as report only: for the first few releases it only reports, so
+we learn how much timings normally vary between GitHub machines. After that, a red result will block release
+candidates. Official releases never merge by themselves anyway, so Derek sees the table first.
+
+## When it runs and what it costs
+
+- **Every release pull request:** release-please.yml starts it on the release branch. It compares the
+  previous release (installed from PyPI) with the release being made, posts the before/after table as a comment
+  on the pull request, and saves the result in Strata. It never holds the release.
+- **By hand:** Actions, *trackway*, *Run workflow*, on any branch. Leave `before` empty to compare with the newest
+  release, or list versions (`0.1.0 0.2.0 0.2.1`) to measure several. A branch that is not a release is saved as
+  `version+gSHA`, which Strata leaves out.
+- **Cost:** derek/diplo is public, so standard GitHub runners cost nothing. Expect about an hour per version, so about
+  two hours for a release pull request. That's an estimate from one measured star (TOI-270 c with deep tests, 4 to 6
+  minutes); a search-only star should take 1.5 to 2 minutes.
+- **Science releases** (0.3, 0.4, ...) still run the full deep scorecard in Transit Trials as well
+  (`deep-scorecard-branch.yml`, about 5.5 hours). Trackway is the quick check for every release, and it doesn't
+  replace that.
+
+## Running it yourself
+
+```
+# one environment per version
+uv venv -p 3.13 old && VIRTUAL_ENV=old uv pip install "diplo[leo]==0.2.0" && old/bin/diplo-setup
+uv venv -p 3.13 new && VIRTUAL_ENV=new uv pip install ".[leo]" && new/bin/diplo-setup
+pip install pyyaml packaging
+python3 scripts/trackway.py run --python 0.2.0=old/bin/python --python new=new/bin/python --out out
+python3 scripts/trackway.py compare out/0.2.0.json out/new.json --markdown
+python3 scripts/trackway.py strata out/*.json --out STRATA.md
+```
+
+`--only 2` runs just the first two stars, as a smoke test. It never counts as a result.

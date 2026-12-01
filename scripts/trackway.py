@@ -1,0 +1,385 @@
+"""Trackway, the release benchmark: the same fixed stars on every DIPLO release, science numbers plus seconds per step.
+
+Think of Lighthouse CI: a fixed list of pages, scores plus timings, compared with the previous build. Here the
+"pages" are the stars in benchmarks/set_v1.yaml, the scores are what DIPLO finds and lets through, and the timings
+are how long each step of a run took. Nothing here changes a result: it only runs DIPLO and writes down what came
+out (docs/TRACKWAY.md).
+
+    # run two installed versions side by side on this machine (each python has its own DIPLO installed)
+    python3 scripts/trackway.py run --python 0.2.0=old/bin/python --python 0.2.1=new/bin/python --out bench/
+    # compare two result files: before/after table, budgets flagged (report only for now)
+    python3 scripts/trackway.py compare bench/0.2.0.json bench/0.2.1.json --markdown
+    # Strata: one row per version, with charts (the history page)
+    python3 scripts/trackway.py strata results/*.json --out STRATA.md
+
+How a run works: every star is run in a fresh process (like a person typing `diplo`), once per version, and the
+versions take turns star by star (old, new, then new, old), so a busy or slow moment on the machine hits both.
+Light curves and catalogue lookups are fetched once and cached, and the steps that wait on archives are
+reported but left out of the speed comparison: the archive's speed is not DIPLO's.
+
+What counts (an outage, crash or missing value is "not measured", never a pass, and a run with any star not
+measured cannot approve a release):
+  planets      known answers at their known period, with the version's own `quick` config (search, quick
+               tests, deep tests; no TRICERATOPS): found again? every test within its cutoff (within) or at least
+               one outside (outside), as expected?
+  upside_down  quiet stars searched upside down: signals above the star's chance level with every quick test
+               within its cutoff are false alarms
+  fakes        fake planets planted in the same quiet stars: found at the planted period (within 0.3%)? and with
+               every quick test within its cutoff?
+"""
+import argparse, glob, inspect, json, os, platform, statistics, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+DEFAULT_SET = os.path.join(ROOT, 'benchmarks', 'set_v1.yaml')
+PERIOD_TOL = 0.003                  # a fake counts as found within 0.3% of its period (the deep scorecard's rule)
+EARTH_IN_SUN = 6371e3 / 6.957e8
+# Steps that mostly wait on outside archives (light curves, Gaia, Kepler, NASA's lists). They are cached after the
+# first run, so their time says more about the archive and the cache than about DIPLO: reported, but left out of
+# the time per star and the speed budgets.
+LOOKUP_STEPS = ('download', 'gaia_flags', 'kepler', 'ffi_tce')
+
+# Budgets (docs/TRACKWAY.md). Report only until Derek switches them on (decided 1 Dec 2026: a few releases
+# first, to learn the normal run-to-run spread of the timings).
+BUDGET_STAR_SLOWER = 0.20           # median seconds per star, without archive lookups: more than 20% slower is flagged
+BUDGET_STEP_SLOWER = 0.50           # any single step's total: more than 50% slower is flagged
+BUDGET_MIN_SECONDS = 30             # ...if that step takes at least this long in total (tiny steps are all noise)
+
+# metric -> (direction, plain words). +1: more is better; -1: fewer is better.
+METRICS = {
+    'planets_found':        (+1, 'known planets found again at their period'),
+    'planets_within':       (+1, 'known planets with every test within its cutoff'),
+    'false_positives_caught': (+1, 'known false positives with a test outside its cutoff'),
+    'upside_down_false_alarms': (-1, 'upside-down signals that pass every quick test: false alarms'),
+    'fakes_found':          (+1, 'planted fake planets found'),
+    'fakes_within':         (+1, 'planted fakes found with every quick test within its cutoff'),
+}
+
+
+# ---------------------------------------------------------------------------------------------- one star
+def _load_set(path):
+    import yaml
+    with open(path) as fh:
+        return yaml.safe_load(fh)
+
+
+def jobs(bench):
+    out = [dict(kind='planet', **p) for p in bench['planets']]
+    out += [dict(kind='upside_down', tic=t) for t in bench['upside_down']]
+    out += [dict(kind='fake', **f) for f in bench['fakes']]
+    return out
+
+
+def _job_id(j):
+    return f"{j['kind']}-{j['tic']}" + (f"-{j['period']}" if j['kind'] != 'upside_down' else '')
+
+
+def _checks(sig):
+    """[(test, outcome, value)] of a signal's checks, from either a live result (Check objects) or JSON."""
+    out = []
+    for c in sig.get('checks') or []:
+        if isinstance(c, (list, tuple)):        # already in this form (a stored row)
+            c = dict(zip(('test', 'outcome', 'value'), c))
+        get = (lambda k: c.get(k)) if isinstance(c, dict) else (lambda k: getattr(c, k, None))
+        v = get('value')
+        out.append((get('test'), get('outcome'), round(float(v), 6) if isinstance(v, (int, float)) and v == v else None))
+    return out
+
+
+def _all_within(sig):
+    """True only if the signal is above the star's chance level and every judged test is within its cutoff:
+    anything not measured counts against it, never for it."""
+    judged = [(t, o) for t, o, _ in _checks(sig) if o != 'info' and t != 'search.sde']
+    return bool(sig.get('above_cut')) and bool(judged) and all(o == 'pass' for _, o in judged)
+
+
+def _any_outside(sig):
+    return any(o == 'fail' for t, o, _ in _checks(sig) if t != 'search.sde')
+
+
+def run_one(job, workdir):
+    """Run one star in this process with whatever DIPLO is installed; returns a JSON-able row."""
+    t_start = time.time()
+    import transit
+    from transit import cli, data, inject, pipeline, progress as _progress
+    startup = time.time() - t_start
+    hide = getattr(_progress, 'hide_library_notices', None)
+    if hide:
+        hide()
+
+    class Stopwatch(_progress.Progress):
+        """A progress display that shows nothing and writes down how long each step took."""
+        def __init__(self):
+            super().__init__(enabled=False)
+            self.seconds = {}
+
+        def done(self, name, *a, **k):
+            self.seconds[name] = round(self.seconds.get(name, 0.0) + time.time() - self.step_start, 2)
+            return super().done(name, *a, **k)
+
+    kind, tic = job['kind'], int(job['tic'])
+    truth = None
+    if kind in ('upside_down', 'fake'):
+        load0 = data.load
+
+        def load(t, *a, **k):
+            L = load0(t, *a, **k)
+            if int(t) != tic:
+                return L
+            if kind == 'upside_down':
+                L = dict(L); L['f'] = 2.0 - L['f']
+                return L
+            return inject.periodic(L, *truth_for(L))
+        cache = {}
+
+        def truth_for(L):
+            if 'v' not in cache:
+                rad = float(data.star(tic)['rad'])
+                depth = (job['rp_earth'] * EARTH_IN_SUN / rad) ** 2
+                cache['v'] = (float(job['period']), float(L['t'][0] + job['phase'] * job['period']), 2.0, depth)
+            return cache['v']
+        data.load = load
+        # search and quick tests only: the deep tests read the TESS images, which hold no flipped or planted dip
+        pipeline.deep_periodic = lambda *a, **k: ([], {})
+    watch = Stopwatch()
+    params = inspect.signature(cli.run).parameters
+    opts = dict(config='quick') if 'config' in params else dict(quick=True)    # 0.1.x had no configs
+    out = os.path.join(workdir, _job_id(job))
+    clock = time.time()
+    err = None
+    try:
+        res = cli.run(tic, period=job.get('period') if kind == 'planet' else None, out=out, log=lambda *_: None,
+                      progress=watch, **opts)
+    except Exception as e:          # a crash is "not measured", never a pass
+        res, err = {}, f'{type(e).__name__}: {e}'[:300]
+    total = time.time() - clock
+    row = dict(id=_job_id(job), kind=kind, tic=tic, version=transit.__version__, seconds=dict(watch.seconds),
+               seconds_total=round(total, 2), seconds_startup=round(startup, 2))
+    row['seconds']['report'] = round(max(0.0, total - sum(watch.seconds.values())), 2)
+    result = res.get('result')
+    row['result'] = result if not err else 'not measured'
+    row['why'] = err or res.get('why')
+    if err or result == 'not measured':
+        row['measured'] = False
+        return row
+    row['measured'] = True
+    sigs = res.get('signals') or []
+    row['signals'] = [dict(P=round(float(s['vet']['P']), 6), above_cut=bool(s.get('above_cut')), checks=_checks(s))
+                      for s in sigs]
+    if kind == 'planet':
+        lead = sigs[0] if sigs and result not in ('not found', 'no signal') else None
+        row['found'] = lead is not None
+        row['within'] = bool(lead) and _all_within(lead)
+        row['outside'] = bool(lead) and _any_outside(lead)
+        row['expect'] = job['expect']
+    elif kind == 'upside_down':
+        row['false_alarms'] = sum(_all_within(s) for s in sigs)
+    else:
+        hits = [s for s in sigs if abs(float(s['vet']['P']) / float(job['period']) - 1) < PERIOD_TOL]
+        row['found'] = bool(hits)
+        row['within'] = any(_all_within(s) for s in hits)
+    return row
+
+
+# ---------------------------------------------------------------------------------------------- a whole run
+def summarize(rows, label, bench_version):
+    m = dict.fromkeys(METRICS, 0)
+    unmeasured = [r['id'] for r in rows if not r.get('measured')]
+    for r in rows:
+        if not r.get('measured'):
+            continue
+        if r['kind'] == 'planet':
+            if r['expect'] == 'within':
+                m['planets_found'] += r['found']; m['planets_within'] += r['within']
+            else:
+                m['false_positives_caught'] += r['outside']
+        elif r['kind'] == 'upside_down':
+            m['upside_down_false_alarms'] += r['false_alarms']
+        else:
+            m['fakes_found'] += r['found']; m['fakes_within'] += r['within']
+    out_of = dict(planets_found=sum(r['kind'] == 'planet' and r.get('expect') == 'within' for r in rows),
+                  false_positives_caught=sum(r['kind'] == 'planet' and r.get('expect') == 'outside' for r in rows),
+                  fakes_found=sum(r['kind'] == 'fake' for r in rows))
+    out_of['planets_within'], out_of['fakes_within'] = out_of['planets_found'], out_of['fakes_found']
+    steps = {}
+    for r in rows:
+        for k, v in r.get('seconds', {}).items():
+            steps[k] = round(steps.get(k, 0.0) + v, 1)
+    per_star = [r['seconds_total'] - sum(r['seconds'].get(k, 0) for k in LOOKUP_STEPS) for r in rows if r.get('measured')]
+    return dict(label=label, version=rows[0]['version'] if rows else None, benchmark_set=bench_version,
+                metrics=m, out_of=out_of, unmeasured=unmeasured,
+                timing=dict(median_star_seconds=round(statistics.median(per_star), 1) if per_star else None,
+                            total_seconds=round(sum(r['seconds_total'] for r in rows), 1),
+                            total_without_lookups=round(sum(per_star), 1), steps=steps),
+                machine=dict(cpus=os.cpu_count(), system=platform.platform(), python=platform.python_version(),
+                             runner=os.environ.get('RUNNER_NAME') or os.environ.get('RUNNER_OS') or 'local'),
+                when_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), stars=rows)
+
+
+def run_many(pythons, bench_path, out_dir, only=None):
+    """pythons: [(label, python executable)]. Versions take turns star by star; each star in a fresh process."""
+    bench = _load_set(bench_path)
+    js = jobs(bench)
+    if only:
+        js = js[:only]
+    os.makedirs(out_dir, exist_ok=True)
+    rows = {label: [] for label, _ in pythons}
+    work = tempfile.mkdtemp(prefix='diplo-bench-')
+    for i, job in enumerate(js):
+        order = pythons if i % 2 == 0 else pythons[::-1]
+        for label, py in order:
+            out = os.path.join(work, f'{label}-{_job_id(job)}.json')
+            cmd = [py, os.path.abspath(__file__), 'one', '--job', json.dumps(job), '--work', os.path.join(work, label),
+                   '--out', out]
+            t = time.time()
+            p = subprocess.run(cmd, capture_output=True, text=True)
+            if p.returncode == 0 and os.path.exists(out):
+                row = json.load(open(out))
+            else:
+                row = dict(id=_job_id(job), kind=job['kind'], tic=job['tic'], measured=False, result='not measured',
+                           why=f'run failed (exit {p.returncode}): ' + (p.stderr or '')[-300:], seconds={},
+                           seconds_total=round(time.time() - t, 2), version=None)
+            rows[label].append(row)
+            print(f"[{i + 1}/{len(js)}] {label:>10} {row['id']:<28} {row['seconds_total']:7.1f} s  {row.get('result')}",
+                  flush=True)
+    paths = []
+    for label, _ in pythons:
+        s = summarize(rows[label], label, bench.get('version'))
+        path = os.path.join(out_dir, f'{label}.json')
+        with open(path, 'w') as fh:
+            json.dump(s, fh, indent=1)
+        paths.append(path)
+    return paths
+
+
+# ---------------------------------------------------------------------------------------------- comparing
+def _fingerprint(row):
+    return json.dumps([row.get('result'), row.get('signals')], sort_keys=True)
+
+
+def compare(a, b):
+    """Before (a) / after (b): metric rows, timing rows, flags, and the stars whose results changed."""
+    rows, flags = [], []
+    for k, (direction, words) in METRICS.items():
+        x, y = a['metrics'].get(k), b['metrics'].get(k)
+        worse = x is not None and y is not None and (y - x) * direction < 0
+        n = b['out_of'].get(k)
+        rows.append(dict(metric=k, words=words, before=x, after=y, out_of=n,
+                         change='worse' if worse else ('better' if x != y else 'same')))
+        if worse:
+            flags.append(f'science: {words} went from {x} to {y}')
+    changed = [r['id'] for r, s in zip(a['stars'], b['stars']) if r['id'] == s['id'] and _fingerprint(r) != _fingerprint(s)]
+    unmeasured = sorted(set(a['unmeasured']) | set(b['unmeasured']))
+    if unmeasured:
+        flags.append(f'not measured: {len(unmeasured)} star run(s) ({", ".join(unmeasured)}); this comparison cannot approve a release')
+    ta, tb = a['timing'], b['timing']
+    trows = []
+
+    def slower(x, y):
+        return (y - x) / x if x else 0.0
+    if ta['median_star_seconds'] and tb['median_star_seconds']:
+        s = slower(ta['median_star_seconds'], tb['median_star_seconds'])
+        trows.append(dict(step='median seconds per star (without archive lookups)', before=ta['median_star_seconds'],
+                          after=tb['median_star_seconds'], change=s))
+        if s > BUDGET_STAR_SLOWER:
+            flags.append(f'speed: median time per star {100 * s:.0f}% slower (budget {100 * BUDGET_STAR_SLOWER:.0f}%)')
+    for step in sorted(set(ta['steps']) | set(tb['steps']), key=lambda k: -max(ta['steps'].get(k, 0), tb['steps'].get(k, 0))):
+        x, y = ta['steps'].get(step, 0.0), tb['steps'].get(step, 0.0)
+        s = slower(x, y)
+        trows.append(dict(step=step + (' (archive lookup)' if step in LOOKUP_STEPS else ''), before=x, after=y, change=s))
+        if step not in LOOKUP_STEPS and max(x, y) >= BUDGET_MIN_SECONDS and s > BUDGET_STEP_SLOWER:
+            flags.append(f'speed: step "{step}" {100 * s:.0f}% slower in total (budget {100 * BUDGET_STEP_SLOWER:.0f}%)')
+    return dict(before=a['label'], after=b['label'], metrics=rows, timing=trows, changed_stars=changed, flags=flags)
+
+
+def markdown(c):
+    lines = [f"### Release benchmark: {c['before']} → {c['after']}", '',
+             '| Science | ' + c['before'] + ' | ' + c['after'] + ' | |', '|---|---:|---:|---|']
+    mark = dict(worse='❌ worse', better='✅ better', same='')
+    for r in c['metrics']:
+        of = f" of {r['out_of']}" if r['out_of'] else ''
+        lines.append(f"| {r['words']} | {r['before']}{of} | {r['after']}{of} | {mark[r['change']]} |")
+    lines += ['', '| Seconds (all stars) | ' + c['before'] + ' | ' + c['after'] + ' | change |', '|---|---:|---:|---:|']
+    for r in c['timing']:
+        ch = f"{100 * r['change']:+.0f}%" if r['before'] else ''
+        lines.append(f"| {r['step']} | {r['before']:.0f} | {r['after']:.0f} | {ch} |")
+    lines += ['', f"Stars whose results changed: {len(c['changed_stars'])}"
+              + (f" ({', '.join(c['changed_stars'])})" if c['changed_stars'] else ' (identical results)'), '']
+    lines += (['**Flags (report only for now):**'] + [f'- {f}' for f in c['flags']]) if c['flags'] else ['No flags.']
+    lines += ['', '_Archive lookups (light curves, Gaia, Kepler, NASA lists) depend on the archives and the cache, not on '
+              'DIPLO, and are left out of the time per star and the speed budgets._']
+    return '\n'.join(lines)
+
+
+# ---------------------------------------------------------------------------------------------- history
+def _vkey(v):
+    from packaging.version import Version
+    return Version(str(v))
+
+
+def strata(paths):
+    """Strata (STRATA.md): one row per version, oldest at the bottom like rock layers, with two charts GitHub
+    draws itself (mermaid)."""
+    rs = sorted((json.load(open(p)) for p in paths), key=lambda r: _vkey(r['label']))
+    vs = [r['label'] for r in rs]
+    lines = ['# Strata: Trackway results, release by release', '',
+             'Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO release, all on '
+             f"benchmark set v{rs[-1]['benchmark_set'] if rs else '?'} ([docs/TRACKWAY.md](../docs/TRACKWAY.md)). "
+             'Seconds are for the whole set without archive lookups, on the machine named in each result file; compare '
+             'versions measured on the same kind of machine.', '',
+             '| Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |',
+             '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|']
+    for r in reversed(rs):          # newest layer on top
+        m, o = r['metrics'], r['out_of']
+        lines.append(f"| {r['label']} | {m['planets_found']}/{o['planets_found']} | {m['planets_within']}/{o['planets_within']} | "
+                     f"{m['false_positives_caught']}/{o['false_positives_caught']} | {m['upside_down_false_alarms']} | "
+                     f"{m['fakes_found']}/{o['fakes_found']} | {m['fakes_within']}/{o['fakes_within']} | "
+                     f"{r['timing']['median_star_seconds']} | {r['timing']['total_without_lookups']:.0f} | "
+                     f"{len(r['unmeasured'])} | {r['when_utc'][:10]} |")
+    if rs:
+        xs = '[' + ', '.join(f'"{v}"' for v in vs) + ']'
+        found = [r['metrics']['planets_within'] + r['metrics']['fakes_within'] for r in rs]
+        lines += ['', '## Science: planets and fakes passing every test (more is better)', '', '```mermaid', 'xychart-beta',
+                  f'  x-axis {xs}', '  y-axis "passing every test"', f'  bar {found}', '```',
+                  '', '## Speed: median seconds per star, without archive lookups (less is better)', '', '```mermaid',
+                  'xychart-beta', f'  x-axis {xs}', '  y-axis "seconds"',
+                  f"  bar {[r['timing']['median_star_seconds'] for r in rs]}", '```']
+    return '\n'.join(lines) + '\n'
+
+
+# ---------------------------------------------------------------------------------------------- command line
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    o = sub.add_parser('one', help='(internal) run one star with the DIPLO installed in this python')
+    o.add_argument('--job', required=True); o.add_argument('--work', required=True); o.add_argument('--out', required=True)
+    r = sub.add_parser('run', help='run the benchmark set with one or more installed versions, taking turns')
+    r.add_argument('--python', action='append', required=True, metavar='LABEL=PYTHON')
+    r.add_argument('--set', default=DEFAULT_SET); r.add_argument('--out', required=True)
+    r.add_argument('--only', type=int, help='only the first N stars (a smoke test, never a result)')
+    c = sub.add_parser('compare', help='before/after table of two result files')
+    c.add_argument('before'); c.add_argument('after'); c.add_argument('--markdown', action='store_true')
+    h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
+    h.add_argument('results', nargs='+'); h.add_argument('--out', required=True)
+    a = ap.parse_args(argv)
+    if a.cmd == 'one':
+        os.makedirs(a.work, exist_ok=True)
+        row = run_one(json.loads(a.job), a.work)
+        with open(a.out, 'w') as fh:
+            json.dump(row, fh)
+    elif a.cmd == 'run':
+        pys = [tuple(x.split('=', 1)) for x in a.python]
+        for p in run_many(pys, a.set, a.out, a.only):
+            print('wrote', p)
+    elif a.cmd == 'compare':
+        res = compare(json.load(open(a.before)), json.load(open(a.after)))
+        print(markdown(res) if a.markdown else json.dumps(res, indent=1))
+    elif a.cmd == 'strata':
+        paths = sorted(p for x in a.results for p in glob.glob(x))
+        with open(a.out, 'w') as fh:
+            fh.write(strata(paths))
+        print('wrote', a.out)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
