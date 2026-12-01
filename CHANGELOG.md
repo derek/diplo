@@ -6,6 +6,18 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.2.0](https://github.com/derek/diplo/compare/v0.2.0-rc1...v0.2.0) (2026-12-01)
+
+
+### Documentation
+
+* the pulsating-star fix is not in 0.2: checked on 96 pulsating A and F stars it did not lower the upside-down cutoff and found no more planted planets that pass every gate, so it is parked on its own branch with its results in docs/PULSATION.md; the roadmap says so ([f8fceaa](https://github.com/derek/diplo/commit/f8fceaa56bd2adcbb7355711d39affe4daf8b18f))
+
+
+### Other
+
+* release 0.2.0: --config, neutral reports and rule files, the same results as 0.1.0 (Transit Trials deep scorecard 28 of 28 lines the same; upgrade check 16 of 16 cases the same) ([f8fceaa](https://github.com/derek/diplo/commit/f8fceaa56bd2adcbb7355711d39affe4daf8b18f))
+
 ## [0.2.0-rc1](https://github.com/derek/diplo/compare/v0.1.0...v0.2.0-rc1) (2026-11-30)
 
 
