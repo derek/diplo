@@ -7,8 +7,7 @@
 # Started by release-please.yml on every release pull request (a PR opened by the built-in token starts no
 # workflow itself), or by hand ("Run workflow") on any branch. Public repository: standard runners cost nothing.
 # Each version's first result is kept on the `trackway-results` branch (results/<version>.json) and Strata
-# (STRATA.md and index.html there) is redrawn: one row per release, with charts. GitHub Pages serves that branch
-# (Settings > Pages > Deploy from a branch > trackway-results, / (root)).
+# (STRATA.md there) is redrawn. The website (pages.yml) rebuilds after every run, with Strata at /strata/.
 name: trackway
 
 on:
@@ -172,9 +171,8 @@ jobs:
             # is replaced by each newer run of that pull request
             if [ ! -e "keep/results/$v.json" ] || [ "$v" = "$THIS" ]; then cp "$f" "keep/results/$v.json"; fi
           done
-          python scripts/trackway.py strata keep/results/*.json --out keep/STRATA.md --html keep/index.html
-          cp keep/STRATA.md keep/README.md
-          touch keep/.nojekyll                                # GitHub Pages serves index.html as it is
+          python scripts/trackway.py strata keep/results/*.json --out keep/STRATA.md
+          cp keep/STRATA.md keep/README.md                    # the web page is built by pages.yml
           git -C keep add -A
           git -C keep diff --cached --quiet || git -C keep commit -q -m "Trackway results from run ${{ github.run_id }} (${{ github.ref_name }})"
           git -C keep push -q origin trackway-results

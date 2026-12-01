@@ -5,10 +5,11 @@ Trackway runs the same fixed set of stars on every DIPLO release and records two
 machine and in the same run. Paleontologists work out how fast a dinosaur walked from its trackway; this is the
 same idea, with each release leaving its own set of tracks on the same ground.
 
-**Strata** is the history: one layer per release, newest on top, with charts. It is a web page on GitHub Pages
-(https://derek.github.io/diplo/), built from the
-[`trackway-results`](https://github.com/derek/diplo/tree/trackway-results) branch, which also holds `STRATA.md`
-(the same table, readable on GitHub) and one `results/<version>.json` per release.
+**Strata** is the history: one layer per release, newest on top, with charts and a picker to compare any two
+releases. It is on the DIPLO website at https://derek.github.io/diplo/strata/ (built by `.github/workflows/pages.yml`
+after every Trackway run). The data lives on the
+[`trackway-results`](https://github.com/derek/diplo/tree/trackway-results) branch: one `results/<version>.json` per
+release, plus `STRATA.md`, the same table readable on GitHub.
 
 If you know Lighthouse CI, it works the same way:
 

@@ -395,6 +395,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
 </head>
 <body>
 <main>
+  <p style="margin:0 0 8px"><a href="../">← DIPLO</a></p>
   <h1>Strata</h1>
   <p class="lead">Trackway results for every DIPLO release, newest first. The same fixed stars every time: what DIPLO
   finds, and how fast it runs. <a href="https://github.com/derek/diplo/blob/main/docs/TRACKWAY.md">How it works</a>.</p>
