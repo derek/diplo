@@ -290,7 +290,12 @@ def run_many(pythons, bench_path, out_dir, only=None):
 
 # ---------------------------------------------------------------------------------------------- comparing
 def _fingerprint(row):
-    return json.dumps([row.get('result'), row.get('signals')], sort_keys=True)
+    """What a star's result is, for "did it change": the result, and each signal's period and test outcomes and
+    values. The values of `info` checks are left out: they are archive lookups shown for information (for example
+    a NASA list that answered "none" once and could not be reached the next time), not DIPLO's judgement."""
+    sigs = [dict(s, checks=[[c[0], c[1], None if c[1] == 'info' else c[2]] for c in s.get('checks', [])])
+            for s in row.get('signals') or []]
+    return json.dumps([row.get('result'), sigs], sort_keys=True)
 
 
 def trackway_of(r):

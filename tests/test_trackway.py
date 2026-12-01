@@ -184,3 +184,12 @@ def test_vetting_is_taken_out_of_search_null(monkeypatch, tmp_path):
     row = tw.run_one(dict(kind='planet', tic=1, period=1.0, expect='within'), str(tmp_path))
     s = row['seconds']
     assert 0.35 < s['vetting'] < 0.6 and s['search_null'] < 0.2   # 0.4 s of vetting moved out of search_null
+
+
+def test_info_lookup_values_are_not_a_changed_result():
+    a, b = base_rows(), base_rows()
+    a[0]['signals'] = [dict(P=1.0, above_cut=True, checks=[('known.ffi_tce', 'info', None), ('test0', 'pass', 1.0)])]
+    b[0]['signals'] = [dict(P=1.0, above_cut=True, checks=[('known.ffi_tce', 'info', 0.0), ('test0', 'pass', 1.0)])]
+    assert tw.compare(tw.summarize(a, 'a', 1), tw.summarize(b, 'b', 1))['changed_stars'] == []
+    b[0]['signals'][0]['checks'][1] = ('test0', 'pass', 1.5)          # a real test value still counts
+    assert tw.compare(tw.summarize(a, 'a', 1), tw.summarize(b, 'b', 1))['changed_stars'] == ['planet-1']
