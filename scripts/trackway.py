@@ -388,6 +388,8 @@ p.lead { color:var(--muted); margin:0 0 20px }
 .tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px }
 table { border-collapse:collapse; width:100%; font-size:.9rem } th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap }
 th:first-child, td:first-child { text-align:left } th { color:var(--muted); font-weight:600 }
+.pick { display:flex; gap:16px; flex-wrap:wrap; margin:0 0 10px } .pick select { font:inherit; margin-left:6px; padding:4px 8px;
+        border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink) }
 footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(--a) }
 </style>
 </head>
@@ -401,6 +403,9 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   <div class="chart"><canvas id="sci"></canvas></div>
   <h2>Speed across releases: seconds for the whole set, by step (less is better)</h2>
   <div class="chart"><canvas id="speed"></canvas></div>
+  <h2>Compare two releases</h2>
+  <div class="pick"><label>Before <select id="pa"></select></label><label>After <select id="pb"></select></label></div>
+  <div class="tablewrap"><table id="cmp"></table></div>
   <h2>Layers</h2>
   <div class="tablewrap"><table id="layers"></table></div>
   <footer>Archive lookups (light curves, Gaia, Kepler, NASA lists) are left out of the times: they measure the archives
@@ -450,6 +455,26 @@ new Chart(document.getElementById('speed'), { type: 'bar', data: { labels, datas
 let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
 for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
 document.getElementById('layers').innerHTML = t;
+const pa = document.getElementById('pa'), pb = document.getElementById('pb');
+for (const sel of [pa, pb]) sel.innerHTML = D.map((d, i) => `<option value="${i}">${esc(d.label)}</option>`).join('');
+pa.value = Math.max(0, D.length - 2); pb.value = Math.max(0, D.length - 1);
+function cmp() {
+  const a = D[+pa.value], b = D[+pb.value];
+  if (!a || !b) return;
+  const mark = (k, x, y) => x === y ? '' : ((y - x) * (B[k] || -1) > 0 ? '<span class="up">better</span>' : '<span class="down">worse</span>');
+  let h = `<tr><th></th><th>${esc(a.label)}</th><th>${esc(b.label)}</th><th></th></tr>`;
+  for (const k of keys) h += `<tr><td>${esc(W[k])}</td><td>${a.metrics[k]}</td><td>${b.metrics[k]}</td><td>${mark(k, a.metrics[k], b.metrics[k])}</td></tr>`;
+  const pct = (x, y) => x ? `${y > x ? '+' : ''}${Math.round(100 * (y - x) / x)}%` : '';
+  const cls = (x, y) => y > x * 1.2 ? 'down' : (y < x ? 'up' : '');
+  h += `<tr><td><b>median seconds per star</b></td><td>${Math.round(a.median)}</td><td>${Math.round(b.median)}</td><td class="${cls(a.median, b.median)}">${pct(a.median, b.median)}</td></tr>`;
+  const st = [...new Set([...Object.keys(a.steps), ...Object.keys(b.steps)])].sort((x, y) => (b.steps[y] || 0) - (b.steps[x] || 0));
+  for (const k of st) { const x = a.steps[k] || 0, y = b.steps[k] || 0;
+    h += `<tr><td>&nbsp;&nbsp;${esc(k)} (all stars)</td><td>${Math.round(x)}</td><td>${Math.round(y)}</td><td class="${cls(x, y)}">${pct(x, y)}</td></tr>`; }
+  if (a.machine.cpus !== b.machine.cpus || a.machine.runner !== b.machine.runner)
+    h += `<tr><td colspan="4" class="down">Measured on different machines: compare speeds with care.</td></tr>`;
+  document.getElementById('cmp').innerHTML = h;
+}
+pa.onchange = pb.onchange = cmp; cmp();
 </script>
 </body>
 </html>
