@@ -39,6 +39,19 @@ EARTH_IN_SUN = 6371e3 / 6.957e8
 # the time per star and the speed budgets.
 LOOKUP_STEPS = ('download', 'gaia_flags', 'kepler', 'ffi_tce')
 
+# The version of Trackway itself (the benchmark, not DIPLO). Bump it whenever a change would make a new result
+# differ from an old one for the same DIPLO: the star set, which steps are timed and how, or how a science number
+# is counted. Wording, charts and the page don't bump it. Results record it (`trackway`; files from before
+# versioning are 1), results are kept per Trackway version, Strata only puts results of the same Trackway version
+# side by side, and a comparison across versions is flagged. After a bump, past releases are measured again on
+# the new version (docs/TRACKWAY.md).
+TRACKWAY_VERSION = 2
+TRACKWAY_CHANGES = {
+    1: '1 Dec 2026: first version (benchmark set v1, 6 science numbers, seconds per DIPLO step).',
+    2: '1 Dec 2026: checking the search signals ("vetting") is timed as its own step; before, it was counted '
+       'inside "search_null" with the upside-down search, which hid the 0.2.1 speed-up.',
+}
+
 # Budgets (docs/TRACKWAY.md). Report only until Derek switches them on (decided 1 Dec 2026: a few releases
 # first, to learn the normal run-to-run spread of the timings).
 BUDGET_STAR_SLOWER = 0.20           # median seconds per star, without archive lookups: more than 20% slower is flagged
@@ -117,6 +130,20 @@ def run_one(job, workdir):
             self.seconds[name] = round(self.seconds.get(name, 0.0) + time.time() - self.step_start, 2)
             return super().done(name, *a, **k)
 
+    # Trackway v2: time the vetting of search signals (pipeline.triage_star, real and upside-down) on its own.
+    # DIPLO reports it inside the "search_null" step, so it is taken out of that step again below. Every DIPLO
+    # release so far has triage_star; one without it simply has no "vetting" step.
+    vetting = [0.0]
+    triage0 = getattr(pipeline, 'triage_star', None)
+    if triage0 is not None:
+        def triage_star(*a, **k):
+            t0 = time.time()
+            try:
+                return triage0(*a, **k)
+            finally:
+                vetting[0] += time.time() - t0
+        pipeline.triage_star = triage_star
+
     kind, tic = job['kind'], int(job['tic'])
     truth = None
     if kind in ('upside_down', 'fake'):
@@ -155,7 +182,10 @@ def run_one(job, workdir):
     total = time.time() - clock
     row = dict(id=_job_id(job), kind=kind, tic=tic, version=transit.__version__, seconds=dict(watch.seconds),
                seconds_total=round(total, 2), seconds_startup=round(startup, 2))
-    row['seconds']['report'] = round(max(0.0, total - sum(watch.seconds.values())), 2)
+    if vetting[0] and 'search_null' in row['seconds']:
+        row['seconds']['vetting'] = round(vetting[0], 2)
+        row['seconds']['search_null'] = round(max(0.0, row['seconds']['search_null'] - vetting[0]), 2)
+    row['seconds']['report'] = round(max(0.0, total - sum(row['seconds'].values())), 2)
     result = res.get('result')
     row['result'] = result if not err else 'not measured'
     row['why'] = err or res.get('why')
@@ -207,6 +237,7 @@ def summarize(rows, label, bench_version):
             steps[k] = round(steps.get(k, 0.0) + v, 1)
     per_star = [r['seconds_total'] - sum(r['seconds'].get(k, 0) for k in LOOKUP_STEPS) for r in rows if r.get('measured')]
     return dict(label=label, version=rows[0]['version'] if rows else None, benchmark_set=bench_version,
+                trackway=TRACKWAY_VERSION,
                 metrics=m, out_of=out_of, unmeasured=unmeasured,
                 timing=dict(median_star_seconds=round(statistics.median(per_star), 1) if per_star else None,
                             total_seconds=round(sum(r['seconds_total'] for r in rows), 1),
@@ -262,9 +293,19 @@ def _fingerprint(row):
     return json.dumps([row.get('result'), row.get('signals')], sort_keys=True)
 
 
+def trackway_of(r):
+    """The Trackway version a result was measured with (results from before versioning are 1)."""
+    return int(r.get('trackway', 1))
+
+
 def compare(a, b):
     """Before (a) / after (b): metric rows, timing rows, flags, and the stars whose results changed."""
     rows, flags = [], []
+    ta_, tb_ = trackway_of(a), trackway_of(b)
+    if ta_ != tb_ or a.get('benchmark_set') != b.get('benchmark_set'):
+        flags.append(f"benchmark changed: {a['label']} was measured with Trackway {ta_} (set v{a.get('benchmark_set')}), "
+                     f"{b['label']} with Trackway {tb_} (set v{b.get('benchmark_set')}); differences can come from the "
+                     'benchmark, not DIPLO: measure both with the same Trackway version')
     for k, (direction, words) in METRICS.items():
         x, y = a['metrics'].get(k), b['metrics'].get(k)
         worse = x is not None and y is not None and (y - x) * direction < 0
@@ -294,11 +335,14 @@ def compare(a, b):
         trows.append(dict(step=step + (' (archive lookup)' if step in LOOKUP_STEPS else ''), before=x, after=y, change=s))
         if step not in LOOKUP_STEPS and max(x, y) >= BUDGET_MIN_SECONDS and s > BUDGET_STEP_SLOWER:
             flags.append(f'speed: step "{step}" {100 * s:.0f}% slower in total (budget {100 * BUDGET_STEP_SLOWER:.0f}%)')
-    return dict(before=a['label'], after=b['label'], metrics=rows, timing=trows, changed_stars=changed, flags=flags)
+    return dict(before=a['label'], after=b['label'], trackway=(ta_, tb_), metrics=rows, timing=trows,
+                changed_stars=changed, flags=flags)
 
 
 def markdown(c):
-    lines = [f"### Release benchmark: {c['before']} → {c['after']}", '',
+    tw = c.get('trackway', (1, 1))
+    lines = [f"### Release benchmark: {c['before']} → {c['after']}",
+             f"_Trackway {tw[0]}_" if tw[0] == tw[1] else f"_Trackway {tw[0]} → {tw[1]} (benchmark changed)_", '',
              '| Science | ' + c['before'] + ' | ' + c['after'] + ' | |', '|---|---:|---:|---|']
     mark = dict(worse='❌ worse', better='✅ better', same='')
     for r in c['metrics']:
@@ -322,25 +366,33 @@ def _vkey(v):
     return Version(str(v))
 
 
+def _by_trackway(paths):
+    """Results grouped by Trackway version, newest Trackway first; inside each, releases oldest first."""
+    groups = {}
+    for p in paths:
+        r = json.load(open(p))
+        groups.setdefault(trackway_of(r), []).append(r)
+    return [(tw, sorted(groups[tw], key=lambda r: _vkey(r['label']))) for tw in sorted(groups, reverse=True)]
+
+
+_LAYER_HEAD = ['| Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |',
+               '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|']
+
+
 def strata(paths):
     """Strata (STRATA.md): one row per version, oldest at the bottom like rock layers, with two charts GitHub
-    draws itself (mermaid)."""
-    rs = sorted((json.load(open(p)) for p in paths), key=lambda r: _vkey(r['label']))
+    draws itself (mermaid). Only results of the newest Trackway version are charted together; results of older
+    Trackway versions are listed below, apart, because the benchmark itself was different."""
+    groups = _by_trackway(paths)
+    tw, rs = groups[0] if groups else (TRACKWAY_VERSION, [])
     vs = [r['label'] for r in rs]
     lines = ['# Strata: Trackway results, release by release', '',
-             'Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO release, all on '
-             f"benchmark set v{rs[-1]['benchmark_set'] if rs else '?'} ([docs/TRACKWAY.md](../docs/TRACKWAY.md)). "
+             'Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO release, all measured '
+             f"with Trackway {tw} on benchmark set v{rs[-1]['benchmark_set'] if rs else '?'} "
+             '([docs/TRACKWAY.md](../docs/TRACKWAY.md)). '
              'Seconds are for the whole set without archive lookups, on the machine named in each result file; compare '
-             'versions measured on the same kind of machine.', '',
-             '| Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |',
-             '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|']
-    for r in reversed(rs):          # newest layer on top
-        m, o = r['metrics'], r['out_of']
-        lines.append(f"| {r['label']} | {m['planets_found']}/{o['planets_found']} | {m['planets_within']}/{o['planets_within']} | "
-                     f"{m['false_positives_caught']}/{o['false_positives_caught']} | {m['upside_down_false_alarms']} | "
-                     f"{m['fakes_found']}/{o['fakes_found']} | {m['fakes_within']}/{o['fakes_within']} | "
-                     f"{r['timing']['median_star_seconds']} | {r['timing']['total_without_lookups']:.0f} | "
-                     f"{len(r['unmeasured'])} | {r['when_utc'][:10]} |")
+             'versions measured on the same kind of machine.', ''] + _LAYER_HEAD
+    lines += _layer_rows(rs)
     if rs:
         xs = '[' + ', '.join(f'"{v}"' for v in vs) + ']'
         found = [r['metrics']['planets_within'] + r['metrics']['fakes_within'] for r in rs]
@@ -349,23 +401,41 @@ def strata(paths):
                   '', '## Speed: median seconds per star, without archive lookups (less is better)', '', '```mermaid',
                   'xychart-beta', f'  x-axis {xs}', '  y-axis "seconds"',
                   f"  bar {[r['timing']['median_star_seconds'] for r in rs]}", '```']
+    for otw, ors in groups[1:]:
+        lines += ['', f'## Older benchmark: Trackway {otw}', '',
+                  f"{TRACKWAY_CHANGES.get(otw + 1, 'The benchmark changed after this version.')} These results are "
+                  'kept as they were measured, but are not compared with the ones above.', ''] + _LAYER_HEAD
+        lines += _layer_rows(ors)
     return '\n'.join(lines) + '\n'
+
+
+def _layer_rows(rs):
+    lines = []
+    for r in reversed(rs):          # newest layer on top
+        m, o = r['metrics'], r['out_of']
+        lines.append(f"| {r['label']} | {m['planets_found']}/{o['planets_found']} | {m['planets_within']}/{o['planets_within']} | "
+                     f"{m['false_positives_caught']}/{o['false_positives_caught']} | {m['upside_down_false_alarms']} | "
+                     f"{m['fakes_found']}/{o['fakes_found']} | {m['fakes_within']}/{o['fakes_within']} | "
+                     f"{r['timing']['median_star_seconds']} | {r['timing']['total_without_lookups']:.0f} | "
+                     f"{len(r['unmeasured'])} | {r['when_utc'][:10]} |")
+    return lines
 
 
 def strata_html(paths):
     """Strata as a web page (index.html, for GitHub Pages): the newest release's numbers on top, then a science
     chart and a speed chart across releases, then the layers table. The data is written into the page, so it
     needs no server; the charts use Chart.js from cdnjs."""
-    rs = sorted((json.load(open(p)) for p in paths), key=lambda r: _vkey(r['label']))
-    data = [dict(label=r['label'], when=r['when_utc'][:10], metrics=r['metrics'], out_of=r['out_of'],
+    rs = [r for _, g in _by_trackway(paths) for r in g]
+    data = [dict(label=r['label'], when=r['when_utc'][:10], trackway=trackway_of(r), metrics=r['metrics'], out_of=r['out_of'],
                  unmeasured=len(r['unmeasured']), median=r['timing']['median_star_seconds'],
                  total=r['timing'].get('total_without_lookups', r['timing'].get('total_without_download')),
                  steps={k: v for k, v in r['timing']['steps'].items() if k not in LOOKUP_STEPS},
                  machine=r['machine']) for r in rs]
     words = {k: w for k, (_, w) in METRICS.items()}
     better = {k: d for k, (d, _) in METRICS.items()}
+    changes = {str(k): v for k, v in TRACKWAY_CHANGES.items()}
     return (STRATA_PAGE.replace('__DATA__', json.dumps(data)).replace('__WORDS__', json.dumps(words))
-            .replace('__BETTER__', json.dumps(better)))
+            .replace('__BETTER__', json.dumps(better)).replace('__CHANGES__', json.dumps(changes)))
 
 
 STRATA_PAGE = r"""<!doctype html>
@@ -403,7 +473,8 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   <p style="margin:0 0 8px"><a href="../">← DIPLO</a></p>
   <h1>Strata</h1>
   <p class="lead">Trackway results for every DIPLO release, newest first. The same fixed stars every time: what DIPLO
-  finds, and how fast it runs. <a href="https://github.com/derek/diplo/blob/main/docs/TRACKWAY.md">How it works</a>.</p>
+  finds, and how fast it runs. <a href="https://github.com/derek/diplo/blob/main/docs/TRACKWAY.md">How it works</a>.
+  <span id="twv"></span></p>
   <div id="latest"></div>
   <h2>Science across releases</h2>
   <div class="chart"><canvas id="sci"></canvas></div>
@@ -414,13 +485,17 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   <div class="tablewrap"><table id="cmp"></table></div>
   <h2>Layers</h2>
   <div class="tablewrap"><table id="layers"></table></div>
+  <div id="older"></div>
   <footer>Archive lookups (light curves, Gaia, Kepler, NASA lists) are left out of the times: they measure the archives
   and the cache, not DIPLO. Compare speeds measured on the same kind of machine. A star that could not be measured
   never counts as a pass.</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
-const D = __DATA__, W = __WORDS__, B = __BETTER__;
+const ALL = __DATA__, W = __WORDS__, B = __BETTER__, CH = __CHANGES__;
+// only results measured with the same (newest) Trackway version are drawn side by side
+const TW = ALL.length ? Math.max(...ALL.map(d => d.trackway)) : 0;
+const D = ALL.filter(d => d.trackway === TW), OLD = ALL.filter(d => d.trackway !== TW);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const keys = Object.keys(W);
 const last = D[D.length - 1], prev = D[D.length - 2];
@@ -461,6 +536,16 @@ new Chart(document.getElementById('speed'), { type: 'bar', data: { labels, datas
 let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
 for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
 document.getElementById('layers').innerHTML = t;
+if (TW) document.getElementById('twv').textContent = `Every result below was measured with Trackway ${TW}.`;
+const olds = [...new Set(OLD.map(d => d.trackway))].sort((a, b) => b - a);
+let o = '';
+for (const v of olds) {
+  o += `<h2>Older benchmark: Trackway ${v}</h2><p class="lead">${esc(CH[v + 1] || 'The benchmark changed after this version.')} These results are kept as they were measured, but are not compared with the ones above.</p><div class="tablewrap"><table>`;
+  o += '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
+  for (const d of OLD.filter(d => d.trackway === v).reverse()) o += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
+  o += '</table></div>';
+}
+document.getElementById('older').innerHTML = o;
 const pa = document.getElementById('pa'), pb = document.getElementById('pb');
 for (const sel of [pa, pb]) sel.innerHTML = D.map((d, i) => `<option value="${i}">${esc(d.label)}</option>`).join('');
 pa.value = Math.max(0, D.length - 2); pb.value = Math.max(0, D.length - 1);

@@ -42,7 +42,7 @@ jobs:
             mkdir -p results && git archive FETCH_HEAD results | tar -x
           fi
           if ls results/*.json > /dev/null 2>&1; then
-            python scripts/trackway.py strata results/*.json --out _site/strata/STRATA.md --html _site/strata/index.html
+            python scripts/trackway.py strata 'results/*.json' 'results/*/*.json' --out _site/strata/STRATA.md --html _site/strata/index.html
           else
             printf '<!doctype html><meta charset="utf-8"><title>Strata</title><p>No Trackway results yet.</p>' > _site/strata/index.html
           fi

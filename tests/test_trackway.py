@@ -2,6 +2,7 @@
 rows (no download, no DIPLO run). Each budget is made to fire once on purpose."""
 import importlib.util
 import os
+import time
 
 import pytest
 
@@ -112,6 +113,74 @@ def test_strata_web_page_carries_every_layer(tmp_path):
         p = tmp_path / f'{label}.json'; p.write_text(json.dumps(s)); paths.append(str(p))
     page = tw.strata_html(paths)
     assert page.startswith('<!doctype html>') and '__DATA__' not in page
-    data = json.loads(page.split('const D = ', 1)[1].split(', W = ', 1)[0])
+    data = json.loads(page.split('const ALL = ', 1)[1].split(', W = ', 1)[0])
     assert [d['label'] for d in data] == ['0.1.0', '0.2.0'] and data[0]['median'] == 11.0
     assert 'download' not in data[0]['steps']                   # archive lookups stay out of the speed chart
+
+
+def _save(tmp_path, label, trackway=None, rows=None):
+    import json
+    s = tw.summarize(rows or base_rows(), label, 1)
+    if trackway is None:
+        s.pop('trackway')                                   # a result from before Trackway had versions
+    else:
+        s['trackway'] = trackway
+    p = tmp_path / f'{label}-{trackway}.json'; p.write_text(json.dumps(s))
+    return str(p), s
+
+
+def test_results_record_the_trackway_version():
+    assert tw.summarize(base_rows(), 'a', 1)['trackway'] == tw.TRACKWAY_VERSION >= 2
+    assert tw.trackway_of({}) == 1                          # files from before versioning are Trackway 1
+    assert set(tw.TRACKWAY_CHANGES) == set(range(1, tw.TRACKWAY_VERSION + 1))
+
+
+def test_go_red_comparing_across_trackway_versions(tmp_path):
+    _, old = _save(tmp_path, '0.2.0')
+    _, new = _save(tmp_path, '0.2.1', trackway=2)
+    c = tw.compare(old, new)
+    assert any(f.startswith('benchmark changed') for f in c['flags'])
+    assert 'benchmark changed' in tw.markdown(c)
+    assert not any(f.startswith('benchmark changed') for f in tw.compare(new, new)['flags'])
+
+
+def test_strata_keeps_older_trackway_versions_apart(tmp_path):
+    import json
+    paths = [_save(tmp_path, v)[0] for v in ('0.1.0', '0.2.0', '0.2.1')]
+    paths += [_save(tmp_path, v, trackway=2)[0] for v in ('0.2.1', '0.3.0')]
+    md = tw.strata(paths)
+    top, older = md.split('## Older benchmark: Trackway 1')
+    assert 'x-axis ["0.2.1", "0.3.0"]' in top and '0.1.0' not in top
+    assert '| 0.1.0 |' in older
+    page = tw.strata_html(paths)
+    data = json.loads(page.split('const ALL = ', 1)[1].split(', W = ', 1)[0])
+    assert sorted({d['trackway'] for d in data}) == [1, 2]
+
+
+def test_vetting_is_taken_out_of_search_null(monkeypatch, tmp_path):
+    """run_one times pipeline.triage_star on its own and takes it out of "search_null" (Trackway 2)."""
+    import sys, types
+    slept = {}
+
+    class Progress:
+        def __init__(self, enabled=True):
+            self.step_start = time.time()
+
+        def done(self, name, *a, **k):
+            self.step_start = time.time()
+
+    pipeline = types.SimpleNamespace(triage_star=lambda *a, **k: time.sleep(0.2))
+    pipeline.deep_periodic = None
+
+    def run(tic, period=None, out=None, log=None, progress=None, config=None):
+        progress.step_start = time.time()
+        time.sleep(0.1); progress.done('search')
+        time.sleep(0.1); pipeline.triage_star(); pipeline.triage_star(); progress.done('search_null')
+        return dict(result='not found', signals=[])
+    pkg = types.ModuleType('transit'); pkg.__version__ = '9.9.9'
+    pkg.cli = types.SimpleNamespace(run=run); pkg.data = types.SimpleNamespace(); pkg.inject = None
+    pkg.pipeline = pipeline; pkg.progress = types.SimpleNamespace(Progress=Progress)
+    monkeypatch.setitem(sys.modules, 'transit', pkg)
+    row = tw.run_one(dict(kind='planet', tic=1, period=1.0, expect='within'), str(tmp_path))
+    s = row['seconds']
+    assert 0.35 < s['vetting'] < 0.6 and s['search_null'] < 0.2   # 0.4 s of vetting moved out of search_null
