@@ -84,5 +84,5 @@ is switched on for derek/diplo just before 1.0.
 
 - **Cloud runs and a report cache** (no science change): stars run on Modal by a separate project (Modal is
   not part of DIPLO), finished reports kept in a cache on `diplodic.us` (a Cloudflare Worker and R2) so the same star, version,
-  config and data are never analysed twice ([docs/REPORT_CACHE.md](docs/REPORT_CACHE.md)). Free tiers only
+  config and data are never analysed twice ([docs/REPORT_CACHE.md](docs/REPORT_CACHE.md)). Cloudflare free tier, Modal credit plus up to $15 a month
   (Derek, 1 Dec 2026); nothing public without Derek's go-ahead.
