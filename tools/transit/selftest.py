@@ -180,9 +180,11 @@ def _reach(name, url, loss, timeout=15):
     return (UNMEASURED if name in OPTIONAL else FAIL), f'{name:<32} {why}: {loss}'
 
 
-def run(stream=None, colour=None, config=None):
+def run(stream=None, colour=None, config=None, archives=True):
     """Print the check for a config (default: the default config); returns 0 when everything a run with it needs
-    works, 1 otherwise."""
+    works, 1 otherwise. archives=False (`diplo check --local`) checks only this computer: imports, setup and
+    folders. Release checks use it, so an outside archive that is down cannot stop a release candidate
+    (Derek, 1 Dec 2026); the archives are then shown as not checked, never as reachable."""
     from . import config as _config
     config = config if config is not None else _config.load()
     stream = stream or sys.stdout
@@ -200,14 +202,19 @@ def run(stream=None, colour=None, config=None):
                  '(about 30 seconds; nothing is run or saved)\n')
     seen = [show(*r) for r in [_config_line(config)] + _imports(config) + [x for x in [_setup_done(config)] if x]
             + _folders()]
-    with cf.ThreadPoolExecutor(len(ARCHIVES)) as ex:
-        for r in ex.map(lambda a: _reach(*a), ARCHIVES):
-            seen.append(show(*r))
+    if archives:
+        with cf.ThreadPoolExecutor(len(ARCHIVES)) as ex:
+            for r in ex.map(lambda a: _reach(*a), ARCHIVES):
+                seen.append(show(*r))
+    else:
+        show(UNMEASURED, f'Outside archives not checked (--local): {len(ARCHIVES)} archives, '
+                                     'run "diplo check" to try them')
     bad = seen.count(FAIL)
     if bad:
         show(FAIL, f'Not ready: {bad} problem{"s" if bad > 1 else ""} above. A run would still go, but the affected tests '
                    'come out "not measured" (never a pass).')
         return 1
-    show(PASS, 'Ready: everything DIPLO needs works on this computer.' +
+    show(PASS, ('Ready: everything DIPLO needs works on this computer.' if archives else
+                'Ready on this computer (the outside archives were not checked).') +
          (' (Something optional is missing or down: see the yellow lines.)' if UNMEASURED in seen else ''))
     return 0

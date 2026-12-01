@@ -59,12 +59,33 @@ jobs:
           python -m pytest -q tests
       - name: The command starts
         run: diplo --help
-      - name: diplo check (imports, folders, every archive reachable), for the default config and for quick
-        # An outside archive that times out once (Gaia Heidelberg and the NASA Exoplanet Archive both did on
-        # 1 Dec 2026) is tried again a minute later; a second failure still fails the job.
+      - name: diplo check --local (imports, setup, folders), for the default config and for quick
+        # Only this computer: an outside archive that is down must not stop a release candidate (Derek,
+        # 1 Dec 2026, after Gaia Heidelberg and the NASA Exoplanet Archive timed out). The archives are checked in
+        # the "archives" job below, which reports but does not block.
         run: |
-          diplo check || { echo "Retrying in 60 s"; sleep 60; diplo check; }
-          diplo check --config quick || { echo "Retrying in 60 s"; sleep 60; diplo check --config quick; }
+          diplo check --local
+          diplo check --config quick --local
+
+  archives:
+    # Is every outside archive DIPLO uses reachable right now? Report only: red here means an archive was down
+    # during this run, not that DIPLO is broken, so it is not in release-status or auto-release's needs and
+    # continue-on-error keeps it from failing a release upload (workflow.yml calls this file). The nightly run
+    # and the "Before 1.0" checklist are where a live-archive failure is acted on.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[leo]"
+          diplo-setup > /dev/null
+      - name: diplo check (every archive reachable)
+        run: diplo check || { echo "Retrying in 60 s"; sleep 60; diplo check; }
 
   old-python-refused:
     runs-on: ubuntu-latest
