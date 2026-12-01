@@ -67,6 +67,7 @@ What 0.3 shipped (1 Dec 2026), each change scored on its own:
   the spin test fails some planets whose stars flicker weakly at the orbital period (HAT-P-18 b), which is a
   cutoff question (`rot_min_power`) for a later release; and DIPLO's own runs still judge every signal with
   `periodic_gates` (only Transit Trials routes giant-sized signals to `giant_gates`).
+- Release: 0.3.0-rc1 passed every release check (1 Dec 2026); Derek released 0.3.0 without the Mac test.
 
 ## 0.4: hold-out "missing" fix
 
