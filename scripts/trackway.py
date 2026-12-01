@@ -45,12 +45,21 @@ LOOKUP_STEPS = ('download', 'gaia_flags', 'kepler', 'ffi_tce')
 # versioning are 1), results are kept per Trackway version, Strata only puts results of the same Trackway version
 # side by side, and a comparison across versions is flagged. After a bump, past releases are measured again on
 # the new version (docs/TRACKWAY.md).
-TRACKWAY_VERSION = 2
+TRACKWAY_VERSION = 3
 TRACKWAY_CHANGES = {
     1: '1 Dec 2026: first version (benchmark set v1, 6 science numbers, seconds per DIPLO step).',
     2: '1 Dec 2026: checking the search signals ("vetting") is timed as its own step; before, it was counted '
        'inside "search_null" with the upside-down search, which hid the 0.2.1 speed-up.',
+    3: '1 Dec 2026: a machine-speed index, like Lighthouse\'s benchmark index: each machine times a small fixed task '
+       'after every star, and speeds are adjusted to a reference machine, because GitHub machines differed by up to '
+       '65% in speed.',
 }
+
+# The machine-speed index (Trackway 3). CALIBRATION_REFERENCE is how long calibrate() takes on the reference machine
+# (the 4-core cloud machine it was written on, 1 Dec 2026, numpy 2.5.3): fixed for this Trackway version, so every
+# result is in the same "reference seconds". index = reference / this machine's median time: 1.0 is the reference
+# machine, 0.8 a machine 20% slower. Adjusted seconds = raw seconds x index.
+CALIBRATION_REFERENCE = 1.35
 
 # Budgets (docs/TRACKWAY.md). Report only until Derek switches them on (decided 1 Dec 2026: a few releases
 # first, to learn the normal run-to-run spread of the timings).
@@ -211,8 +220,49 @@ def run_one(job, workdir):
     return row
 
 
+# ---------------------------------------------------------------------------------------------- machine speed
+def calibrate():
+    """A small fixed task, about 1.4 s, the same on every machine and for every DIPLO version (it uses only numpy,
+    installed with the driver, not DIPLO): running medians, folding a light curve at many periods (like the dip
+    search), and FFTs. Returns the seconds it took, or None without numpy (then no index: not measured)."""
+    try:
+        import numpy as np
+        from numpy.lib.stride_tricks import sliding_window_view
+    except ImportError:
+        return None
+    rng = np.random.default_rng(20261201)
+    t0 = time.perf_counter()
+    x = rng.normal(size=40_000)
+    for _ in range(3):
+        np.median(sliding_window_view(x, 61), axis=1)
+    t = np.sort(rng.uniform(0, 27, 200_000)); f = rng.normal(size=t.size)
+    for P in np.linspace(0.5, 13, 300):
+        ph = ((t / P) % 1 * 400).astype(int)
+        np.bincount(ph, f, 400); np.bincount(ph, None, 400)
+    for _ in range(20):
+        np.fft.rfft(rng.normal(size=1 << 18))
+    return round(time.perf_counter() - t0, 4)
+
+
+def speed_index(cal_seconds):
+    """Median calibration time -> index (1.0 = reference machine; lower = slower machine). None if not measured."""
+    cs = [c for c in cal_seconds or [] if c]
+    return round(CALIBRATION_REFERENCE / statistics.median(cs), 4) if cs else None
+
+
+def adjusted_timing(r):
+    """(median seconds per star, steps) in reference-machine seconds when the result has a speed index, else raw.
+    Returns also the index (None = raw seconds)."""
+    t = r['timing']
+    k = t.get('speed_index')
+    if not k:
+        return t['median_star_seconds'], t['steps'], None
+    return (round(t['median_star_seconds'] * k, 1) if t['median_star_seconds'] else None,
+            {s: round(v * k, 1) for s, v in t['steps'].items()}, k)
+
+
 # ---------------------------------------------------------------------------------------------- a whole run
-def summarize(rows, label, bench_version):
+def summarize(rows, label, bench_version, calibration=None):
     m = dict.fromkeys(METRICS, 0)
     unmeasured = [r['id'] for r in rows if not r.get('measured')]
     for r in rows:
@@ -241,7 +291,8 @@ def summarize(rows, label, bench_version):
                 metrics=m, out_of=out_of, unmeasured=unmeasured,
                 timing=dict(median_star_seconds=round(statistics.median(per_star), 1) if per_star else None,
                             total_seconds=round(sum(r['seconds_total'] for r in rows), 1),
-                            total_without_lookups=round(sum(per_star), 1), steps=steps),
+                            total_without_lookups=round(sum(per_star), 1), steps=steps,
+                            calibration_seconds=list(calibration or []), speed_index=speed_index(calibration)),
                 machine=dict(cpus=os.cpu_count(), system=platform.platform(), python=platform.python_version(),
                              runner=os.environ.get('RUNNER_NAME') or os.environ.get('RUNNER_OS') or 'local'),
                 when_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), stars=rows)
@@ -255,6 +306,12 @@ def run_many(pythons, bench_path, out_dir, only=None):
         js = js[:only]
     os.makedirs(out_dir, exist_ok=True)
     rows = {label: [] for label, _ in pythons}
+    # machine speed (Trackway 3): once before the first star, then after every star, so a machine that slows down
+    # or speeds up during the run is caught; the median is used
+    cal = {label: [] for label, _ in pythons}
+    c0 = calibrate()
+    for label in cal:
+        cal[label].append(c0)
     work = tempfile.mkdtemp(prefix='diplo-bench-')
     for i, job in enumerate(js):
         order = pythons if i % 2 == 0 else pythons[::-1]
@@ -271,16 +328,17 @@ def run_many(pythons, bench_path, out_dir, only=None):
                            why=f'run failed (exit {p.returncode}): ' + (p.stderr or '')[-300:], seconds={},
                            seconds_total=round(time.time() - t, 2), version=None)
             rows[label].append(row)
+            cal[label].append(calibrate())
             # a partial summary after every star, so a run that is stopped (time limit, cancel) still leaves its
             # numbers so far (in partial/, which is never saved to Strata)
             os.makedirs(os.path.join(out_dir, 'partial'), exist_ok=True)
             with open(os.path.join(out_dir, 'partial', f'{label}.json'), 'w') as fh:
-                json.dump(summarize(rows[label], label, bench.get('version')), fh, indent=1)
+                json.dump(summarize(rows[label], label, bench.get('version'), cal[label]), fh, indent=1)
             print(f"[{i + 1}/{len(js)}] {label:>10} {row['id']:<28} {row['seconds_total']:7.1f} s  {row.get('result')}",
                   flush=True)
     paths = []
     for label, _ in pythons:
-        s = summarize(rows[label], label, bench.get('version'))
+        s = summarize(rows[label], label, bench.get('version'), cal[label])
         path = os.path.join(out_dir, f'{label}.json')
         with open(path, 'w') as fh:
             json.dump(s, fh, indent=1)
@@ -323,7 +381,12 @@ def compare(a, b):
     unmeasured = sorted(set(a['unmeasured']) | set(b['unmeasured']))
     if unmeasured:
         flags.append(f'not measured: {len(unmeasured)} star run(s) ({", ".join(unmeasured)}); this comparison cannot approve a release')
-    ta, tb = a['timing'], b['timing']
+    ma, sa, ka = adjusted_timing(a)
+    mb, sb, kb = adjusted_timing(b)
+    adjusted = bool(ka and kb)
+    if not adjusted:                    # both raw, so the two are measured the same way
+        ma, sa, mb, sb = a['timing']['median_star_seconds'], a['timing']['steps'], b['timing']['median_star_seconds'], b['timing']['steps']
+    ta, tb = dict(median_star_seconds=ma, steps=sa), dict(median_star_seconds=mb, steps=sb)
     trows = []
 
     def slower(x, y):
@@ -341,7 +404,7 @@ def compare(a, b):
         if step not in LOOKUP_STEPS and max(x, y) >= BUDGET_MIN_SECONDS and s > BUDGET_STEP_SLOWER:
             flags.append(f'speed: step "{step}" {100 * s:.0f}% slower in total (budget {100 * BUDGET_STEP_SLOWER:.0f}%)')
     return dict(before=a['label'], after=b['label'], trackway=(ta_, tb_), metrics=rows, timing=trows,
-                changed_stars=changed, flags=flags)
+                changed_stars=changed, flags=flags, speed_index=(ka, kb), adjusted=adjusted)
 
 
 def markdown(c):
@@ -353,6 +416,13 @@ def markdown(c):
     for r in c['metrics']:
         of = f" of {r['out_of']}" if r['out_of'] else ''
         lines.append(f"| {r['words']} | {r['before']}{of} | {r['after']}{of} | {mark[r['change']]} |")
+    ka, kb = c.get('speed_index', (None, None))
+    if c.get('adjusted'):
+        lines += ['', f'Machine-speed index: {ka:.2f} ({c["before"]}) and {kb:.2f} ({c["after"]}); 1.00 is the reference '
+                  'machine. The seconds below are adjusted to the reference machine.']
+    else:
+        lines += ['', 'Seconds are as measured: no machine-speed index for both versions, so part of a difference can be '
+                  'the machines.']
     lines += ['', '| Seconds (all stars) | ' + c['before'] + ' | ' + c['after'] + ' | change |', '|---|---:|---:|---:|']
     for r in c['timing']:
         ch = f"{100 * r['change']:+.0f}%" if r['before'] else ''
@@ -395,8 +465,9 @@ def strata(paths):
              'Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO release, all measured '
              f"with Trackway {tw} on benchmark set v{rs[-1]['benchmark_set'] if rs else '?'} "
              '([docs/TRACKWAY.md](../docs/TRACKWAY.md)). '
-             'Seconds are for the whole set without archive lookups, on the machine named in each result file; compare '
-             'versions measured on the same kind of machine.', ''] + _LAYER_HEAD
+             'Seconds are for the whole set without archive lookups' + (
+                 ', adjusted to the reference machine with each machine\'s speed index.' if tw >= 3 else
+                 ', as measured on each machine (no speed index before Trackway 3).'), ''] + _LAYER_HEAD
     lines += _layer_rows(rs)
     if rs:
         xs = '[' + ', '.join(f'"{v}"' for v in vs) + ']'
@@ -405,13 +476,22 @@ def strata(paths):
                   f'  x-axis {xs}', '  y-axis "passing every test"', f'  bar {found}', '```',
                   '', '## Speed: median seconds per star, without archive lookups (less is better)', '', '```mermaid',
                   'xychart-beta', f'  x-axis {xs}', '  y-axis "seconds"',
-                  f"  bar {[r['timing']['median_star_seconds'] for r in rs]}", '```']
+                  f"  bar {[_adj_median(r) for r in rs]}", '```']
     for otw, ors in groups[1:]:
         lines += ['', f'## Older benchmark: Trackway {otw}', '',
                   f"{TRACKWAY_CHANGES.get(otw + 1, 'The benchmark changed after this version.')} These results are "
                   'kept as they were measured, but are not compared with the ones above.', ''] + _LAYER_HEAD
         lines += _layer_rows(ors)
     return '\n'.join(lines) + '\n'
+
+
+def _adj_median(r):
+    return adjusted_timing(r)[0]
+
+
+def _adj_total(r):
+    k = r['timing'].get('speed_index') or 1.0
+    return r['timing']['total_without_lookups'] * k
 
 
 def _layer_rows(rs):
@@ -421,7 +501,7 @@ def _layer_rows(rs):
         lines.append(f"| {r['label']} | {m['planets_found']}/{o['planets_found']} | {m['planets_within']}/{o['planets_within']} | "
                      f"{m['false_positives_caught']}/{o['false_positives_caught']} | {m['upside_down_false_alarms']} | "
                      f"{m['fakes_found']}/{o['fakes_found']} | {m['fakes_within']}/{o['fakes_within']} | "
-                     f"{r['timing']['median_star_seconds']} | {r['timing']['total_without_lookups']:.0f} | "
+                     f"{_adj_median(r)} | {_adj_total(r):.0f} | "
                      f"{len(r['unmeasured'])} | {r['when_utc'][:10]} |")
     return lines
 
@@ -432,9 +512,9 @@ def strata_html(paths):
     needs no server; the charts use Chart.js from cdnjs."""
     rs = [r for _, g in _by_trackway(paths) for r in g]
     data = [dict(label=r['label'], when=r['when_utc'][:10], trackway=trackway_of(r), metrics=r['metrics'], out_of=r['out_of'],
-                 unmeasured=len(r['unmeasured']), median=r['timing']['median_star_seconds'],
+                 unmeasured=len(r['unmeasured']), median=adjusted_timing(r)[0], index=adjusted_timing(r)[2],
                  total=r['timing'].get('total_without_lookups', r['timing'].get('total_without_download')),
-                 steps={k: v for k, v in r['timing']['steps'].items() if k not in LOOKUP_STEPS},
+                 steps={k: v for k, v in adjusted_timing(r)[1].items() if k not in LOOKUP_STEPS},
                  machine=r['machine']) for r in rs]
     words = {k: w for k, (_, w) in METRICS.items()}
     better = {k: d for k, (d, _) in METRICS.items()}
@@ -492,7 +572,8 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   <div class="tablewrap"><table id="layers"></table></div>
   <div id="older"></div>
   <footer>Archive lookups (light curves, Gaia, Kepler, NASA lists) are left out of the times: they measure the archives
-  and the cache, not DIPLO. Compare speeds measured on the same kind of machine. A star that could not be measured
+  and the cache, not DIPLO. Since Trackway 3, every machine times a small fixed task, and seconds are adjusted to a
+  reference machine (like Lighthouse's benchmark index). A star that could not be measured
   never counts as a pass.</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -566,8 +647,10 @@ function cmp() {
   const st = [...new Set([...Object.keys(a.steps), ...Object.keys(b.steps)])].sort((x, y) => (b.steps[y] || 0) - (b.steps[x] || 0));
   for (const k of st) { const x = a.steps[k] || 0, y = b.steps[k] || 0;
     h += `<tr><td>&nbsp;&nbsp;${esc(k)} (all stars)</td><td>${Math.round(x)}</td><td>${Math.round(y)}</td><td class="${cls(x, y)}">${pct(x, y)}</td></tr>`; }
-  if (a.machine.cpus !== b.machine.cpus || a.machine.runner !== b.machine.runner)
-    h += `<tr><td colspan="4" class="down">Measured on different machines: compare speeds with care.</td></tr>`;
+  if (a.index && b.index)
+    h += `<tr><td colspan="4">Seconds adjusted to the reference machine (machine-speed index ${a.index.toFixed(2)} and ${b.index.toFixed(2)}; 1.00 = reference).</td></tr>`;
+  else if (a.machine.cpus !== b.machine.cpus || a.machine.runner !== b.machine.runner)
+    h += `<tr><td colspan="4" class="down">Measured on different machines without a speed index: compare speeds with care.</td></tr>`;
   document.getElementById('cmp').innerHTML = h;
 }
 pa.onchange = pb.onchange = cmp; cmp();

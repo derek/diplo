@@ -127,7 +127,7 @@ jobs:
           python-version: '3.13'
       - run: |
           echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache-root" >> "$GITHUB_ENV"
-          python -m pip install -q pyyaml packaging
+          python -m pip install -q pyyaml packaging numpy==2.5.3     # numpy for the machine-speed index (pinned: the same task everywhere)
       - uses: actions/cache@v4
         with:
           path: |

@@ -193,3 +193,35 @@ def test_info_lookup_values_are_not_a_changed_result():
     assert tw.compare(tw.summarize(a, 'a', 1), tw.summarize(b, 'b', 1))['changed_stars'] == []
     b[0]['signals'][0]['checks'][1] = ('test0', 'pass', 1.5)          # a real test value still counts
     assert tw.compare(tw.summarize(a, 'a', 1), tw.summarize(b, 'b', 1))['changed_stars'] == ['planet-1']
+
+
+def test_speed_index_adjusts_for_a_slower_machine():
+    ref = tw.CALIBRATION_REFERENCE
+    assert tw.speed_index([ref, ref * 2, ref * 2]) == 0.5           # median: a machine twice as slow
+    assert tw.speed_index([]) is None and tw.speed_index([None]) is None    # no numpy: not measured
+    fast = tw.summarize(base_rows(10.0), 'a', 1, calibration=[ref] * 3)
+    slow = tw.summarize(base_rows(20.0), 'b', 1, calibration=[ref * 2] * 3)   # same DIPLO, machine twice as slow
+    c = tw.compare(fast, slow)
+    assert c['adjusted'] and not any(f.startswith('speed') for f in c['flags'])
+    assert 'Machine-speed index: 1.00 (a) and 0.50 (b)' in tw.markdown(c)
+
+
+def test_go_red_slower_after_adjusting():
+    ref = tw.CALIBRATION_REFERENCE
+    a = tw.summarize(base_rows(10.0), 'a', 1, calibration=[ref])
+    b = tw.summarize(base_rows(20.0), 'b', 1, calibration=[ref])          # same machine speed, really slower
+    assert any('median time per star' in f for f in tw.compare(a, b)['flags'])
+
+
+def test_without_index_both_sides_stay_raw():
+    a = tw.summarize(base_rows(10.0), 'a', 1, calibration=[tw.CALIBRATION_REFERENCE])
+    b = tw.summarize(base_rows(10.0), 'b', 1)
+    c = tw.compare(a, b)
+    assert not c['adjusted'] and c['timing'][0]['before'] == c['timing'][0]['after']
+    assert 'no machine-speed index' in tw.markdown(c)
+
+
+def test_calibration_runs():
+    pytest.importorskip('numpy')
+    t = tw.calibrate()
+    assert t and 0.05 < t < 30
