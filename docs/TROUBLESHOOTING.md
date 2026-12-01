@@ -140,3 +140,8 @@ taken. `--config quick` skips TRICERATOPS.
 ### Where do downloads go? Can I move them?
 `~/.cache/diplo` and `~/.cache/lccache`. Set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them. Deleting them is
 safe: DIPLO downloads again when needed.
+
+### `modal run` says "Could not connect to the Modal server" ([cloud runs](CLOUD.md))
+Modal's tool talks to `api.modal.com` over gRPC (HTTP/2). Networks that only pass ordinary HTTPS through a
+proxy, such as some company networks and Claude's cloud sessions, block it even when plain HTTPS to that host
+works. Run `modal run` from a computer with a direct internet connection.
