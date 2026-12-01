@@ -6,6 +6,20 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.2.1](https://github.com/derek/diplo/compare/v0.2.0...v0.2.1) (2026-12-01)
+
+
+### Faster
+
+* the vetting step cleans each star's light curve once and reuses it for every signal (about 40% faster, same results) ([c4b03c0](https://github.com/derek/diplo/commit/c4b03c0bfa44bcb56a65ce560a8c188db2fc338b))
+* vetting cleans each star's light curve once (about 40% faster, same results) ([3274f14](https://github.com/derek/diplo/commit/3274f14da6984628ade872060ba37834d535d523))
+
+
+### Documentation
+
+* roadmap item for an optional GPU search (for very large runs such as a full-frame sector), after 0.3 ([5d84d40](https://github.com/derek/diplo/commit/5d84d40f3deef5e2f9918d8fe91e966aaaed8344))
+* roadmap item for an optional GPU search, after 0.3 ([889901a](https://github.com/derek/diplo/commit/889901a9fed998aea9d2a7b40692519573ccc87d))
+
 ## [0.2.0](https://github.com/derek/diplo/compare/v0.2.0-rc1...v0.2.0) (2026-12-01)
 
 
