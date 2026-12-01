@@ -89,8 +89,10 @@ def test_case_yaml_matches_the_site_schema(tmp_path):
     sys.path.insert(0, site)
     import build as site_build
     checks = OK + [Check('search.sde', PASS, 20.0, '> 14.86', '')] + deep(host=FAIL)
-    key, why = cli.tier(checks[:3], checks[3:], True, DCAL)
+    key, why = cli.tier(checks[:3], checks[3:], True, DCAL, GAUNTLET)
     sig = dict(vet=dict(P=6.2, depth=0.0017, dur_h=2.3), tier=key, why=why, checks=checks, size_earth=1.7)
-    cli._case_yaml(str(tmp_path), 278139343, sig, '2026-11-28')
+    from transit import config as _config
+    cfg = _config.load(os.path.join(os.path.dirname(__file__), 'data', 'tt-quick.yaml'))
+    cli._case_yaml(str(tmp_path), 278139343, sig, '2026-11-28', cfg)
     probs = site_build.schema_problems(yaml.safe_load(open(tmp_path / 'case.yaml')))
     assert sorted(probs) == ['missing required field "code_name"', 'missing required field "number"'], probs

@@ -20,7 +20,7 @@ The version Transit Trials switches to ([checklist](https://github.com/derek/tra
 - The case re-runs give the same verdict on 16 of 16 cases.
 - Derek's Mac test, then Derek merges the release pull request. Transit Trials then pins `diplo==0.1.0`.
 
-## 0.2: neutral reports, then the pulsating-star fix
+## 0.2: configs, rule files and neutral reports (no science change)
 
 - **Neutral reports by default.** A report says what was measured and against which frozen cutoff: within the
   cutoff, outside it, or not measured. It gives no verdict.
@@ -34,8 +34,10 @@ The version Transit Trials switches to ([checklist](https://github.com/derek/tra
   change to it needs no new DIPLO version but still gets the deep scorecard. Rules only read the measurements,
   and something not measured never counts as a pass, whatever a rule file says. No measurement changes, so
   Transit Trials keeps identical results with its own config, which names `rules/gauntlet.yaml`.
-- **Pulsating-star fix.** Pulsating stars push the noise cutoff up and hide real signals (seen in two
-  searches). It is the first science change built in DIPLO itself.
+- **Pulsating-star fix: parked** (30 Nov 2026, Derek). Built and checked on 96 A/F stars, it did not lower the
+  upside-down cutoff (the v7 flatness rule already holds those stars back) and found no more planted planets
+  that pass every gate, so 0.2 ships without it. Code on branch `park/pulsation-prewhiten`, results in
+  [docs/PULSATION.md](docs/PULSATION.md); revisit after the 0.3 flatness work.
 
 Before 0.3, the false alarms on upside-down light curves are recounted with the 0.2 code, so the next three
 fixes are measured against a fresh starting point.
@@ -45,6 +47,14 @@ fixes are measured against a fresh starting point.
 How "Flat outside the dips" is measured. Two signs of trouble so far: an upside-down false alarm on
 TIC 30270183, and a young-star search where it rejected 7 of 8 small planted fake planets that the search had
 found. First in this list because it is the change most likely to be costing real planets.
+
+The same release brings the giant-planet gate set (`giant_gates`) up to the v7 flatness rule, which it still
+lacks: in the blind test TTS-0057, 6 of the 8 real planets the flatness check dropped were giant-sized (Transit
+Trials PR #225; Derek agreed, 30 Nov 2026). `giant_gates_v1` still has the old `G1_oot`; the v7 rule (Transit
+Trials PR #250) is ported as `giant_gates_v2` and scored on the deep scorecard and the giant-gate study (TTS-0054).
+The 40 TTS-0057 stars are spent: they are not used to design or check it. After 0.3, a fresh blind test on new
+stars, following the TTS-0057 pre-registered design, with a longer TRICERATOPS limit per star (2 stars took over
+4 hours there) or a look at why it is that slow.
 
 ## 0.4: hold-out "missing" fix
 
