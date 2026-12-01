@@ -7,7 +7,7 @@ exact version named at the top of `cloud/modal_app.py` from PyPI and runs `diplo
 ## Once, on your own computer
 
 ```
-uv pip install modal        # or: pip install modal
+uv pip install --default-index https://pypi.org/simple "cbor2<6" modal   # cbor2<6: see TROUBLESHOOTING
 modal setup                 # opens a browser to link this computer to your Modal account
 ```
 
