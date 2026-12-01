@@ -1,5 +1,6 @@
 # Trackway, the release benchmark (docs/TRACKWAY.md): the same fixed stars (benchmarks/set_v1.yaml) on two or more
-# DIPLO versions, side by side on one machine, with the science numbers and the seconds each step took.
+# DIPLO versions, each on its own GitHub machine at the same time (same runner type), with the science numbers and
+# the seconds each step took. Versions run in parallel so a release run takes about as long as one version.
 # Report only for now (Derek, 1 Dec 2026): it never fails a release over a worse number; it posts the table on the
 # release pull request so Derek sees it before merging. After a few releases, once the normal timing spread is
 # known, a red result will block release candidates.
@@ -35,12 +36,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  trackway:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 345
-    env:
-      MPLBACKEND: Agg
-      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    outputs:
+      runs: ${{ steps.pick.outputs.runs }}
+      labels: ${{ steps.pick.outputs.labels }}
+      this: ${{ steps.pick.outputs.this }}
+      release_pr: ${{ steps.pick.outputs.release_pr }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,13 +50,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: |
-          echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache-root" >> "$GITHUB_ENV"
-          python -m pip install pyyaml packaging
+      - run: python -m pip install -q pyyaml packaging
       - name: Pick the versions
         id: pick
         env:
           BEFORE: ${{ inputs.before }}
+          INCLUDE_THIS: ${{ inputs.include_this }}
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import os, re, subprocess
@@ -95,58 +96,100 @@ jobs:
           print('tags=' + ' '.join(f'{Version(v)}={tag_of[str(Version(v))]}' for v in before))
           print('this=' + this)
           print('release_pr=' + ('true' if ref.startswith('release-please--') else 'false'))
+          import json
+          runs = [dict(label=str(Version(v)), ref=tag_of[str(Version(v))]) for v in before]
+          if os.environ.get('INCLUDE_THIS', 'true') != 'false':
+              runs.append(dict(label=this, ref=os.environ['GITHUB_SHA']))
+          print('runs=' + json.dumps(runs))
+          print('labels=' + ' '.join(r['label'] for r in runs))
           PY
           cat "$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    name: run ${{ matrix.v.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ${{ fromJSON(needs.plan.outputs.runs) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      MPLBACKEND: Agg
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4      # the benchmark script and star list from this branch
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache-root" >> "$GITHUB_ENV"
+          python -m pip install -q pyyaml packaging
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cache/lccache
             ${{ runner.temp }}/lccache-root
-          key: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-${{ github.run_id }}
+          key: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-${{ github.run_id }}-${{ strategy.job-index }}
           restore-keys: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-
-      - name: Install each version in its own environment
-        env:
-          TAGS: ${{ steps.pick.outputs.tags }}
-          THIS: ${{ steps.pick.outputs.this }}
-          INCLUDE_THIS: ${{ inputs.include_this }}
+      - uses: actions/checkout@v4      # the DIPLO version to measure
+        with:
+          ref: ${{ matrix.v.ref }}
+          path: src
+      - name: Install DIPLO ${{ matrix.v.label }}
         run: |
-          args=""
-          for vt in $TAGS; do
-            v="${vt%%=*}"; t="${vt#*=}"
-            git worktree add -q "src/$v" "$t"
-            python -m venv "venvs/$v"
-            "venvs/$v/bin/pip" install -q "./src/$v[leo]"
-            "venvs/$v/bin/diplo-setup" > /dev/null
-            args="$args --python $v=venvs/$v/bin/python"
-          done
-          if [ "$INCLUDE_THIS" != "false" ]; then
-            python -m venv venvs/this
-            venvs/this/bin/pip install -q ".[leo]"
-            venvs/this/bin/diplo-setup > /dev/null
-            args="$args --python $THIS=venvs/this/bin/python"
-          fi
-          echo "ARGS=$args" >> "$GITHUB_ENV"
-      - name: Run Trackway (versions take turns, star by star)
+          python -m venv venv
+          venv/bin/pip install -q "./src[leo]"
+          venv/bin/diplo-setup > /dev/null
+      - name: Run Trackway on DIPLO ${{ matrix.v.label }}
         timeout-minutes: 330     # leaves time to upload what finished (out/partial) if the run is too slow
-        run: python -u scripts/trackway.py run $ARGS --out out
-      - name: Before/after table
-        run: |
-          set -- $(for p in $ARGS; do case "$p" in --python) ;; *) echo "out/${p%%=*}.json" ;; esac; done)
-          if [ "$#" -ge 2 ]; then
-            eval "a=\${$(($# - 1))}"; eval "b=\${$#}"
-            python scripts/trackway.py compare "$a" "$b" --markdown > out/compare.md
-          else
-            echo "One version only: nothing to compare." > out/compare.md
-          fi
-          cat out/compare.md >> "$GITHUB_STEP_SUMMARY"
+        run: python -u scripts/trackway.py run --python "${{ matrix.v.label }}=venv/bin/python" --out out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: trackway-${{ github.run_id }}
+          name: trackway-${{ github.run_id }}-${{ strategy.job-index }}
+          path: out
+          retention-days: 90
+
+  report:
+    needs: [plan, run]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -q pyyaml packaging
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trackway-${{ github.run_id }}-*
+          path: parts
+      - name: Before/after table
+        env:
+          LABELS: ${{ needs.plan.outputs.labels }}
+        run: |
+          mkdir -p out
+          for v in $LABELS; do f=$(ls parts/*/"$v.json" 2>/dev/null | head -1); [ -n "$f" ] && cp "$f" out/; done
+          set -- $(for v in $LABELS; do [ -e "out/$v.json" ] && echo "out/$v.json"; done)
+          if [ "$#" -ge 2 ]; then
+            eval "a=\${$(($# - 1))}"; eval "b=\${$#}"
+            python scripts/trackway.py compare "$a" "$b" --markdown > out/compare.md
+            echo "" >> out/compare.md
+            echo "_Each version ran on its own GitHub machine of the same type, at the same time; small speed differences can be machine-to-machine spread._" >> out/compare.md
+          else
+            echo "Fewer than two versions finished: nothing to compare (see the run's artifacts for partial results)." > out/compare.md
+          fi
+          cat out/compare.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trackway-${{ github.run_id }}-report
           path: out
           retention-days: 90
       - name: Post the table on the release pull request
-        if: steps.pick.outputs.release_pr == 'true'
+        if: needs.plan.outputs.release_pr == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -155,7 +198,7 @@ jobs:
       - name: Keep the results and redraw Strata
         if: inputs.save != false
         env:
-          THIS: ${{ steps.pick.outputs.this }}
+          THIS: ${{ needs.plan.outputs.this }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
