@@ -5,9 +5,10 @@ Trackway runs the same fixed set of stars on every DIPLO release and records two
 machine and in the same run. Paleontologists work out how fast a dinosaur walked from its trackway; this is the
 same idea, with each release leaving its own set of tracks on the same ground.
 
-**Strata** is the history: one layer per release, newest on top, with charts. It lives on the
-[`trackway-results`](https://github.com/derek/diplo/tree/trackway-results) branch (`STRATA.md`, with one
-`results/<version>.json` per release).
+**Strata** is the history: one layer per release, newest on top, with charts. It is a web page on GitHub Pages
+(https://derek.github.io/diplo/), built from the
+[`trackway-results`](https://github.com/derek/diplo/tree/trackway-results) branch, which also holds `STRATA.md`
+(the same table, readable on GitHub) and one `results/<version>.json` per release.
 
 If you know Lighthouse CI, it works the same way:
 
@@ -76,7 +77,7 @@ candidates. Official releases never merge by themselves anyway, so Derek sees th
 ## When it runs and what it costs
 
 - **Every release pull request:** release-please.yml starts it on the release branch. It compares the
-  previous release (installed from PyPI) with the release being made, posts the before/after table as a comment
+  previous release (built from its git tag) with the release being made, posts the before/after table as a comment
   on the pull request, and saves the result in Strata. It never holds the release.
 - **By hand:** Actions, *trackway*, *Run workflow*, on any branch. Leave `before` empty to compare with the newest
   release, or list versions (`0.1.0 0.2.0 0.2.1`) to measure several. A branch that is not a release is saved as
