@@ -1,8 +1,8 @@
-# Giant-planet triage gates, version 2: giant_gates_v1 with the v7 flatness rule (DRAFT, not registered).
+# Giant-planet triage gates, version 2: giant_gates_v1 with the v7 flatness rule.
 # FROZEN once registered. Never edit; add giant_gates_v3 instead.
 name: giant_gates
 version: 2
-status: "DRAFT for DIPLO 0.3. Not registered until its scores are in (development halves, then the held-back halves once, then the deep scorecard)."
+status: "current for giant-sized repeating dips from DIPLO 0.3 (1 Dec 2026). giant_gates_v1 stays the record for searches run before."
 why: "giant_gates_v1 still has the old flatness gate (oot_chi2 < 3). periodic_gates_v7 added a way through it for a dip that dwarfs the leftovers; the giant set never got it. On the settled giant TOI answer key (TTS-0054) flatness was the first failure of 20 of the 36 lost planets."
 motivated_by:
   - "TTS-0054 answer key (60 confirmed giant planets, 60 false positives): G1_oot first failure for 20 of 36 lost planets."
@@ -15,7 +15,7 @@ scores:
   - "Design halves (seen while building): TTS-0054 even TICs, saved measurements, giant planets kept 11 -> 16 of 32, false positives let through 4 -> 4 of 26. Exoplanet Watch design half (with periodic_gates_v8 cleaning) 10 -> 11 of 20."
   - "Held-back halves (graded once, 1 Dec 2026 13:20Z, after the rule was fixed): TTS-0054 odd TICs: planets 13 -> 14 of 28, false positives 7 -> 7 of 34. Exoplanet Watch held-back half: 0.2.0 10 of 20, v8 cleaning + giant_gates_v1 9 (HAT-P-18 b now fails G1_rot), v8 + giant_gates_v2 12."
   - "G1_seasons left unchanged: as information only it would keep 1 more design-half planet (HAT-P-13 b, one TESS season) but let 5 more settled false positives through."
-  - "Deep scorecard: to run with periodic_gates_v8 + this file before registering."
+  - "Deep scorecard (Transit Trials, GitHub run 46647947044, with periodic_gates_v8 + this file): 28 of 28 metrics the same as DIPLO 0.2 with the size-routed scorecard (TT PR #324); nothing worse."
 known_object_match:
   max_n_m: 10
   tolerance: 0.003

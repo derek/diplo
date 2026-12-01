@@ -1,4 +1,4 @@
-"""giant_gates_v2 (draft for DIPLO 0.3): giant_gates_v1 with the periodic_gates_v7 flatness rule, nothing else changed.
+"""giant_gates_v2 (DIPLO 0.3): giant_gates_v1 with the periodic_gates_v7 flatness rule, nothing else changed.
 
 A hot Jupiter whose light curve is not flat by the white-noise measure (its own phase curve, long baselines) passes when
 the red-noise version is under 3 AND the leftovers are under 3% of the dip; each half alone, or a missing number, fails

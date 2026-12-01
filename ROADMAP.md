@@ -56,6 +56,18 @@ The 40 TTS-0057 stars are spent: they are not used to design or check it. After 
 stars, following the TTS-0057 pre-registered design, with a longer TRICERATOPS limit per star (2 stars took over
 4 hours there) or a look at why it is that slow.
 
+What 0.3 shipped (1 Dec 2026), each change scored on its own:
+- `periodic_gates_v8`: the cleaning no longer deletes the middle of dips deeper than 20 times the scatter (it
+  measured WASP-18 b at a third of its depth). Deep scorecard: 28 of 28 lines the same.
+- `giant_gates_v2`: giant planets get the v7 flatness rule, unchanged. Held-back halves: Exoplanet Watch giants
+  passing 10 -> 12 of 20, settled giant planets kept 13 -> 14 of 28, false positives let through 7 -> 7 of 34.
+  Deep scorecard: 28 of 28 lines the same. The season test was checked and kept (as information only it would
+  let 5 more false positives through for 1 planet).
+- Not in 0.3: the two first signs above (TIC 30270183, the young-star fakes) were not traced to a measuring fault;
+  the spin test fails some planets whose stars flicker weakly at the orbital period (HAT-P-18 b), which is a
+  cutoff question (`rot_min_power`) for a later release; and DIPLO's own runs still judge every signal with
+  `periodic_gates` (only Transit Trials routes giant-sized signals to `giant_gates`).
+
 ## 0.4: hold-out "missing" fix
 
 The hold-out test (refit with part of the data left out) called 20 of 135 real signals "missing"

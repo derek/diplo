@@ -2,7 +2,7 @@
 # FROZEN once registered. Never edit; add v9 instead.
 name: periodic_gates
 version: 8
-status: "draft for DIPLO 0.3 (not registered until the deep scorecard passes). v7 stays the record for searches run before."
+status: "current from DIPLO 0.3 (registered 1 Dec 2026 after the deep scorecard: 28 of 28 metrics unchanged). v7 stays the record for searches run before."
 motivated_by:
   - "WASP-18 (TIC 100100827), a known hot Jupiter, 1.09% deep: the cleaning (transit.periodic.prep) deleted every 15-minute bin more than 20 x the scatter below normal, so 4 of ~314 mid-dip bins were left and the depth came out 3,761 ppm (snr 126). With this change: 8,968 ppm, snr 623. Found by the DIPLO 0.3 thread on 1 Dec 2026 while checking the flatness measurement on made-up light curves."
   - "searches/TTS-0054 (giant-planet answer key, 120 measured signals): no measured depth above 17.5 x the scatter, a ceiling just under the 20 x cut."
