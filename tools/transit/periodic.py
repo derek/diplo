@@ -240,15 +240,13 @@ def _rsd(x):
     return 1.4826 * float(np.median(np.abs(x - np.median(x)))) if len(x) else np.nan
 
 
-def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask=None, notch=None):
-    """Good cadences -> 15-min bins -> detrended -> clipped (flares up, wild points down).
-    For the null, the flux is flipped FIRST, so clipping treats both runs the same way.
-
-    Cleaning: the running median (after removing a fast spinner's spot pattern), except on strongly variable stars,
-    where the notch cleaning (detrend_notch, no spot-pattern removal) leaves less than YOUNG_SD_RATIO of the running
-    median's scatter: then the notch cleaning is used. The choice is made on the light curve without `mask`, so the
-    search and the vetting of its signals use the same cleaning, and the upside-down null is treated the same way.
-    `notch`: None = automatic (only when the window and spot removal are left at their defaults), False = never."""
+def prep_base(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, notch=None):
+    """The part of prep() that does not depend on `mask`: good cadences, flipping for the null, 15-min bins,
+    spot-pattern removal, the running-median window, and the choice between the running median and the notch
+    cleaning (that choice is always made without the mask). The vetting step cleans one star's light curve
+    again for every signal, each time with that signal's dips masked; it computes this once per star and passes
+    it to prep(base=...), which then gives exactly the same result as prep() without it (a speed-up only:
+    spot-pattern removal was most of the cleaning time)."""
     g = _data.good(L)
     if g.sum() < 100:
         raise _data.Unavailable('fewer than 100 good cadences')
@@ -275,24 +273,47 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
             short = max(ROT_WIN_MIN, ROT_WIN_SCALE * win)
             if short <= 0.5 * rot['P']:
                 win = short
+    if notch is None:
+        notch = auto_win and derotate
+    use_notch, fn, D0 = False, None, None
+    if notch:
+        D0 = ref_duration(star or {})
+        fn = detrend_notch(tb, fb0, NOTCH_GAP * D0, NOTCH_WIN * D0)
+        # compared with the running median at its full window: the shortened window (above) lowers the scatter
+        # partly by eating dips, which is the very thing the notch cleaning avoids
+        use_notch = bool(_rsd(fn) < YOUNG_SD_RATIO * _rsd(detrend(tb, fb, win0, b)))
+    return dict(tb=tb, fb=fb, fb0=fb0, rot=rot, win=win, b=b, use_notch=use_notch, fn=fn, D0=D0,
+                key=(id(L), bool(invert), bin_min, None if auto_win else win0, derotate, notch))
+
+
+def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask=None, notch=None, base=None):
+    """Good cadences -> 15-min bins -> detrended -> clipped (flares up, wild points down).
+    For the null, the flux is flipped FIRST, so clipping treats both runs the same way.
+
+    Cleaning: the running median (after removing a fast spinner's spot pattern), except on strongly variable stars,
+    where the notch cleaning (detrend_notch, no spot-pattern removal) leaves less than YOUNG_SD_RATIO of the running
+    median's scatter: then the notch cleaning is used. The choice is made on the light curve without `mask`, so the
+    search and the vetting of its signals use the same cleaning, and the upside-down null is treated the same way.
+    `notch`: None = automatic (only when the window and spot removal are left at their defaults), False = never.
+    `base`: prep_base() of the same light curve with the same settings, to skip recomputing it (same result)."""
+    if base is None:
+        base = prep_base(L, invert=invert, bin_min=bin_min, win=win, star=star, derotate=derotate, notch=notch)
+    elif base['key'] != (id(L), bool(invert), bin_min, win, derotate,
+                         (win is None and derotate) if notch is None else notch):
+        raise ValueError('prep: base was made from another light curve or with other settings')
+    tb, fb, fb0, b = base['tb'], base['fb'], base['fb0'], base['b']
+    win, rot = base['win'], base['rot']
     mk = None
     if mask is not None:                                  # (P, t0, dur): keep this transit out of the baseline
         mP, mt0, md = mask
         mk = np.abs((((tb - mt0) / mP + 0.5) % 1 - 0.5) * mP) < 0.75 * md
-    fl = detrend(tb, fb, win, b, mask=mk)
-    method = 'median'
-    if notch is None:
-        notch = auto_win and derotate
-    if notch:
-        D0 = ref_duration(star or {})
-        gh, wh = NOTCH_GAP * D0, NOTCH_WIN * D0
-        fn = detrend_notch(tb, fb0, gh, wh)
-        # compared with the running median at its full window: the shortened window (above) lowers the scatter
-        # partly by eating dips, which is the very thing the notch cleaning avoids
-        fm = fl if (mk is None and win == win0) else detrend(tb, fb, win0, b)
-        if _rsd(fn) < YOUNG_SD_RATIO * _rsd(fm):
-            fl = fn if mk is None else detrend_notch(tb, fb0, gh, wh, mask=mk)
-            method = 'notch'
+    if base['use_notch']:
+        D0 = base['D0']
+        fl = base['fn'] if mk is None else detrend_notch(tb, fb0, NOTCH_GAP * D0, NOTCH_WIN * D0, mask=mk)
+        method = 'notch'
+    else:
+        fl = detrend(tb, fb, win, b, mask=mk)
+        method = 'median'
     ok = np.isfinite(fl)
     # a stretch whose detrended scatter is 0 (flat-lined or repeated values: the running median then returns
     # the point itself) is broken data; left in, it pulls the noise estimate to 0 and the clipping below then

@@ -151,9 +151,10 @@ def rotation(L, mask=None):
     return float(1 / fr[k]), float(pw[k])
 
 
-def measure(L, star, peak, prepped=None, invert=False):
-    """Vetting record for one search peak. Missing pieces come back NaN, so the gates say unmeasured."""
-    t, f, sd, _ = prepped if prepped is not None else periodic.prep(L, invert=invert, star=star)
+def measure(L, star, peak, prepped=None, invert=False, base=None):
+    """Vetting record for one search peak. Missing pieces come back NaN, so the gates say unmeasured.
+    `base`: periodic.prep_base() of this light curve (made once per star; same result, faster)."""
+    t, f, sd, _ = prepped if prepped is not None else periodic.prep(L, invert=invert, star=star, base=base)
     for Pm, t0m, dm in peak.get('masked', []):          # a later-pass peak is vetted with the earlier signals removed
         keep = periodic.mask_transits(t, Pm, t0m, dm)
         t, f = t[keep], f[keep]
@@ -164,7 +165,7 @@ def measure(L, star, peak, prepped=None, invert=False):
     # drags the running-median baseline down around itself, which shrank depths and made the out-of-transit
     # flatness gate (G1_oot) reject most strong short-period planets on long-baseline stars (43 of 49 fakes)
     try:
-        t2, f2, _, _ = periodic.prep(L, invert=invert, star=star, mask=(P, t0, D))
+        t2, f2, _, _ = periodic.prep(L, invert=invert, star=star, mask=(P, t0, D), base=base)
         for Pm, t0m, dm in peak.get('masked', []):
             keep = periodic.mask_transits(t2, Pm, t0m, dm)
             t2, f2 = t2[keep], f2[keep]

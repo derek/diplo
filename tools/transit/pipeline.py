@@ -178,10 +178,11 @@ def triage_star(rec, cal, invert=False, sde_floor=None, kn=None):
     if not pk:
         return out
     L = data.load(tic); st = data.star(tic)
-    prepped = periodic.prep(L, invert=invert, star=st)
+    base = periodic.prep_base(L, invert=invert, star=st)     # cleaned once per star, reused for every signal
+    prepped = periodic.prep(L, invert=invert, star=st, base=base)
     kn = kn if kn is not None else _known.for_star(tic)
     for p in pk:
-        V = _vet.measure(L, st, p, prepped=prepped, invert=invert)
+        V = _vet.measure(L, st, p, prepped=prepped, invert=invert, base=base)
         known_p = [] if invert else kn['known_periods']       # the null can't match real catalogues
         tce_p = [] if invert else kn['tce_periods']
         res = gates.evaluate(V, st, tce_p, known_p, cal)
