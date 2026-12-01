@@ -17,9 +17,10 @@ If you know Lighthouse CI, it works the same way:
 |---|---|
 | A fixed list of URLs | A fixed list of stars, [benchmarks/set_v1.yaml](../benchmarks/set_v1.yaml), frozen |
 | Scores (performance, SEO...) | Science numbers: planets found, false alarms let through, planted fakes found |
-| Timings (LCP, TBT...) | Seconds per step: download, search, upside-down search, quick tests, each deep test, report |
+| Timings (LCP, TBT...) | Seconds per step: download, search, upside-down search, vetting (checking each search signal), quick tests, each deep test, report |
 | Network throttling | Light curves and catalogue lookups are cached, and the steps that wait on archives (download, Gaia, Kepler, NASA lists) are left out of the speed budgets |
 | Several runs, median | Each version runs on its own GitHub machine of the same type, at the same time; the median time per star is compared |
+| Benchmark index (machine speed) | Each machine times a small fixed task after every star; seconds are adjusted to a reference machine (since Trackway 3) |
 | Budgets in lighthouserc | The budgets below |
 | Comparison with the base branch | Comparison with the previous release |
 
@@ -42,6 +43,30 @@ new line.
 TRICERATOPS is left out. It takes 45 to 90 minutes per candidate, and the nightly check already times it on Ember
 every night.
 
+## Versions of Trackway
+
+Trackway itself has a version number (`TRACKWAY_VERSION` in `scripts/trackway.py`), like a Lighthouse version:
+a newer Lighthouse can score the same page differently, and so can a newer Trackway.
+
+- **Bump it** whenever the same DIPLO could get a different result: the star set, which steps are timed and how,
+  how a science number is counted, or how seconds are adjusted. Wording, charts and the web page don't bump it.
+  Each bump gets a line in `TRACKWAY_CHANGES` and in the table below.
+- **Every result records it** (`trackway` in the result file; files from before versioning are Trackway 1), and
+  results are kept per version on the `trackway-results` branch (`results/trackway-N/`; Trackway 1 files are
+  straight in `results/`).
+- **Strata only puts like with like side by side.** The charts, cards and the compare picker use the newest
+  Trackway version; results from older versions are listed apart, under "Older benchmark", with what changed.
+  A comparison across versions is flagged *benchmark changed*.
+- **After a bump, past releases are measured again** on the new version (Actions, *trackway*, *Run workflow* on
+  main, `before` = the releases, *also run this branch* off), so the new history starts complete. Old results
+  are kept as they were measured.
+
+| Trackway | Date | What changed |
+|---|---|---|
+| 1 | 1 Dec 2026 | First version: benchmark set v1, 6 science numbers, seconds per DIPLO step. |
+| 2 | 1 Dec 2026 | Vetting (checking each search signal, real and upside-down) is timed as its own step. Before, DIPLO counted it inside "search_null" together with the upside-down search, which hid the 0.2.1 speed-up. |
+| 3 | 1 Dec 2026 | Machine-speed index, like Lighthouse's benchmark index. GitHub machines of the same type differed by up to 65% in speed (the search step, identical code in every release, took 331 s on one machine and 549 s on another), more than most speed changes. Each machine now times a small fixed task (about 1.4 s, numpy only, pinned version) before the first star and after every star; the index is the reference time (1.35 s) divided by the median of those times, and every speed number is multiplied by it. |
+
 ## The numbers
 
 Science (each against the previous release):
@@ -57,7 +82,9 @@ Science (each against the previous release):
 
 The table also lists the stars whose results changed at all. A patch release (0.2.1) must not change any.
 
-Speed: the median seconds per star (without archive lookups), and the total seconds for each step across all stars.
+Speed: the median seconds per star (without archive lookups), and the total seconds for each step across all stars,
+adjusted to the reference machine with the machine-speed index (since Trackway 3, below). The raw seconds and each
+calibration time stay in the result file.
 
 There is no single 0-100 score. A blended number would let a speed-up hide a lost planet, so the science numbers
 stay separate.
