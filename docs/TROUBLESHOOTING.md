@@ -77,6 +77,14 @@ Those two catalogues feed only information-only tests. When one is slow or down,
 and still ends with "Ready" (before 0.1.0rc7 it ended "Not ready" and failed). Nothing to fix on your side;
 run the check again later if you want it all green.
 
+### `diplo check` says "Not ready" because an archive timed out, but you only want to know your install works
+An outside archive (Gaia Heidelberg, the NASA Exoplanet Archive) can be slow or down for a while; that is not
+a problem with your computer. `diplo check --local` checks only your computer (Python, the compiled parts,
+setup and the download folders) and shows the archives as not checked, never as reachable. DIPLO's own
+release checks use it since 0.3 (1 Dec 2026, after two archive timeouts held up a release candidate); the
+archives are still checked in a separate job that reports but does not block. Run plain `diplo check` again
+later to see whether the archive is back.
+
 ### TRICERATOPS fails with `CERTIFICATE_VERIFY_FAILED` / SSL errors
 That is TRICERATOPS 1.0.x, which asks the TRILEGAL server (stev.oapd.inaf.it) for background stars; that
 server's certificate fails. TRICERATOPS 1.1 uses Gaia instead. `pip show triceratops` should say 1.1 or newer;

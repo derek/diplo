@@ -8,6 +8,7 @@
     diplo TIC259377017 --quiet            no progress bar (for log files)
     diplo check                           is this computer ready for the default config? (about 30 s, runs no tests)
     diplo check --config quick            ... for that config (a run also checks the local part first, in a second)
+    diplo check --local                   only this computer (imports, setup, folders), not the outside archives
     diplo TIC259377017 --config mine.yaml a run described by your own config file (docs/CONFIG.md): which steps,
                                           which frozen cutoff files, which rules (for a tier) and which reports
 
@@ -504,6 +505,8 @@ def parse_args(argv):
     ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
     ap.add_argument('--config', default=None, metavar='NAME_OR_FILE',
                     help='what the run does (docs/CONFIG.md): quick or full (default), or the path of your own .yaml')
+    ap.add_argument('--local', action='store_true',
+                    help='with "check": only this computer (imports, setup, folders), not the outside archives')
     a = ap.parse_args(argv)
     a.error = ap.error
     from . import config as _config
@@ -521,7 +524,7 @@ def main(argv=None):
     _progress.hide_library_notices()     # notices from libraries about their own internals, not about the star
     from . import selftest
     if [w.lower() for w in a.words] == ['check']:
-        return selftest.run(config=a.cfg)
+        return selftest.run(config=a.cfg, archives=not a.local)
     digits = parse_tic(a.words)
     if digits is None:
         a.error('give a TIC number, e.g. diplo TIC259377017 (TIC-259377017, "TIC 259377017" and 259377017 also work)')
