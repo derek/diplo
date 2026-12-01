@@ -73,8 +73,12 @@ jobs:
               before = [str(older[-1])] if older else []
           ref = os.environ['GITHUB_REF_NAME']
           sha = os.environ['GITHUB_SHA'][:7]
-          released = {str(Version(t[1:])) for t in subprocess.run(['git', 'tag', '-l', 'v*'], capture_output=True, text=True).stdout.split()
-                      if re.fullmatch(r'v\d[\w.\-]*', t)}
+          released = set()
+          for t in subprocess.run(['git', 'tag', '-l', 'v*'], capture_output=True, text=True).stdout.split():
+              try:
+                  released.add(str(Version(t[1:])))
+              except InvalidVersion:      # a helper tag such as v0.2.1-pypi is not a version
+                  pass
           # a release pull request is measured as the version it releases; any other branch as version+sha,
           # which Strata leaves out
           this = str(here) if ref.startswith('release-please--') and str(here) not in released else f'{here}+g{sha}'
