@@ -6,7 +6,7 @@ machine and in the same run. Paleontologists work out how fast a dinosaur walked
 same idea, with each release leaving its own set of tracks on the same ground.
 
 **Strata** is the history: one layer per release, newest on top, with charts and a picker to compare any two
-releases. It is on the DIPLO website at https://derek.github.io/diplo/strata/ (built by `.github/workflows/pages.yml`
+releases. It is on the DIPLO website at https://derek.io/diplo/strata/ (built by `.github/workflows/pages.yml`
 after every Trackway run). The data lives on the
 [`trackway-results`](https://github.com/derek/diplo/tree/trackway-results) branch: one `results/<version>.json` per
 release, plus `STRATA.md`, the same table readable on GitHub.
