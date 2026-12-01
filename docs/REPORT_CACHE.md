@@ -12,7 +12,7 @@ switched on without Derek's go-ahead. Budget: free tiers only (Derek, 1 Dec 2026
 | Piece | Where | Job |
 | --- | --- | --- |
 | Cache server | A Cloudflare Worker on `diplodic.us`, in front of an R2 bucket | `HEAD`/`GET /reports/<key>` to look up and fetch; `PUT /reports/<key>` to upload, signed |
-| Runner | Modal ([docs/CLOUD.md](CLOUD.md), `cloud/modal_app.py`) | Runs the stars the cache does not have, then uploads them |
+| Runner | A separate project that installs DIPLO from PyPI and runs it on Modal (not part of DIPLO) | Runs the stars the cache does not have, then uploads them |
 | Client | `diplo TIC... --report-to https://diplodic.us` (opt-in flag) | Checks the cache first; runs locally on a miss; uploads only if asked |
 
 ## The key: a cached report is reused only when every input is the same
@@ -41,12 +41,8 @@ switched on without Derek's go-ahead. Budget: free tiers only (Derek, 1 Dec 2026
 
 ## Steps
 
-1. Done: Modal runner, draft PR derek/diplo#14 (needs Derek's one-star test from his Mac, see below).
+1. A Modal runner, kept outside DIPLO (Derek, 1 Dec 2026: DIPLO runs on Modal; Modal is not part of DIPLO).
 2. A data fingerprint in `provenance.json` (no science change; checked with the Transit Trials upgrade check).
 3. The Worker + R2 bucket, private first (a token only the project holds), on the free tier.
 4. `--report-to` in the client: look up, then upload.
 5. Public read access, after Derek decides.
-
-**Known limit (1 Dec 2026):** Modal's command-line tool talks gRPC, which the Claude cloud sessions' network
-proxy does not carry, so Modal jobs run from Derek's computer (or a GitHub Actions job), not from a Claude
-session.

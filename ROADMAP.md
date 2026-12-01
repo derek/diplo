@@ -82,7 +82,7 @@ is switched on for derek/diplo just before 1.0.
 
 ## Separate from the releases
 
-- **Cloud runs and a report cache** (no science change): stars run on Modal ([docs/CLOUD.md](docs/CLOUD.md)),
-  finished reports kept in a cache on `diplodic.us` (a Cloudflare Worker and R2) so the same star, version,
+- **Cloud runs and a report cache** (no science change): stars run on Modal by a separate project (Modal is
+  not part of DIPLO), finished reports kept in a cache on `diplodic.us` (a Cloudflare Worker and R2) so the same star, version,
   config and data are never analysed twice ([docs/REPORT_CACHE.md](docs/REPORT_CACHE.md)). Free tiers only
   (Derek, 1 Dec 2026); nothing public without Derek's go-ahead.
