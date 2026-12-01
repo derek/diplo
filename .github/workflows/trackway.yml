@@ -127,6 +127,7 @@ jobs:
           fi
           echo "ARGS=$args" >> "$GITHUB_ENV"
       - name: Run Trackway (versions take turns, star by star)
+        timeout-minutes: 330     # leaves time to upload what finished (out/partial) if the run is too slow
         run: python -u scripts/trackway.py run $ARGS --out out
       - name: Before/after table
         run: |
