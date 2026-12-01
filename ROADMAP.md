@@ -75,6 +75,22 @@ than any other item here, so it goes in a release of its own.
 
 Search Kepler and K2 data as well as TESS. Exomoon searches wait on this.
 
+## Later: an optional GPU search (number given when it is scheduled)
+
+The dip search tries every period, start time and dip length independently, which is the kind of work a graphics
+card (GPU) does well; GPU versions of the same box search (such as cuvarbase) are often 10 to 100 times faster.
+It would make very large runs practical, such as every star in a TESS full-frame sector. It would not speed up
+the hourly hunts much: their time goes mostly to the vetting tests (0.2.1 sped those up), and at full-frame scale
+getting the light curves becomes the next limit.
+
+- Optional: an extra (`pip install diplo[gpu]`) plus a config setting that picks it; without a GPU, DIPLO uses
+  today's search. Where the GPU comes from (for example Modal) stays outside DIPLO.
+- A science change: it must find the same dips at the same strength, so it gets its own minor release, a check
+  that it detects the same signals as the CPU search on a known sample, and the deep scorecard.
+- Order (Derek, 1 Dec 2026): after 0.3 and not before the machine-learning second-opinion trial; first a match on a
+  known sample, then one full-frame sector as a trial. A GPU costs roughly $1 to $3 an hour, so it is for a few big
+  runs, not a permanent all-sky search.
+
 ## 1.0: after professional review
 
 1.0 waits until DIPLO has been reviewed by professional astronomers, not only until its checks pass. Zenodo
