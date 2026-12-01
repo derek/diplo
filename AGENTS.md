@@ -38,6 +38,10 @@ switch-over.
 - Add each new install or run problem and its fix to [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 - Write for someone who is not an astronomer; open replies with the result. Ideas go to GitHub Discussions,
   problems to Issues; no Contributing section.
+- Every release pull request runs **Trackway**, the release benchmark ([docs/TRACKWAY.md](docs/TRACKWAY.md)): the
+  same frozen stars on the previous release and the new one, science numbers plus seconds per step, saved in
+  Strata on the `trackway-results` branch. Report only for now (Derek, 1 Dec 2026). Never edit
+  `benchmarks/set_v1.yaml` or a saved result; never design a fix by looking at Trackway's stars.
 
 ## Tests
 ```
