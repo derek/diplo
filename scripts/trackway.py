@@ -347,6 +347,140 @@ def strata(paths):
     return '\n'.join(lines) + '\n'
 
 
+def strata_html(paths):
+    """Strata as a web page (index.html, for GitHub Pages): the newest release's numbers on top, then a science
+    chart and a speed chart across releases, then the layers table. The data is written into the page, so it
+    needs no server; the charts use Chart.js from cdnjs."""
+    rs = sorted((json.load(open(p)) for p in paths), key=lambda r: _vkey(r['label']))
+    data = [dict(label=r['label'], when=r['when_utc'][:10], metrics=r['metrics'], out_of=r['out_of'],
+                 unmeasured=len(r['unmeasured']), median=r['timing']['median_star_seconds'],
+                 total=r['timing'].get('total_without_lookups', r['timing'].get('total_without_download')),
+                 steps={k: v for k, v in r['timing']['steps'].items() if k not in LOOKUP_STEPS},
+                 machine=r['machine']) for r in rs]
+    words = {k: w for k, (_, w) in METRICS.items()}
+    better = {k: d for k, (d, _) in METRICS.items()}
+    return (STRATA_PAGE.replace('__DATA__', json.dumps(data)).replace('__WORDS__', json.dumps(words))
+            .replace('__BETTER__', json.dumps(better)))
+
+
+STRATA_PAGE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIPLO Strata</title>
+<meta name="description" content="Trackway results for every DIPLO release: what it finds and how fast it runs.">
+<style>
+:root { --bg:#fbfaf7; --card:#fff; --ink:#1d1f23; --muted:#5d6470; --line:#e4e1da; --good:#1f8a4c; --bad:#c0392b;
+        --a:#3b6fd4; --b:#d08a1c; --c:#2a9d8f; --d:#9b59b6; --e:#c0392b; --f:#7f8c8d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15171b; --card:#1d2026; --ink:#eceae4;
+        --muted:#a3a9b3; --line:#30343c; --good:#4cc38a; --bad:#ef6f5e; } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 48px }
+h1 { font-size:1.7rem; margin:0 0 4px } h2 { font-size:1.15rem; margin:32px 0 8px }
+p.lead { color:var(--muted); margin:0 0 20px }
+.cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px }
+.card .n { font-size:1.6rem; font-weight:650 } .card .w { color:var(--muted); font-size:.86rem }
+.delta { font-size:.85rem; margin-left:6px } .up { color:var(--good) } .down { color:var(--bad) }
+.chart { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; height:320px }
+.tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px }
+table { border-collapse:collapse; width:100%; font-size:.9rem } th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap }
+th:first-child, td:first-child { text-align:left } th { color:var(--muted); font-weight:600 }
+.pick { display:flex; gap:16px; flex-wrap:wrap; margin:0 0 10px } .pick select { font:inherit; margin-left:6px; padding:4px 8px;
+        border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink) }
+footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(--a) }
+</style>
+</head>
+<body>
+<main>
+  <h1>Strata</h1>
+  <p class="lead">Trackway results for every DIPLO release, newest first. The same fixed stars every time: what DIPLO
+  finds, and how fast it runs. <a href="https://github.com/derek/diplo/blob/main/docs/TRACKWAY.md">How it works</a>.</p>
+  <div id="latest"></div>
+  <h2>Science across releases</h2>
+  <div class="chart"><canvas id="sci"></canvas></div>
+  <h2>Speed across releases: seconds for the whole set, by step (less is better)</h2>
+  <div class="chart"><canvas id="speed"></canvas></div>
+  <h2>Compare two releases</h2>
+  <div class="pick"><label>Before <select id="pa"></select></label><label>After <select id="pb"></select></label></div>
+  <div class="tablewrap"><table id="cmp"></table></div>
+  <h2>Layers</h2>
+  <div class="tablewrap"><table id="layers"></table></div>
+  <footer>Archive lookups (light curves, Gaia, Kepler, NASA lists) are left out of the times: they measure the archives
+  and the cache, not DIPLO. Compare speeds measured on the same kind of machine. A star that could not be measured
+  never counts as a pass.</footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const D = __DATA__, W = __WORDS__, B = __BETTER__;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const keys = Object.keys(W);
+const last = D[D.length - 1], prev = D[D.length - 2];
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function delta(k, a, b) {
+  if (a === undefined || a === b) return '';
+  const good = (b - a) * (B[k] || -1) > 0;
+  return `<span class="delta ${good ? 'up' : 'down'}">${b > a ? '+' : ''}${(b - a).toFixed(k === 'median' ? 0 : 0)}</span>`;
+}
+if (last) {
+  let h = `<h2>Newest: ${esc(last.label)} <span class="w" style="font-weight:400;color:var(--muted)">(measured ${esc(last.when)}${prev ? ', change vs ' + esc(prev.label) : ''})</span></h2><div class="cards">`;
+  for (const k of keys) {
+    const of = last.out_of[k] ? ` <span class="w">of ${last.out_of[k]}</span>` : '';
+    h += `<div class="card"><div class="n">${last.metrics[k]}${of}${prev ? delta(k, prev.metrics[k], last.metrics[k]) : ''}</div><div class="w">${esc(W[k])}</div></div>`;
+  }
+  const t = prev && prev.median ? Math.round(100 * (last.median - prev.median) / prev.median) : null;
+  h += `<div class="card"><div class="n">${Math.round(last.median)} s${t !== null ? `<span class="delta ${t <= 0 ? 'up' : 'down'}">${t > 0 ? '+' : ''}${t}%</span>` : ''}</div><div class="w">median time per star</div></div></div>`;
+  document.getElementById('latest').innerHTML = h;
+}
+const labels = D.map(d => d.label), pal = ['--a','--b','--c','--d','--e','--f'].map(css);
+const grid = { color: css('--line') }, tick = { color: css('--muted') };
+Chart.defaults.color = css('--muted'); Chart.defaults.font.family = 'system-ui, sans-serif';
+const SHORT = { planets_found: 'planets found', planets_within: 'planets passing every test',
+  false_positives_caught: 'false positives caught', upside_down_false_alarms: 'upside-down false alarms (fewer is better)',
+  fakes_found: 'fakes found', fakes_within: 'fakes passing every test' };
+new Chart(document.getElementById('sci'), { type: 'bar', data: { labels, datasets: keys.map((k, i) => ({
+    label: SHORT[k] || W[k], data: D.map(d => d.metrics[k]), backgroundColor: pal[i] })) },
+  options: { maintainAspectRatio: false, scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, grid, ticks: { ...tick, precision: 0 } } },
+    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } } });
+const steps = [...new Set(D.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
+  Math.max(...D.map(d => d.steps[b] || 0)) - Math.max(...D.map(d => d.steps[a] || 0)));
+const big = steps.slice(0, 5), rest = steps.slice(5);
+const sets = big.map((s, i) => ({ label: s, data: D.map(d => d.steps[s] || 0), backgroundColor: pal[i] }));
+if (rest.length) sets.push({ label: 'other steps', data: D.map(d => rest.reduce((a, s) => a + (d.steps[s] || 0), 0)), backgroundColor: pal[5] });
+new Chart(document.getElementById('speed'), { type: 'bar', data: { labels, datasets: sets },
+  options: { maintainAspectRatio: false, scales: { x: { stacked: true, grid, ticks: tick }, y: { stacked: true, grid, ticks: tick, title: { display: true, text: 'seconds' } } },
+    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } } });
+let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
+for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
+document.getElementById('layers').innerHTML = t;
+const pa = document.getElementById('pa'), pb = document.getElementById('pb');
+for (const sel of [pa, pb]) sel.innerHTML = D.map((d, i) => `<option value="${i}">${esc(d.label)}</option>`).join('');
+pa.value = Math.max(0, D.length - 2); pb.value = Math.max(0, D.length - 1);
+function cmp() {
+  const a = D[+pa.value], b = D[+pb.value];
+  if (!a || !b) return;
+  const mark = (k, x, y) => x === y ? '' : ((y - x) * (B[k] || -1) > 0 ? '<span class="up">better</span>' : '<span class="down">worse</span>');
+  let h = `<tr><th></th><th>${esc(a.label)}</th><th>${esc(b.label)}</th><th></th></tr>`;
+  for (const k of keys) h += `<tr><td>${esc(W[k])}</td><td>${a.metrics[k]}</td><td>${b.metrics[k]}</td><td>${mark(k, a.metrics[k], b.metrics[k])}</td></tr>`;
+  const pct = (x, y) => x ? `${y > x ? '+' : ''}${Math.round(100 * (y - x) / x)}%` : '';
+  const cls = (x, y) => y > x * 1.2 ? 'down' : (y < x ? 'up' : '');
+  h += `<tr><td><b>median seconds per star</b></td><td>${Math.round(a.median)}</td><td>${Math.round(b.median)}</td><td class="${cls(a.median, b.median)}">${pct(a.median, b.median)}</td></tr>`;
+  const st = [...new Set([...Object.keys(a.steps), ...Object.keys(b.steps)])].sort((x, y) => (b.steps[y] || 0) - (b.steps[x] || 0));
+  for (const k of st) { const x = a.steps[k] || 0, y = b.steps[k] || 0;
+    h += `<tr><td>&nbsp;&nbsp;${esc(k)} (all stars)</td><td>${Math.round(x)}</td><td>${Math.round(y)}</td><td class="${cls(x, y)}">${pct(x, y)}</td></tr>`; }
+  if (a.machine.cpus !== b.machine.cpus || a.machine.runner !== b.machine.runner)
+    h += `<tr><td colspan="4" class="down">Measured on different machines: compare speeds with care.</td></tr>`;
+  document.getElementById('cmp').innerHTML = h;
+}
+pa.onchange = pb.onchange = cmp; cmp();
+</script>
+</body>
+</html>
+"""
+
+
 # ---------------------------------------------------------------------------------------------- command line
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
@@ -361,6 +495,7 @@ def main(argv=None):
     c.add_argument('before'); c.add_argument('after'); c.add_argument('--markdown', action='store_true')
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
     h.add_argument('results', nargs='+'); h.add_argument('--out', required=True)
+    h.add_argument('--html', help='also write the web page version (index.html, for GitHub Pages)')
     a = ap.parse_args(argv)
     if a.cmd == 'one':
         os.makedirs(a.work, exist_ok=True)
@@ -379,6 +514,10 @@ def main(argv=None):
         with open(a.out, 'w') as fh:
             fh.write(strata(paths))
         print('wrote', a.out)
+        if a.html:
+            with open(a.html, 'w') as fh:
+                fh.write(strata_html(paths))
+            print('wrote', a.html)
 
 
 if __name__ == '__main__':

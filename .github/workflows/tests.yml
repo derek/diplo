@@ -55,7 +55,7 @@ jobs:
           grep -q "TRICERATOPS imports: yes" setup.log
       - name: Quick tests (against the installed package)
         run: |
-          mkdir -p /tmp/t && cp -r tests /tmp/t/ && cd /tmp/t
+          mkdir -p /tmp/t && cp -r tests scripts benchmarks /tmp/t/ && cd /tmp/t   # scripts + benchmarks for the Trackway tests
           python -m pytest -q tests
       - name: The command starts
         run: diplo --help
