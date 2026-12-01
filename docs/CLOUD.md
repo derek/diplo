@@ -23,6 +23,14 @@ modal run cloud/modal_app.py --tics TIC402710280 --period 36.34  # a known signa
 Results land in `./diplo-cloud/<TIC>/` (the same folder `diplo` writes locally), plus `<TIC>.cloud.txt` with
 the exit code, how long the star took, the machine type and the end of the log.
 
+## As a web address (so other machines, including Claude sessions, can start runs)
+
+1. `modal deploy cloud/modal_app.py` prints the address, ending in `.modal.run`.
+2. In Modal's settings, create a **proxy auth token**. Callers send it as the `Modal-Key` and `Modal-Secret`
+   headers; without them the address answers 401, so only holders of the token can spend the credit.
+3. `POST /jobs` with `{"stars": [{"tic": "TIC259377017"}]}` returns a job id; `GET /jobs/<id>` shows progress;
+   `GET /jobs/<id>/<TIC>` downloads that star's folder as a .tar.gz. At most 200 stars per job.
+
 ## What it costs and how fast it is
 
 - Each star gets 2 vCPU and 4 GiB of memory. At Modal's list price (29 Nov 2026) that is about $0.05 to
