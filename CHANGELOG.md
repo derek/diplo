@@ -6,6 +6,34 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.3.0-rc1](https://github.com/derek/diplo/compare/v0.2.1...v0.3.0-rc1) (2026-12-01)
+
+
+### New
+
+* giant planets get the same flatness rule as small planets (giant_gates_v2, draft) ([15c2834](https://github.com/derek/diplo/commit/15c2834e79f5db3862464c173b653c617126a84a))
+* giant planets get the same flatness rule as small planets (giant_gates_v2): on the held-back halves 12 of 20 Exoplanet Watch giants pass instead of 10, 14 of 28 settled giant planets are kept instead of 13, and no more false positives get through (7 of 34) ([9231698](https://github.com/derek/diplo/commit/92316982e1df2a4959f402eeff88bb8fbdf8dad0))
+* the shipped configs quick@2 and full@2 use periodic_gates_v8; quick@1 and full@1 still ship unchanged, so 0.2 results can be reproduced exactly ([9231698](https://github.com/derek/diplo/commit/92316982e1df2a4959f402eeff88bb8fbdf8dad0))
+
+
+### Fixed
+
+* the light-curve cleaning no longer deletes the middle of dips deeper than 20 times the scatter (periodic_gates_v8, draft) ([d273656](https://github.com/derek/diplo/commit/d2736565e5b93f2986fec41aa24299cdd4aa2060))
+* the light-curve cleaning no longer deletes the middle of dips deeper than 20 times the scatter, which shrank deep planets (WASP-18 b measured at a third of its depth) (periodic_gates_v8; Transit Trials deep scorecard 28 of 28 lines the same) ([9231698](https://github.com/derek/diplo/commit/92316982e1df2a4959f402eeff88bb8fbdf8dad0))
+
+
+### Documentation
+
+* make the header Diplodocus walk ([#26](https://github.com/derek/diplo/issues/26)) ([4da80ad](https://github.com/derek/diplo/commit/4da80adc63316f161df0f9f297ddef62b1ad7cba))
+* plan a report cache on diplodic.us ([53209c8](https://github.com/derek/diplo/commit/53209c80cecb2fb1faaa0d06ab26a7888091cb28))
+* plan for a faster TRICERATOPS, with measured timings, and ExoMiner++ roadmap line ([d75da27](https://github.com/derek/diplo/commit/d75da2755b295c2f69c2f4d609c3c752fa201f67))
+* the roadmap records what 0.3 shipped and what it left for later (the spin test's weak-signal cutoff; giant-sized signals in DIPLO's own runs) ([9231698](https://github.com/derek/diplo/commit/92316982e1df2a4959f402eeff88bb8fbdf8dad0))
+
+
+### Other
+
+* start the 0.3 release candidates (0.3.0-rc1): the deleted-dip fix and the giant-planet flatness rule, each scored on its own ([9231698](https://github.com/derek/diplo/commit/92316982e1df2a4959f402eeff88bb8fbdf8dad0))
+
 ## [0.2.1](https://github.com/derek/diplo/compare/v0.2.0...v0.2.1) (2026-12-01)
 
 
