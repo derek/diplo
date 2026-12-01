@@ -85,6 +85,13 @@ release checks use it since 0.3 (1 Dec 2026, after two archive timeouts held up 
 archives are still checked in a separate job that reports but does not block. Run plain `diplo check` again
 later to see whether the archive is back.
 
+### (For maintainers) The release check's real star says "Running the star live"
+Release checks replay the archive answers saved by the latest nightly run on main, with the network off, so an
+archive outage cannot hold up a release candidate. That warning means no saved answers were found (the Actions
+cache keeps them about a week after last use) or they did not give the expected result; the check then runs the
+star live, which needs the archives. Run the nightly workflow (or `tests` with "real star" and "live data" ticked)
+on main to save fresh answers.
+
 ### TRICERATOPS fails with `CERTIFICATE_VERIFY_FAILED` / SSL errors
 That is TRICERATOPS 1.0.x, which asks the TRILEGAL server (stev.oapd.inaf.it) for background stars; that
 server's certificate fails. TRICERATOPS 1.1 uses Gaia instead. `pip show triceratops` should say 1.1 or newer;
