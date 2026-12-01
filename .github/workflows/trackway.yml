@@ -70,7 +70,9 @@ jobs:
                       tags.append(Version(t[1:]))
                   except InvalidVersion:
                       pass
-              older = sorted(v for v in tags if v < here)
+              # an official release is compared with the previous official release (0.2.1 -> 0.3.0), not with its
+              # own release candidate; a release candidate with whatever came before it
+              older = sorted(v for v in tags if v < here and (here.is_prerelease or not v.is_prerelease))
               before = [str(older[-1])] if older else []
           ref = os.environ['GITHUB_REF_NAME']
           sha = os.environ['GITHUB_SHA'][:7]
@@ -195,7 +197,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           n=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:${{ github.ref_name }}" --jq '.[0].number')
-          [ -n "$n" ] && gh api "repos/${{ github.repository }}/issues/$n/comments" -F body=@out/compare.md > /dev/null
+          # the pull request may already be merged (Derek merges while the run is going): then there is nothing to comment on
+          if [ -n "$n" ] && [ "$n" != null ]; then
+            gh api "repos/${{ github.repository }}/issues/$n/comments" -F body=@out/compare.md > /dev/null
+          else
+            echo "No open release pull request for ${{ github.ref_name }}: the table is in the run summary only."
+          fi
       - name: Keep the results and redraw Strata
         if: inputs.save != false
         env:
