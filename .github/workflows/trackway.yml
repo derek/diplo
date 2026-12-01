@@ -1,0 +1,161 @@
+# Trackway, the release benchmark (docs/TRACKWAY.md): the same fixed stars (benchmarks/set_v1.yaml) on two or more
+# DIPLO versions, side by side on one machine, with the science numbers and the seconds each step took.
+# Report only for now (Derek, 1 Dec 2026): it never fails a release over a worse number; it posts the table on the
+# release pull request so Derek sees it before merging. After a few releases, once the normal timing spread is
+# known, a red result will block release candidates.
+#
+# Started by release-please.yml on every release pull request (a PR opened by the built-in token starts no
+# workflow itself), or by hand ("Run workflow") on any branch. Public repository: standard runners cost nothing.
+# Each version's first result is kept on the `trackway-results` branch (results/<version>.json) and Strata
+# (STRATA.md there) is redrawn: one row per release, with charts.
+name: trackway
+
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: 'Released versions to compare against, from PyPI, oldest first, space-separated (empty: the newest release before this branch)'
+        required: false
+        default: ''
+      include_this:
+        description: 'Also run the DIPLO in this branch'
+        type: boolean
+        default: true
+      save:
+        description: 'Keep the results on the trackway-results branch and redraw Strata'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write          # push to the trackway-results branch only
+  pull-requests: write     # the comment on the release pull request
+
+concurrency:
+  group: trackway-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trackway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      MPLBACKEND: Agg
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0       # the tags, to find the previous release
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache-root" >> "$GITHUB_ENV"
+          python -m pip install pyyaml packaging
+      - name: Pick the versions
+        id: pick
+        env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re, subprocess
+          from packaging.version import Version, InvalidVersion
+          here = Version(re.search(r"__version__\s*=\s*['\"]([^'\"]+)", open('tools/transit/__init__.py').read()).group(1))
+          before = os.environ.get('BEFORE', '').split()
+          if not before:
+              tags = []
+              for t in subprocess.run(['git', 'tag', '-l', 'v*'], capture_output=True, text=True).stdout.split():
+                  try:
+                      tags.append(Version(t[1:]))
+                  except InvalidVersion:
+                      pass
+              older = sorted(v for v in tags if v < here)
+              before = [str(older[-1])] if older else []
+          ref = os.environ['GITHUB_REF_NAME']
+          sha = os.environ['GITHUB_SHA'][:7]
+          released = {str(Version(t[1:])) for t in subprocess.run(['git', 'tag', '-l', 'v*'], capture_output=True, text=True).stdout.split()
+                      if re.fullmatch(r'v\d[\w.\-]*', t)}
+          # a release pull request is measured as the version it releases; any other branch as version+sha,
+          # which Strata leaves out
+          this = str(here) if ref.startswith('release-please--') and str(here) not in released else f'{here}+g{sha}'
+          print('before=' + ' '.join(str(Version(v)) for v in before))
+          print('this=' + this)
+          print('release_pr=' + ('true' if ref.startswith('release-please--') else 'false'))
+          PY
+          cat "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/lccache
+            ${{ runner.temp }}/lccache-root
+          key: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-${{ github.run_id }}
+          restore-keys: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-
+      - name: Install each version in its own environment
+        env:
+          BEFORE: ${{ steps.pick.outputs.before }}
+          THIS: ${{ steps.pick.outputs.this }}
+          INCLUDE_THIS: ${{ inputs.include_this }}
+        run: |
+          args=""
+          for v in $BEFORE; do
+            python -m venv "venvs/$v"
+            "venvs/$v/bin/pip" install -q "diplo[leo]==$v"
+            "venvs/$v/bin/diplo-setup" > /dev/null
+            args="$args --python $v=venvs/$v/bin/python"
+          done
+          if [ "$INCLUDE_THIS" != "false" ]; then
+            python -m venv venvs/this
+            venvs/this/bin/pip install -q ".[leo]"
+            venvs/this/bin/diplo-setup > /dev/null
+            args="$args --python $THIS=venvs/this/bin/python"
+          fi
+          echo "ARGS=$args" >> "$GITHUB_ENV"
+      - name: Run Trackway (versions take turns, star by star)
+        run: python -u scripts/trackway.py run $ARGS --out out
+      - name: Before/after table
+        run: |
+          set -- $(for p in $ARGS; do case "$p" in --python) ;; *) echo "out/${p%%=*}.json" ;; esac; done)
+          if [ "$#" -ge 2 ]; then
+            eval "a=\${$(($# - 1))}"; eval "b=\${$#}"
+            python scripts/trackway.py compare "$a" "$b" --markdown > out/compare.md
+          else
+            echo "One version only: nothing to compare." > out/compare.md
+          fi
+          cat out/compare.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trackway-${{ github.run_id }}
+          path: out
+          retention-days: 90
+      - name: Post the table on the release pull request
+        if: steps.pick.outputs.release_pr == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:${{ github.ref_name }}" --jq '.[0].number')
+          [ -n "$n" ] && gh api "repos/${{ github.repository }}/issues/$n/comments" -F body=@out/compare.md > /dev/null
+      - name: Keep the results and redraw Strata
+        if: inputs.save != false
+        env:
+          THIS: ${{ steps.pick.outputs.this }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin trackway-results > /dev/null; then
+            git fetch -q origin trackway-results && git worktree add -q keep FETCH_HEAD && git -C keep checkout -q -B trackway-results
+          else
+            git worktree add -q --orphan -b trackway-results keep
+          fi
+          mkdir -p keep/results
+          for f in out/*.json; do
+            v=$(basename "$f" .json)
+            case "$v" in *+*) continue ;; esac                 # branch builds are not releases
+            # a released version keeps its first result; the version a release pull request is about to release
+            # is replaced by each newer run of that pull request
+            if [ ! -e "keep/results/$v.json" ] || [ "$v" = "$THIS" ]; then cp "$f" "keep/results/$v.json"; fi
+          done
+          python scripts/trackway.py strata keep/results/*.json --out keep/STRATA.md
+          cp keep/STRATA.md keep/README.md
+          git -C keep add -A
+          git -C keep diff --cached --quiet || git -C keep commit -q -m "Trackway results from run ${{ github.run_id }} (${{ github.ref_name }})"
+          git -C keep push -q origin trackway-results
