@@ -4,7 +4,7 @@ Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO 
 
 | Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 0.5.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 150.1 | 5325 | 0 | 2026-12-02 |
+| 0.5.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 158.5 | 5313 | 0 | 2026-12-02 |
 | 0.5.0rc1 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 168.7 | 5139 | 0 | 2026-12-02 |
 | 0.4.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 141.1 | 4947 | 0 | 2026-12-02 |
 | 0.4.0rc2 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 160.1 | 5136 | 0 | 2026-12-02 |
@@ -30,7 +30,7 @@ xychart-beta
 xychart-beta
   x-axis ["0.1.0", "0.2.0", "0.2.1", "0.3.0", "0.3.1", "0.4.0rc1", "0.4.0rc2", "0.4.0", "0.5.0rc1", "0.5.0"]
   y-axis "seconds"
-  bar [154.2, 155.2, 152.3, 145.7, 145.6, 156.9, 160.1, 141.1, 168.7, 150.1]
+  bar [154.2, 155.2, 152.3, 145.7, 145.6, 156.9, 160.1, 141.1, 168.7, 158.5]
 ```
 
 ## Older benchmark: Trackway 3
