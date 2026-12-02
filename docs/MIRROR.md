@@ -158,3 +158,35 @@ upside-down false alarms at the frozen cutoffs 2 -> 0. The quick window gave exa
 - Errors (no light curve, stored search errors): TTS-0075 34, TTS-0083 14, TTS-0086 22 stars, the same under v8 and v9.
 
 Adopt rule: met (no planted planet lost to `G1_mirror`, false alarms not up, cutoffs fall). Next: the deep scorecard.
+
+## Deep scorecard, first try (2 Dec 2026, Transit Trials run 46906294183)
+
+27 of 28 lines the same as 0.5 (run 46835812544); one worse: young-star planets passing every gate 4 -> 3. The one
+lost is TOI-451 c (TIC 257605131, 1.859 d, all-data score 18.4): its mirror value was 12.8, over half its own score,
+so it failed only `G1_mirror`. TOI-1726.02's all-data row also failed it (52.6 / 29.4), but its per-season row passes.
+Why: these young, fast-spinning stars are cleaned with the notch cleaner, which leaves small bumps right beside each
+real dip. Turned the other way up, those bumps become small dips at exactly the planet's period, so the planet's own
+dips lend the mirror light curve strength at that period. A pulsation wave does not need this: its other-way-up
+troughs sit half a cycle away from its own troughs. Per the rule, no PR was opened. Derek chose (2 Dec 19:50Z) to
+refine and re-test.
+
+## Refinement, 2 Dec 2026 ~20:00Z (written before any re-run; `motivated_by: TOI-451 c`)
+
+**Change:** before measuring `mirror_sde`, the other-way-up light curve has the signal's own dips left out: every
+point within one dip length of a dip centre (`periodic.mask_transits`, width 1.0, the same mask the search already
+uses to remove a found signal), using the vetted period, mid-time and length. Signals an earlier search pass removed
+(`masked`) are left out too, as they are in the right-way-up light curve. Real and upside-down signals alike.
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Width | 1.0 dip length either side of the centre | the search's existing mask for a found signal; not tuned to any star |
+| Ratio, floor, period match | unchanged (0.5, 7, 3 steps) | one change only |
+
+Expected: a wave still fails, because its other-way-up troughs are half a cycle from the masked stretch; a dip's
+cleaning bumps no longer count. TOI-451 c is then a signal whose result was changed by a rule decided after seeing it,
+and is reported under both rules.
+
+**Re-checks, in order, all on the final code:** the fail-on-purpose tests (plus a new one: a dip with cleaning-style
+bumps beside it passes); TTS-0096 again; the locked grade again on the same seven searches (the same adopt rule; these
+samples have now been seen once, so this is a re-check, not a fresh hold-out); the Transit Trials scorecard companions
+re-measured; then the deep scorecard. Nothing may get worse against 0.5.
