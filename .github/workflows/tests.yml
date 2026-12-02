@@ -158,6 +158,11 @@ jobs:
           a, b = json.load(open('neutral/results.json')), json.load(open('out/results.json'))
           same = lambda r: [(c['test'], c['outcome'], c.get('value')) for c in r['signals'][0]['checks']]
           print(a['result'], '-', a.get('why'))
+          for x, y in zip(same(a), same(b)):
+              if x != y:
+                  print(f'::warning::differs: quick config {x} | project config {y}')
+          if len(same(a)) != len(same(b)):
+              print(f'::warning::{len(same(a))} measurements with the quick config, {len(same(b))} with the project config')
           sys.exit(0 if a['result'] == 'measured' and 'tier' not in a and same(a) == same(b) else 1)
           PY
           }
@@ -169,7 +174,7 @@ jobs:
             fi
             echo "::warning::The saved archive answers did not give the expected result (missing data is not measured, never a pass). Running the star live."
           else
-            echo "No saved archive answers to replay: running the star live"
+            echo "::warning::No saved archive answers to replay (none saved on main: the nightly run on main saves them, and GitHub drops a cache unused for 7 days), so the star runs against the live archives and an archive hiccup can fail this check. Run the nightly workflow on main to save them."
           fi
           check
       - name: Save the archive answers for release checks
@@ -182,7 +187,9 @@ jobs:
         if: always()
         with:
           name: real-star-report
-          path: out/
+          path: |
+            out/
+            neutral/
 
   full-star:
     # Run on every release pull request (release-please.yml starts it): the one check of a whole run,
@@ -338,6 +345,6 @@ jobs:
           n=$(gh pr list --repo "${{ github.repository }}" --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number')
           [ -n "$n" ] || { echo "no open release PR"; exit 0; }
           # merge only the commit the checks ran on
-          gh pr merge "$n" --repo "${{ github.repository }}" --merge --match-head-commit "${{ github.sha }}"
+          gh pr merge "$n" --repo "${{ github.repository }}" --squash --match-head-commit "${{ github.sha }}"
           # a merge made with the built-in token starts no workflow by itself; start release-please on main
           gh workflow run release-please.yml --repo "${{ github.repository }}" --ref main
