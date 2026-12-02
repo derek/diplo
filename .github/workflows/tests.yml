@@ -338,6 +338,6 @@ jobs:
           n=$(gh pr list --repo "${{ github.repository }}" --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number')
           [ -n "$n" ] || { echo "no open release PR"; exit 0; }
           # merge only the commit the checks ran on
-          gh pr merge "$n" --repo "${{ github.repository }}" --merge --match-head-commit "${{ github.sha }}"
+          gh pr merge "$n" --repo "${{ github.repository }}" --squash --match-head-commit "${{ github.sha }}"
           # a merge made with the built-in token starts no workflow by itself; start release-please on main
           gh workflow run release-please.yml --repo "${{ github.repository }}" --ref main
