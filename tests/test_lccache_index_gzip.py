@@ -6,7 +6,10 @@ import os
 
 import pytest
 
-TOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools')
+import transit                                                    # noqa: E402
+
+# CI runs the tests against the installed package (lccache.py is installed next to the transit folder).
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(transit.__file__)))
 
 
 @pytest.fixture
