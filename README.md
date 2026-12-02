@@ -1,13 +1,13 @@
 # Strata: Trackway results, release by release
 
-Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO release, all measured with Trackway 2 on benchmark set v1 ([docs/TRACKWAY.md](../docs/TRACKWAY.md)). Seconds are for the whole set without archive lookups, on the machine named in each result file; compare versions measured on the same kind of machine.
+Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO release, all measured with Trackway 3 on benchmark set v1 ([docs/TRACKWAY.md](../docs/TRACKWAY.md)). Seconds are for the whole set without archive lookups, adjusted to the reference machine with each machine's speed index.
 
 | Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 0.3.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 104.0 | 3598 | 0 | 2026-12-01 |
-| 0.2.1 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 90.1 | 3218 | 0 | 2026-12-01 |
-| 0.2.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 157.2 | 5512 | 0 | 2026-12-01 |
-| 0.1.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 107.0 | 3689 | 0 | 2026-12-01 |
+| 0.3.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 151.6 | 5246 | 0 | 2026-12-02 |
+| 0.2.1 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 152.5 | 5299 | 0 | 2026-12-02 |
+| 0.2.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 155.4 | 5372 | 0 | 2026-12-02 |
+| 0.1.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 156.5 | 5390 | 0 | 2026-12-02 |
 
 ## Science: planets and fakes passing every test (more is better)
 
@@ -24,8 +24,19 @@ xychart-beta
 xychart-beta
   x-axis ["0.1.0", "0.2.0", "0.2.1", "0.3.0"]
   y-axis "seconds"
-  bar [107.0, 157.2, 90.1, 104.0]
+  bar [156.5, 155.4, 152.5, 151.6]
 ```
+
+## Older benchmark: Trackway 2
+
+1 Dec 2026: a machine-speed index, like Lighthouse's benchmark index: each machine times a small fixed task after every star, and speeds are adjusted to a reference machine, because GitHub machines differed by up to 65% in speed. These results are kept as they were measured, but are not compared with the ones above.
+
+| Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 0.3.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 104.0 | 3598 | 0 | 2026-12-01 |
+| 0.2.1 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 90.1 | 3218 | 0 | 2026-12-01 |
+| 0.2.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 157.2 | 5512 | 0 | 2026-12-01 |
+| 0.1.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 107.0 | 3689 | 0 | 2026-12-01 |
 
 ## Older benchmark: Trackway 1
 
