@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import atexit
 import csv
+import gzip
 import io
 import json
 import os
@@ -46,6 +47,11 @@ ROOT = os.environ.get("LCCACHE_ROOT") or (_PROJECT_ROOT if os.path.isdir(_PROJEC
 # disk, never in the project folder (project storage is limited to 10 GB for everything).
 BULK = os.environ.get("LCCACHE_BULK", os.path.expanduser("~/.cache/lccache"))
 SHARED_CAP_BYTES = int(float(os.environ.get("LCCACHE_SHARED_CAP_GB", "0.5")) * 1e9)
+# Index parts are read as plain .csv or gzipped .csv.gz (both always readable). Writing the merged
+# index gzipped (about 15x smaller) is switched on with LCCACHE_INDEX_GZIP=1 only after every copy of
+# lccache reads .csv.gz, so an old copy never misses rows it cannot read.
+INDEX_SUFFIXES = (".csv", ".csv.gz")
+INDEX_GZIP = os.environ.get("LCCACHE_INDEX_GZIP", "0") == "1"
 BULK_CAP_BYTES = int(float(os.environ.get("LCCACHE_BULK_CAP_GB", "30")) * 1e9)
 VERSION = "2.0"
 UA = "lccache/1.0 (shared research cache)"
@@ -546,7 +552,7 @@ def index():
     for attempt in range(4):        # a part merged away mid-read: list again (its rows moved)
         files = [_p("index", "index.csv")] if os.path.exists(_p("index", "index.csv")) else []
         if os.path.isdir(pdir):
-            files += [os.path.join(pdir, n) for n in sorted(os.listdir(pdir)) if n.endswith(".csv")]
+            files += [os.path.join(pdir, n) for n in sorted(os.listdir(pdir)) if n.endswith(INDEX_SUFFIXES)]
         with ThreadPoolExecutor(16) as ex:
             got = list(ex.map(rd, files))
         if not any(isinstance(g, str) for g in got):
@@ -573,7 +579,7 @@ def compact_index(min_part_age_hours=0.0):
     flush_index()
     pdir = _p("index", "parts")
     main = _p("index", "index.csv")
-    names = sorted(n for n in os.listdir(pdir) if n.endswith(".csv")) if os.path.isdir(pdir) else []
+    names = sorted(n for n in os.listdir(pdir) if n.endswith(INDEX_SUFFIXES)) if os.path.isdir(pdir) else []
     inputs = [os.path.join(pdir, n) for n in names
               if min_part_age_hours <= 0 or _age_days(os.path.join(pdir, n)) * 24 >= min_part_age_hours]
     if os.path.exists(main):
@@ -593,9 +599,11 @@ def compact_index(min_part_age_hours=0.0):
     df = df.sort_values("fetched_utc", kind="stable").drop_duplicates(keep="last")
     buf = io.StringIO()
     df.to_csv(buf, index=False)
-    name = "%s-merged-%s-%d-%06x.csv" % (time.strftime("%Y%m%dT%H%M%S"), socket.gethostname()[:20],
-                                         os.getpid(), random.getrandbits(24))
-    _atomic_write(os.path.join(pdir, name), buf.getvalue().encode())
+    ext = ".csv.gz" if INDEX_GZIP else ".csv"
+    name = "%s-merged-%s-%d-%06x%s" % (time.strftime("%Y%m%dT%H%M%S"), socket.gethostname()[:20],
+                                       os.getpid(), random.getrandbits(24), ext)
+    data = gzip.compress(buf.getvalue().encode()) if INDEX_GZIP else buf.getvalue().encode()
+    _atomic_write(os.path.join(pdir, name), data)
     for f in used:
         try:
             os.remove(f)
@@ -607,7 +615,7 @@ def compact_index(min_part_age_hours=0.0):
 def _maybe_compact_index():
     pdir = _p("index", "parts")
     try:
-        names = [x for x in os.listdir(pdir) if x.endswith(".csv")]
+        names = [x for x in os.listdir(pdir) if x.endswith(INDEX_SUFFIXES)]
     except OSError:
         return
     n = len(names)
