@@ -117,3 +117,18 @@ def test_older_files_never_run_it(monkeypatch):
     rows9 = pipeline.triage_star(rec, v9, kn=kn)
     assert True in calls and 'mirror_sde' in rows9[0]['vet']
     assert dict(o[:2] for o in rows9[0]['outcomes'])['G1_mirror'] in ('pass', 'fail')   # measured
+
+
+def test_measure_makes_its_own_mirror_under_v9(monkeypatch):
+    """Callers that vet a peak directly (the scorecard, the CLI) get the mirror value under v9 without passing one;
+    under v8 nothing is added."""
+    monkeypatch.delenv('DIPLO_MIRROR', raising=False)
+    L = _lc(dip=1.5e-3)
+    pk = dict(P=3.4, t0=1.3, dur=0.12, sde=30.0, mode='coherent', dP=1e-4)
+    gates.load('periodic_gates', 8)
+    assert 'mirror_sde' not in vet.measure(L, STAR, pk)
+    gates.load('periodic_gates', 9)
+    V = vet.measure(L, STAR, pk)
+    assert np.isfinite(V['mirror_sde']) and _gate(V)[1] == 'pass'
+    gates.load('periodic_gates', 8)
+    assert 'DIPLO_MIRROR' not in __import__('os').environ

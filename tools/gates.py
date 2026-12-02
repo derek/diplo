@@ -38,6 +38,12 @@ def load(name, version):
     if name == 'periodic_gates':
         # the light-curve cleaning that goes with this file: deep dips kept from v8 on (transit.periodic), off before.
         # Kept in the environment so worker processes started by a search see it too.
+        # the mirror test (v9 on) needs each signal's other-way-up light curve; transit.vet.measure makes it itself
+        # when this is set and the caller didn't pass one (environment, so worker processes see it too)
+        if any(g.get('id') == 'G1_mirror' for g in cal.get('gates', [])):
+            os.environ['DIPLO_MIRROR'] = '1'
+        else:
+            os.environ.pop('DIPLO_MIRROR', None)
         if (cal.get('cleaning') or {}).get('keep_deep_dips'):
             os.environ['DIPLO_KEEP_DEEP_DIPS'] = '1'
         else:

@@ -12,6 +12,8 @@ Ported from run 1-3's vet.py, plus the fields periodic_gates_v2/v3 use:
     V = vet.measure(L, star, peak)            # peak from periodic.search
     gates.evaluate(V, star, tce_periods, known_periods, gates.load('periodic_gates', 3))
 """
+import os
+
 import numpy as np
 from astropy.timeseries import BoxLeastSquares, LombScargle
 
@@ -176,6 +178,11 @@ def measure(L, star, peak, prepped=None, invert=False, base=None, mirror=None, m
         t2, f2 = t, f
     o.update(stats(t2, f2, sd, P, t0, D))
     o['rotP'], o['rotPow'] = rotation(L, mask=(P, t0, D))
+    if mirror is None and os.environ.get('DIPLO_MIRROR') == '1':   # set by gates.load for a cutoff file with G1_mirror
+        try:
+            mirror = periodic.prep(L, invert=not invert, star=star)
+        except _data.Unavailable:
+            mirror = None                                         # no mirror_sde: G1_mirror says not measured
     if mirror is not None:
         o['mirror_sde'] = mirror_sde(mirror, star, peak, **(mirror_kw or {}))
     return o
