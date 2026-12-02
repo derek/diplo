@@ -198,3 +198,34 @@ therefore put back at level 1 (divided by its median) after the dips are left ou
 fails as before. Development check on the 17 young-star and must-pass planets of the scorecard list (local, not the
 scorecard): TOI-451 c 12.8 -> 8.8 (passes, limit 9.2), TOI-1726.02 29.4 -> 0.0, no planet that passed before fails.
 A known limit: cleaning bumps reaching further than one dip length from the centre are not left out.
+
+## Refinement, second try (2 Dec 2026 ~21:30Z; written before the re-runs below; Derek chose it 22:08Z)
+
+**The first refinement failed its first check and was dropped.** Leaving one dip length either side out of the
+mirror light curve takes about 40% of each cycle out of a pulsation wave whose "dips" are wide (TIC 55293484: 3.3 h
+dips in a 16.6 h cycle). On TTS-0096 the upside-down copy of that star then passed the mirror test, the all-data
+cutoff went back to 33.3, false alarms back to 2 and planted planets found back to 16 of 20: no better than v8. The
+grade was stopped after its first three searches; those numbers are not used. Also learned: on TOI-451 c the drop
+from 12.8 to 8.8 came mostly from that same side effect (fewer points shift the light curve's level), not from
+removing the bumps, so that result does not support it.
+
+**What the mirror light curve of TOI-451 c actually shows:** folded at 1.859 d, the other-way-up light curve has
+dips 2-4 h either side of the planet's own dip (the planet's dip itself appears as a bump). The star is cleaned with
+the notch cleaner, which fits each point's baseline to points up to `NOTCH_WIN` x D0 (2 x 2.9 h) away, so a real dip
+pulls the baseline down beside itself and leaves bumps there. The two stars in TTS-0096 with waves are cleaned with
+the running median, not the notch cleaner.
+
+**Change:** only when the light curve was cleaned with the notch cleaner, mirror boxes whose centre is within
+`NOTCH_WIN x D0 + half the dip length` of the signal's own dips (folded at each trial period) are not tried. The light
+curve itself is not changed. The reach is the cleaner's own setting, not tuned. Everything else as before. Light
+curves cleaned any other way give exactly the first-try values.
+
+Known limit: a wave on a notch-cleaned star whose half-cycle is shorter than that reach can't be judged by the mirror
+test (its other-way-up troughs are skipped); such a signal then passes `G1_mirror` as under v8.
+
+Development checks (not evidence): the fail-on-purpose tests (new: a mirror dip 3.6 h from the own dip counts without
+the rule and drops out with it; one half a cycle away still counts); the 17 young-star and must-pass planets locally:
+TOI-451 c mirror 12.8 -> -0.9 (passes), TOI-1726.02 all-data 29.4 -> -0.8, no planet that passed before fails.
+
+**Re-checks on this code:** TTS-0096 again, the locked grade again on the same seven searches (a re-check now, not a
+fresh hold-out), the scorecard companions re-measured, then the deep scorecard. Same adopt rule.

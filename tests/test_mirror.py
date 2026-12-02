@@ -79,21 +79,30 @@ def test_dips_pass():
     assert V['mirror_sde'] < 7
 
 
-def test_own_dips_left_out_of_the_mirror():
-    """Refinement (TOI-451 c, deep scorecard 2 Dec 2026): cleaning can leave bumps right beside a real dip, which
-    turned over are dips at its period. Go-red: measured over the whole mirror light curve, the dip fails; with its
-    own dips left out, as vet.measure does, it passes."""
-    L = _lc(dip=1.5e-3)
-    x = np.abs((((L['t'] - 1.3) / 3.4 + 0.5) % 1 - 0.5) * 3.4)
-    L['f'][(x > 0.06) & (x < 0.10)] += 3e-3                 # bumps either side of each dip
-    res = periodic.search(L, STAR, npeaks=3, max_iter=1)
-    pk = max((p for p in res['peaks'] if p['mode'] == 'coherent'), key=lambda p: p['sde'])
-    assert abs(pk['P'] / 3.4 - 1) < 0.01
-    mir = periodic.prep(L, invert=True, star=STAR)
-    whole = vet.mirror_sde(mir, STAR, pk)
-    assert _gate(dict(P=pk['P'], sde=pk['sde'], mirror_sde=whole))[1] == 'fail', (pk['sde'], whole)
-    V = vet.measure(L, STAR, pk, mirror=mir)
-    assert _gate(V)[1] == 'pass' and V['mirror_sde'] < 7, (pk['sde'], V['mirror_sde'])
+def test_notch_cleaning_bumps_beside_own_dips_do_not_count():
+    """Refinement (TOI-451 c, deep scorecard 2 Dec 2026). On a notch-cleaned light curve, mirror boxes within the
+    cleaner's reach of the signal's own dips are not tried. Go-red: a mirror dip right beside the own dip counts in
+    full without the rule and drops out with it; a mirror dip half a cycle away (a wave's) counts either way; on
+    other cleaning nothing is skipped."""
+    rng = np.random.default_rng(5)
+    t = np.concatenate([np.arange(a, a + 26, 10 / 1440) for a in (0, 28, 365, 393)])
+    P, t0 = 3.4, 1.3
+    x = (((t - t0) / P + 0.5) % 1 - 0.5) * P
+    D0 = periodic.ref_duration(STAR)
+    near = 1 + 4e-4 * rng.standard_normal(len(t))
+    near[np.abs(x - 0.15) < 0.05] -= 1e-3                  # mirror dip 3.6 h after the own dip: inside the reach
+    far = 1 + 4e-4 * rng.standard_normal(len(t))
+    far[np.abs(np.abs(x) - P / 2) < 0.05] -= 1e-3          # half a cycle away
+    sd = 4e-4
+    ex = vet.mirror_exclude((t, near, sd, dict(cleaning='notch')), STAR, t0, 0.1)
+    assert ex[1] == pytest.approx(periodic.NOTCH_WIN * D0 + 0.05) and ex[1] > 0.3
+    assert vet.mirror_exclude((t, near, sd, dict(cleaning='median')), STAR, t0, 0.1) is None
+    s_near = periodic.mirror_strength(t, near, sd, D0, P, 'coherent')
+    s_near_ex = periodic.mirror_strength(t, near, sd, D0, P, 'coherent', exclude=ex)
+    assert s_near >= 7 and s_near_ex < 7, (s_near, s_near_ex)
+    s_far = periodic.mirror_strength(t, far, sd, D0, P, 'coherent')
+    s_far_ex = periodic.mirror_strength(t, far, sd, D0, P, 'coherent', exclude=ex)
+    assert s_far >= 7 and s_far_ex >= 0.8 * s_far, (s_far, s_far_ex)          # still counts (the background moves a little)
 
 
 def test_missing_mirror_is_not_measured():
@@ -120,8 +129,7 @@ def test_older_files_never_run_it(monkeypatch):
     v8 = gates.load('periodic_gates', 8)
     assert [g for g in v9['gates'] if g['id'] != 'G1_mirror'] == v8['gates']
     assert v9.get('cleaning') == v8.get('cleaning')
-    g = next(g for g in v9['gates'] if g['id'] == 'G1_mirror')
-    assert g['mirror_mask_width'] == vet.MIRROR_MASK_WIDTH      # the file records the setting the code uses
+    assert next(g for g in v9['gates'] if g['id'] == 'G1_mirror')['skip_notch_reach'] is True   # records what vet does
     L = _lc(wave=3e-4)
     calls = []
     real_prep = periodic.prep

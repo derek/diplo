@@ -184,30 +184,25 @@ def measure(L, star, peak, prepped=None, invert=False, base=None, mirror=None, m
         except _data.Unavailable:
             mirror = None                                         # no mirror_sde: G1_mirror says not measured
     if mirror is not None:
-        # the signal's own dips (and signals removed earlier) are left out of the mirror light curve: cleaning can
-        # leave small bumps beside a real dip, which turned over are dips at its period (docs/MIRROR.md, refinement)
-        own = [(P, t0, D)] + [tuple(m) for m in peak.get('masked', [])]
-        o['mirror_sde'] = mirror_sde(mirror, star, peak, mask=own, **(mirror_kw or {}))
+        o['mirror_sde'] = mirror_sde(mirror, star, peak, exclude=mirror_exclude(mirror, star, t0, D), **(mirror_kw or {}))
     return o
 
 
-MIRROR_MASK_WIDTH = 1.0     # dip lengths either side of each dip centre left out of the mirror light curve
+def mirror_exclude(mirror, star, t0, D):
+    """Which mirror boxes the mirror test skips: on a light curve cleaned with the notch cleaner (young, strongly
+    spotted stars), the cleaner's baseline around a real dip is fitted to points up to NOTCH_WIN x D0 away, so it
+    leaves small bumps there; turned over they are dips at the signal's period (TOI-451 c, docs/MIRROR.md). Boxes
+    centred within that reach of the signal's own dips (plus half the dip) are not tried. On other cleaning, None."""
+    if not (isinstance(mirror, tuple) and len(mirror) > 3 and (mirror[3] or {}).get('cleaning') == 'notch'):
+        return None
+    return (t0, periodic.NOTCH_WIN * periodic.ref_duration(star or {}) + D / 2)
 
 
-def mirror_sde(mirror, star, peak, mask=None, **kw):
+def mirror_sde(mirror, star, peak, **kw):
     """Strength of the search peak's own period and score ('semi'/'coherent') in the light curve the other way up
-    (`mirror` = periodic.prep() output). `mask`: [(P, t0, dur in days)] whose dips are left out of it first (the
-    signal's own dips, MIRROR_MASK_WIDTH lengths either side). NaN when it can't be measured (the gate then says
-    not measured)."""
+    (`mirror` = periodic.prep() output). NaN when it can't be measured (the gate then says not measured)."""
     try:
         t, f, sd, _ = mirror
-        for Pm, t0m, dm in (mask or []):
-            keep = periodic.mask_transits(t, float(Pm), float(t0m), float(dm), width=MIRROR_MASK_WIDTH)
-            t, f = t[keep], f[keep]
-        if mask:
-            # leaving out one stretch of every cycle shifts the light curve's level (for a wave, its crests or
-            # troughs), which raises the box search's background at every period; put the level back at 1
-            f = f / np.median(f)
         return periodic.mirror_strength(t, f, sd, periodic.ref_duration(star or {}), float(peak['P']), peak.get('mode'), **kw)
     except (KeyError, TypeError, ValueError):
         return float('nan')

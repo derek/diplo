@@ -390,6 +390,43 @@ def _bls(t, y, P, KD, DB0, tref):
     return best, bt0, bk, bdep
 
 
+@njit(cache=True, fastmath=True, parallel=True)
+def _bls_ex(t, y, P, KD, DB0, tref, tex, hw):
+    """_bls, except that boxes centred within hw days of tex (folded at each trial period) are not tried. Used by
+    the mirror test to leave out the mirror light curve's dips that sit on the signal's own dips."""
+    nP = len(P)
+    best = np.zeros(nP)
+    for ip in prange(nP):
+        p = P[ip]
+        DB = DB0 * (p / 10.0) ** (1 / 3.)
+        nb = int(p / DB) + 1
+        S = np.zeros(nb); C = np.zeros(nb)
+        ip_ = 1.0 / p
+        for i in range(len(t)):
+            x = (t[i] - tref) * ip_
+            b = int((x - np.floor(x)) * nb)
+            if b >= nb:
+                b = nb - 1
+            S[b] += y[i]; C[b] += 1
+        for kk in range(len(KD)):
+            k = KD[kk]
+            s = 0.0; c = 0.0
+            for j in range(k):
+                s += S[j % nb]; c += C[j % nb]
+            for j in range(nb):
+                if c >= 3 and s > 0:
+                    cen = tref + (j + k / 2.0) / nb * p
+                    dph = (cen - tex) * ip_ + 0.5
+                    dph = (dph - np.floor(dph) - 0.5) * p
+                    if abs(dph) >= hw:
+                        v = s * s / c
+                        if v > best[ip]:
+                            best[ip] = v
+                jj = (j + k) % nb
+                s += S[jj] - S[j]; c += C[jj] - C[j]
+    return best
+
+
 def grid(baseline, D0, pmin, pmax, os_=1.5):
     """Trial periods: step so the phase drifts by < 1/os of a duration over the baseline."""
     P = [pmin]
@@ -483,7 +520,7 @@ def _spectra(t, f, sd, D0, pmin, pmax):
     return out
 
 
-def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX, span_limit=True):
+def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX, span_limit=True, exclude=None):
     """Search strength (SDE) of one score `mode` ('semi' or 'coherent') at period P0, for the light curve (t, f, sd)
     as prepared by prep(). Used by the mirror test (gate G1_mirror, periodic_gates v9): (t, f, sd) is then the
     OTHER way up from the signal being judged. A smooth wave (pulsation, a turning spot) is about as strong both
@@ -496,7 +533,9 @@ def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX, span_l
     periods either side of P0, or NaN when it can't be measured (no such score for this light curve, P0 outside
     its periods, too few trial periods). A period up to 1% past either end of the range counts as the end (a refined
     period can step just outside the search's last trial period). `span_limit=False` lets the range go past what
-    the data span allows a search to try (for signals measured at a catalogue period, not found by a search)."""
+    the data span allows a search to try (for signals measured at a catalogue period, not found by a search).
+    `exclude=(t0, hw)`: boxes centred within hw days of t0 (folded at each trial period) are not tried: the signal's
+    own dips, so that cleaning bumps right beside a real dip don't count as a wave (docs/MIRROR.md, refinement)."""
     y = 1.0 - f
     DB0 = D0 / 6.0
     pmax = max_period(t, pmax) if span_limit else float(pmax)
@@ -525,12 +564,17 @@ def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX, span_l
         lo, hi = 0, n
     Pw = P[lo:hi]
 
+    def bls(tt, yy, Pg):
+        if exclude is None:
+            return _bls(tt, yy, Pg, KD, DB0, t[0])[0]
+        return _bls_ex(tt, yy, Pg, KD, DB0, t[0], float(exclude[0]), float(exclude[1]))
+
     def power(Pg):
         if idx is None:
-            return _bls(t, y, Pg, KD, DB0, t[0])[0] / sd ** 2
+            return bls(t, y, Pg) / sd ** 2
         tot = np.zeros(len(Pg))
         for i in idx:
-            tot += _bls(t[i], y[i], Pg, KD, DB0, t[0])[0] / sd ** 2
+            tot += bls(t[i], y[i], Pg) / sd ** 2
         return tot
 
     pw = power(Pw)
