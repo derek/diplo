@@ -79,6 +79,23 @@ def test_dips_pass():
     assert V['mirror_sde'] < 7
 
 
+def test_own_dips_left_out_of_the_mirror():
+    """Refinement (TOI-451 c, deep scorecard 2 Dec 2026): cleaning can leave bumps right beside a real dip, which
+    turned over are dips at its period. Go-red: measured over the whole mirror light curve, the dip fails; with its
+    own dips left out, as vet.measure does, it passes."""
+    L = _lc(dip=1.5e-3)
+    x = np.abs((((L['t'] - 1.3) / 3.4 + 0.5) % 1 - 0.5) * 3.4)
+    L['f'][(x > 0.06) & (x < 0.10)] += 3e-3                 # bumps either side of each dip
+    res = periodic.search(L, STAR, npeaks=3, max_iter=1)
+    pk = max((p for p in res['peaks'] if p['mode'] == 'coherent'), key=lambda p: p['sde'])
+    assert abs(pk['P'] / 3.4 - 1) < 0.01
+    mir = periodic.prep(L, invert=True, star=STAR)
+    whole = vet.mirror_sde(mir, STAR, pk)
+    assert _gate(dict(P=pk['P'], sde=pk['sde'], mirror_sde=whole))[1] == 'fail', (pk['sde'], whole)
+    V = vet.measure(L, STAR, pk, mirror=mir)
+    assert _gate(V)[1] == 'pass' and V['mirror_sde'] < 7, (pk['sde'], V['mirror_sde'])
+
+
 def test_missing_mirror_is_not_measured():
     """No other-way-up light curve, or a NaN strength: not measured, which never lets a signal through."""
     assert _gate(dict(P=3.4, sde=40.0))[1] == 'unmeasured'
@@ -103,6 +120,8 @@ def test_older_files_never_run_it(monkeypatch):
     v8 = gates.load('periodic_gates', 8)
     assert [g for g in v9['gates'] if g['id'] != 'G1_mirror'] == v8['gates']
     assert v9.get('cleaning') == v8.get('cleaning')
+    g = next(g for g in v9['gates'] if g['id'] == 'G1_mirror')
+    assert g['mirror_mask_width'] == vet.MIRROR_MASK_WIDTH      # the file records the setting the code uses
     L = _lc(wave=3e-4)
     calls = []
     real_prep = periodic.prep

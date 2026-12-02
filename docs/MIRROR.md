@@ -190,3 +190,11 @@ and is reported under both rules.
 bumps beside it passes); TTS-0096 again; the locked grade again on the same seven searches (the same adopt rule; these
 samples have now been seen once, so this is a re-check, not a fresh hold-out); the Transit Trials scorecard companions
 re-measured; then the deep scorecard. Nothing may get worse against 0.5.
+
+Build note (before any re-run of TTS-0096, the grade or the scorecard): removing the signal's own stretch from every
+cycle shifts the light curve's level, which raised the box search's background at every period and made a smooth
+wave look weaker the other way up (the fail-on-purpose wave test caught it: 107 -> 28). The mirror light curve is
+therefore put back at level 1 (divided by its median) after the dips are left out; the wave then scores 95-108 and
+fails as before. Development check on the 17 young-star and must-pass planets of the scorecard list (local, not the
+scorecard): TOI-451 c 12.8 -> 8.8 (passes, limit 9.2), TOI-1726.02 29.4 -> 0.0, no planet that passed before fails.
+A known limit: cleaning bumps reaching further than one dip length from the centre are not left out.

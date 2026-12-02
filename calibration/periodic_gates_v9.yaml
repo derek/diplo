@@ -5,10 +5,11 @@ version: 9
 status: "DRAFT (2 Dec 2026), not registered: design and settings in docs/MIRROR.md, fixed before any result. Registered only after the locked grade and the deep scorecard pass."
 motivated_by:
   - "TIC 55293484 (Transit Trials searches/TTS-0096): a 0.692-day smooth wave scored 37.3 right way up and 33.3 upside down; the upside-down copy raised the sample's coherent cutoff from 14.86 to 33.3 and 3 of 20 planted fakes were lost below it."
+  - "TOI-451 c (TIC 257605131, Transit Trials deep scorecard run 46906294183, 2 Dec 2026): a young-star planet at 1.859 d failed only G1_mirror (18.4 own, 12.8 other way up) because cleaning leaves bumps beside its dips; refinement: the signal's own dips are left out of the mirror light curve (mirror_mask_width). Decided after seeing that result; reported under both rules (docs/MIRROR.md)."
 cleaning:
   keep_deep_dips: true
 changes_from_v8:
-  - "New gate G1_mirror: a signal fails when the same period, in the same search mode, is about as strong in the light curve turned the other way up (mirror_sde >= floor and mirror_sde >= ratio x sde). Applied identically to real signals (mirror = upside-down light curve) and upside-down signals (mirror = real light curve). Not measured never passes. Code: transit.vet (mirror_sde), tools/gates.py."
+  - "New gate G1_mirror: a signal fails when the same period, in the same search mode, is about as strong in the light curve turned the other way up (mirror_sde >= floor and mirror_sde >= ratio x sde). Applied identically to real signals (mirror = upside-down light curve) and upside-down signals (mirror = real light curve). Not measured never passes. The signal's own dips (one dip length either side of each centre) are left out of the mirror light curve first (refined 2 Dec 2026 ~20:00Z, before re-runs). Code: transit.vet (mirror_sde, MIRROR_MASK_WIDTH), tools/gates.py."
   - "Everything else identical to v8, including the cleaning and the null-derived G0_stat."
 known_object_match:
   max_n_m: 10
@@ -24,7 +25,7 @@ gates:
   - {id: G1_oot,    label: "G1 OOT chi2<3 (or red<3 and leftovers <3% of dip)", field: oot_chi2, op: "<", cut: 3, rel_cut: 0.03}
   - {id: G1_rot,    label: "G1 not rotation",            rot_tolerance: 0.01, rot_min_power: 0.05}
   - {id: G1_echo,   label: "G1 not a starspot echo (n x or 1/n x spin)", multiples: [3, 25], fractions: [3, 4], tolerance: 0.0005, min_power: 0.05}
-  - {id: G1_mirror, label: "G1 not a wave (same period as strong the other way up)", ratio: 0.5, floor: 7.0, window_steps: 3}
+  - {id: G1_mirror, label: "G1 not a wave (same period as strong the other way up)", ratio: 0.5, floor: 7.0, window_steps: 3, mirror_mask_width: 1.0}
   - {id: G1_single, label: "G1 no single event>max(30%,1.5/N)", field: max_ev_frac, op: "<",  cut: 0.3, cut_per_transit: 1.5}
   - {id: G1b_consistency, label: "G1b median/mean transit depth>0.5", field: depth_med_over_mean, op: ">", cut: 0.5}
   - {id: G1_seasons,label: "G1 >=2 seasons, each SNR>2", min_seasons: 2, cut: 2}
