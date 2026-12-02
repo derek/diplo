@@ -120,3 +120,41 @@ made by the same steps, and the mirror strength uses that search's own period ra
 
 The adopt rule is unchanged otherwise. Peak lists are the stored ones (the searches are not re-run), vetted with today's
 code under both versions, so the v8 column is today's code, not the numbers in the old write-ups.
+
+## Results (2 Dec 2026)
+
+Files: project folder `diplo-0-6/` (`tts-0096/`, `grade/<search>/rows.jsonl.gz`, `fakes_*.jsonl`, `<search>.summary.json`).
+Script: `scripts/mirror_replay.py`. v8 and v9 are the same vetting run; v8 drops `G1_mirror`.
+
+**Motivating star, TTS-0096 (not evidence).** v8 reproduces the write-up exactly: all-data cutoff 33.31, planted planets
+found 16 of 20, passing every gate 8. v9: cutoff 14.86 (both waves, TIC 55293484 and TIC 55759485, fail the mirror
+test both ways up), found 19 of 20 (95% range 76-99%), passing 9 of 20 (26-66%); no planted planet fails `G1_mirror`;
+upside-down false alarms at the frozen cutoffs 2 -> 0. The quick window gave exactly the other way's full-search score
+(TIC 55293484: 37.34 and 33.31, the two searches' own numbers).
+
+**Locked grade (run once, 1:08-4:57 AM Pacific).**
+
+| Search | Cutoffs v8 (per season / all data) | v9 | False alarms at frozen cutoffs v8 -> v9 | Planted, v8 -> v9 | Real signals passing v8 -> v9 |
+| --- | --- | --- | --- | --- | --- |
+| TTS-0092 subgiants | 12.0 / 14.86 | same | 0 -> 0 | planets passing 8 -> 8 of 20 (found 19 -> 19) | 1 -> 1 |
+| TTS-0078 A/F stars | 12.0 / 14.86 | same | 0 -> 0 | planets passing 3 -> 3 of 24 (found 10 -> 10) | 0 -> 0 |
+| TTS-0082 A/F stars | 12.0 / 14.86 | same | 0 -> 0 | planets passing 5 -> 5 of 24 (found 10 -> 10) | 0 -> 0 |
+| TTS-0046 heartbeat | 12.0 / 15.8 | same | 1 -> 1 | heartbeats found by score 12 -> 12 of 24 (reported only) | 2 -> 1 |
+| TTS-0075 eclipsing pairs | 39.9 / 64.8 | 17.5 / 54.3 | 22 -> 3 | second pairs found 26 -> 29 of 57 | 5 -> 1 |
+| TTS-0083 eclipsing pairs | 23.3 / 72.1 | 23.3 / 17.9 | 12 -> 3 | second pairs found 36 -> 41 of 42 | 2 -> 9 |
+| TTS-0086 eclipsing pairs | 171.9 / 412.9 | 171.9 / 232.8 | 33 -> 11 | second pairs found 10 -> 16 of 42 | 5 -> 5 |
+
+- **No planted planet was lost to `G1_mirror`.** Two planted planets failed it as well (TTS-0078 TIC 233580734 at
+  0.643 d, TTS-0082 TIC 236763219 at 0.563 d), both on A/F stars whose own wave is strong at that period, and both
+  had already failed flatness (and one the secondary check) under v8. A planet that shares its period with a stronger
+  wave on its star would be failed by this test; none that passed v8 was.
+- **False alarms never rose**; they fell in all three eclipsing-pair searches. Cutoffs fell in three of seven (plus
+  TTS-0096), most in TTS-0083 (72.1 -> 17.9) and TTS-0086 (412.9 -> 232.8).
+- **Real signals that changed.** TTS-0075: four rows on TIC 309658221 (0.31-0.38 d) no longer pass; they are about as
+  strong upside down (for example 0.370 d: 84.4 right way up, 122.9 upside down), the pattern of a pulsating star.
+  TTS-0083: seven new rows pass because its cutoff fell (TIC 307084982 1.752 d, 309257814 0.907 d, 38586438 14.457 d,
+  319558164 16.597 d, 393491149 0.471 d, 287328866 0.481 d, 308307606 9.885 d); they are leads for that search to
+  recheck, not results. TTS-0046: one real brightening signal no longer passes.
+- Errors (no light curve, stored search errors): TTS-0075 34, TTS-0083 14, TTS-0086 22 stars, the same under v8 and v9.
+
+Adopt rule: met (no planted planet lost to `G1_mirror`, false alarms not up, cutoffs fall). Next: the deep scorecard.
