@@ -6,23 +6,26 @@ Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | 0.3.1 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 145.6 | 5354 | 0 | 2026-12-02 |
 | 0.3.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 145.7 | 5355 | 0 | 2026-12-02 |
+| 0.2.1 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 152.3 | 5411 | 0 | 2026-12-02 |
+| 0.2.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 155.2 | 5490 | 0 | 2026-12-02 |
+| 0.1.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 154.2 | 5456 | 0 | 2026-12-02 |
 
 ## Science: planets and fakes passing every test (more is better)
 
 ```mermaid
 xychart-beta
-  x-axis ["0.3.0", "0.3.1"]
+  x-axis ["0.1.0", "0.2.0", "0.2.1", "0.3.0", "0.3.1"]
   y-axis "passing every test"
-  bar [10, 10]
+  bar [10, 10, 10, 10, 10]
 ```
 
 ## Speed: median seconds per star, without archive lookups (less is better)
 
 ```mermaid
 xychart-beta
-  x-axis ["0.3.0", "0.3.1"]
+  x-axis ["0.1.0", "0.2.0", "0.2.1", "0.3.0", "0.3.1"]
   y-axis "seconds"
-  bar [145.7, 145.6]
+  bar [154.2, 155.2, 152.3, 145.7, 145.6]
 ```
 
 ## Older benchmark: Trackway 3

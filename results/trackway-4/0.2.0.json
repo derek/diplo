@@ -1,0 +1,7757 @@
+{
+ "label": "0.2.0",
+ "version": "0.2.0",
+ "benchmark_set": 1,
+ "trackway": 4,
+ "metrics": {
+  "planets_found": 4,
+  "planets_within": 2,
+  "false_positives_caught": 2,
+  "upside_down_false_alarms": 0,
+  "fakes_found": 8,
+  "fakes_within": 8
+ },
+ "out_of": {
+  "planets_found": 4,
+  "false_positives_caught": 2,
+  "fakes_found": 8,
+  "planets_within": 4,
+  "fakes_within": 8
+ },
+ "unmeasured": [],
+ "timing": {
+  "median_star_seconds": 125.0,
+  "total_seconds": 4432.9,
+  "total_without_lookups": 4421.1,
+  "steps": {
+   "download": 11.8,
+   "search": 475.0,
+   "search_null": 450.6,
+   "quick": 4.5,
+   "star_fit_shape": 613.1,
+   "pixels": 1100.6,
+   "aperture": 14.5,
+   "leo": 12.3,
+   "holdout": 2.5,
+   "gaia_flags": 0.0,
+   "kepler": 0.0,
+   "ffi_tce": 0.0,
+   "vetting": 1737.9,
+   "report": 10.0
+  },
+  "calibration_seconds": [
+   1.339,
+   1.2952,
+   1.2948,
+   1.2935,
+   1.2961,
+   1.3316,
+   1.2923,
+   1.2959,
+   1.2875,
+   1.2843,
+   1.0981,
+   1.0585,
+   1.0518,
+   1.0559,
+   1.0519,
+   1.0551,
+   1.05,
+   1.0542,
+   0.7796,
+   0.7617,
+   0.761,
+   0.815,
+   0.7347,
+   0.7572,
+   0.7583,
+   0.7316
+  ],
+  "speed_index": 1.2417
+ },
+ "machine": {
+  "cpus": 4,
+  "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+  "python": "3.13.18",
+  "runner": "GitHub Actions 1000006417"
+ },
+ "when_utc": "2026-12-02T04:14:11Z",
+ "stars": [
+  {
+   "id": "planet-259377017-5.66051",
+   "kind": "planet",
+   "tic": 259377017,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.62,
+    "search": 11.93,
+    "search_null": 6.32,
+    "quick": 0.08,
+    "star_fit_shape": 48.82,
+    "pixels": 124.68,
+    "aperture": 1.37,
+    "leo": 0.8,
+    "holdout": 0.53,
+    "gaia_flags": 0.02,
+    "kepler": 0.0,
+    "ffi_tce": 0.0,
+    "vetting": 82.08,
+    "report": 0.53
+   },
+   "seconds_total": 277.78,
+   "seconds_startup": 0.77,
+   "result": "measured",
+   "why": "17 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 5.660619,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       86.725234
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       5.660619
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       5.660619
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00353
+      ],
+      [
+       "vet.snr",
+       "pass",
+       74.218979
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.536142
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.300475
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       2.818695
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       5.722221
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.98923
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.096943
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.011204
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       45.17
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       20.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.426522
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849872
+      ],
+      [
+       "stellar.density_match",
+       "pass",
+       0.980151
+      ],
+      [
+       "stellar.density_eccentric",
+       "info",
+       0.123768
+      ],
+      [
+       "shape.radius_ratio",
+       "pass",
+       16.719241
+      ],
+      [
+       "pixel.host",
+       "pass",
+       949.525592
+      ],
+      [
+       "pixel.centroid",
+       "info",
+       1.970666
+      ],
+      [
+       "pixel.aperture_growth",
+       "info",
+       3.512541
+      ],
+      [
+       "pixel.neighbour_aperture",
+       "info",
+       0.0
+      ],
+      [
+       "pixel.faint_neighbour",
+       "info",
+       0.0
+      ],
+      [
+       "vet.leo",
+       "pass",
+       47.198176
+      ],
+      [
+       "holdout.split_half",
+       "info",
+       2.26
+      ],
+      [
+       "gaia.ruwe",
+       "info",
+       0.995752
+      ],
+      [
+       "gaia.ipd_multi_peak",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.ipd_harmonic",
+       "info",
+       0.010828
+      ],
+      [
+       "gaia.companion",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_target",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_neighbour",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.rv_epoch_scatter",
+       "info",
+       1.241951
+      ],
+      [
+       "gaia.variability",
+       "info",
+       null
+      ],
+      [
+       "gaia.pm_anomaly",
+       "info",
+       null
+      ],
+      [
+       "stellar.gaia_radius",
+       "info",
+       0.406012
+      ],
+      [
+       "stellar.gaia_teff",
+       "info",
+       3290.1882
+      ],
+      [
+       "stellar.lamost_teff",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_logg",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_rv",
+       "info",
+       null
+      ],
+      [
+       "kepler.transit",
+       "info",
+       null
+      ],
+      [
+       "kepler.secondary",
+       "info",
+       null
+      ],
+      [
+       "kepler.odd_even",
+       "info",
+       null
+      ],
+      [
+       "known.ffi_tce",
+       "info",
+       0.0
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "outside": false,
+   "expect": "within",
+   "shard": 0
+  },
+  {
+   "id": "planet-307210830-3.6906764",
+   "kind": "planet",
+   "tic": 307210830,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.65,
+    "search": 51.88,
+    "search_null": 46.35,
+    "quick": 0.41,
+    "star_fit_shape": 183.89,
+    "pixels": 361.18,
+    "aperture": 5.12,
+    "leo": 4.63,
+    "holdout": 0.74,
+    "gaia_flags": 0.02,
+    "kepler": 0.0,
+    "ffi_tce": 0.0,
+    "vetting": 233.94,
+    "report": 0.64
+   },
+   "seconds_total": 889.45,
+   "seconds_startup": 0.75,
+   "result": "measured",
+   "why": "17 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 3.690673,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       273.414514
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       3.690673
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       3.690673
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001584
+      ],
+      [
+       "vet.snr",
+       "pass",
+       109.045706
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.596739
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.139782
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.932478
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       4.777304
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.77254
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.022447
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.001889
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       25.1
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       116.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.364223
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849865
+      ],
+      [
+       "stellar.density_match",
+       "pass",
+       2.788038
+      ],
+      [
+       "stellar.density_eccentric",
+       "info",
+       0.380996
+      ],
+      [
+       "shape.radius_ratio",
+       "pass",
+       20.99687
+      ],
+      [
+       "pixel.host",
+       "pass",
+       1719.957155
+      ],
+      [
+       "pixel.centroid",
+       "info",
+       3.057834
+      ],
+      [
+       "pixel.aperture_growth",
+       "info",
+       1.095639
+      ],
+      [
+       "pixel.neighbour_aperture",
+       "info",
+       0.0
+      ],
+      [
+       "pixel.faint_neighbour",
+       "info",
+       0.0
+      ],
+      [
+       "vet.leo",
+       "pass",
+       91.120742
+      ],
+      [
+       "holdout.split_half",
+       "info",
+       73.02
+      ],
+      [
+       "gaia.ruwe",
+       "info",
+       1.272087
+      ],
+      [
+       "gaia.ipd_multi_peak",
+       "info",
+       1.0
+      ],
+      [
+       "gaia.ipd_harmonic",
+       "info",
+       0.013352
+      ],
+      [
+       "gaia.companion",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_target",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_neighbour",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.rv_epoch_scatter",
+       "info",
+       0.717073
+      ],
+      [
+       "gaia.variability",
+       "info",
+       null
+      ],
+      [
+       "gaia.pm_anomaly",
+       "info",
+       null
+      ],
+      [
+       "stellar.gaia_radius",
+       "info",
+       0.360683
+      ],
+      [
+       "stellar.gaia_teff",
+       "info",
+       3178.8445
+      ],
+      [
+       "stellar.lamost_teff",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_logg",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_rv",
+       "info",
+       null
+      ],
+      [
+       "kepler.transit",
+       "info",
+       null
+      ],
+      [
+       "kepler.secondary",
+       "info",
+       null
+      ],
+      [
+       "kepler.odd_even",
+       "info",
+       null
+      ],
+      [
+       "known.ffi_tce",
+       "info",
+       1.0
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "outside": false,
+   "expect": "within",
+   "shard": 1
+  },
+  {
+   "id": "planet-413248763-3.9306",
+   "kind": "planet",
+   "tic": 413248763,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.49,
+    "search": 12.25,
+    "search_null": 6.56,
+    "quick": 0.04,
+    "star_fit_shape": 25.37,
+    "pixels": 60.89,
+    "aperture": 0.68,
+    "leo": 0.38,
+    "holdout": 0.35,
+    "gaia_flags": 0.01,
+    "kepler": 0.0,
+    "ffi_tce": 0.0,
+    "vetting": 61.81,
+    "report": 0.4
+   },
+   "seconds_total": 169.23,
+   "seconds_startup": 0.57,
+   "result": "measured",
+   "why": "16 tests within their cutoffs, 1 not measured (Not a big diluted object)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 3.930615,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       31.567161
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       3.930615
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       3.930615
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000952
+      ],
+      [
+       "vet.snr",
+       "pass",
+       34.039276
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.021386
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.668869
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.214927
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       15.020079
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.26169
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.112286
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.002603
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       13.6
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       14.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.212036
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.893177
+      ],
+      [
+       "stellar.density_match",
+       "pass",
+       2.272541
+      ],
+      [
+       "stellar.density_eccentric",
+       "info",
+       0.345411
+      ],
+      [
+       "shape.radius_ratio",
+       "unmeasured",
+       7.072288
+      ],
+      [
+       "pixel.host",
+       "pass",
+       165.114065
+      ],
+      [
+       "pixel.centroid",
+       "info",
+       3.676305
+      ],
+      [
+       "pixel.aperture_growth",
+       "info",
+       0.969944
+      ],
+      [
+       "pixel.neighbour_aperture",
+       "info",
+       0.0
+      ],
+      [
+       "pixel.faint_neighbour",
+       "info",
+       0.0
+      ],
+      [
+       "vet.leo",
+       "pass",
+       29.879615
+      ],
+      [
+       "holdout.split_half",
+       "info",
+       22.01
+      ],
+      [
+       "gaia.ruwe",
+       "info",
+       1.118709
+      ],
+      [
+       "gaia.ipd_multi_peak",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.ipd_harmonic",
+       "info",
+       0.015725
+      ],
+      [
+       "gaia.companion",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_target",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_neighbour",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.rv_epoch_scatter",
+       "info",
+       0.426745
+      ],
+      [
+       "gaia.variability",
+       "info",
+       null
+      ],
+      [
+       "gaia.pm_anomaly",
+       "info",
+       0.35
+      ],
+      [
+       "stellar.gaia_radius",
+       "info",
+       0.42554
+      ],
+      [
+       "stellar.gaia_teff",
+       "info",
+       3204.3516
+      ],
+      [
+       "stellar.lamost_teff",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_logg",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_rv",
+       "info",
+       null
+      ],
+      [
+       "kepler.transit",
+       "info",
+       null
+      ],
+      [
+       "kepler.secondary",
+       "info",
+       null
+      ],
+      [
+       "kepler.odd_even",
+       "info",
+       null
+      ],
+      [
+       "known.ffi_tce",
+       "info",
+       0.0
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": false,
+   "outside": false,
+   "expect": "within",
+   "shard": 2
+  },
+  {
+   "id": "planet-261136679-6.267823",
+   "kind": "planet",
+   "tic": 261136679,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.49,
+    "search": 12.51,
+    "search_null": 7.48,
+    "quick": 0.22,
+    "star_fit_shape": 134.91,
+    "pixels": 212.72,
+    "aperture": 1.82,
+    "leo": 2.72,
+    "holdout": 0.37,
+    "gaia_flags": 0.01,
+    "kepler": 0.0,
+    "ffi_tce": 0.0,
+    "vetting": 51.14,
+    "report": 0.47
+   },
+   "seconds_total": 424.86,
+   "seconds_startup": 0.56,
+   "result": "measured",
+   "why": "16 tests within their cutoffs, 1 not measured (Dip is on this star)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 6.267827,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       42.509297
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       6.267827
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       6.267827
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000271
+      ],
+      [
+       "vet.snr",
+       "pass",
+       105.360049
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.671683
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       1.176331
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       3.836378
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.542112
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.65686
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.028372
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.036192
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       25.34
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       72.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.064354
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.758677
+      ],
+      [
+       "stellar.density_match",
+       "pass",
+       3.638762
+      ],
+      [
+       "stellar.density_eccentric",
+       "info",
+       0.211484
+      ],
+      [
+       "shape.radius_ratio",
+       "pass",
+       110.167503
+      ],
+      [
+       "pixel.host",
+       "unmeasured",
+       6904.117487
+      ],
+      [
+       "pixel.centroid",
+       "info",
+       36.807428
+      ],
+      [
+       "pixel.aperture_growth",
+       "info",
+       -1.484272
+      ],
+      [
+       "pixel.neighbour_aperture",
+       "info",
+       0.0
+      ],
+      [
+       "pixel.faint_neighbour",
+       "info",
+       0.0
+      ],
+      [
+       "vet.leo",
+       "pass",
+       65.683211
+      ],
+      [
+       "holdout.split_half",
+       "info",
+       44.68
+      ],
+      [
+       "gaia.ruwe",
+       "info",
+       0.814133
+      ],
+      [
+       "gaia.ipd_multi_peak",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.ipd_harmonic",
+       "info",
+       0.035288
+      ],
+      [
+       "gaia.companion",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_target",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_neighbour",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.rv_epoch_scatter",
+       "info",
+       0.326899
+      ],
+      [
+       "gaia.variability",
+       "info",
+       null
+      ],
+      [
+       "gaia.pm_anomaly",
+       "info",
+       7.94
+      ],
+      [
+       "stellar.gaia_radius",
+       "info",
+       1.204053
+      ],
+      [
+       "stellar.gaia_teff",
+       "info",
+       6014.0
+      ],
+      [
+       "stellar.lamost_teff",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_logg",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_rv",
+       "info",
+       null
+      ],
+      [
+       "kepler.transit",
+       "info",
+       null
+      ],
+      [
+       "kepler.secondary",
+       "info",
+       null
+      ],
+      [
+       "kepler.odd_even",
+       "info",
+       null
+      ],
+      [
+       "known.ffi_tce",
+       "info",
+       1.0
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": false,
+   "outside": false,
+   "expect": "within",
+   "shard": 3
+  },
+  {
+   "id": "planet-278139343-6.2016",
+   "kind": "planet",
+   "tic": 278139343,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.66,
+    "search": 32.92,
+    "search_null": 32.11,
+    "quick": 0.3,
+    "star_fit_shape": 220.09,
+    "pixels": 341.08,
+    "aperture": 5.47,
+    "leo": 3.84,
+    "holdout": 0.64,
+    "gaia_flags": 0.02,
+    "kepler": 0.0,
+    "ffi_tce": 0.0,
+    "vetting": 83.09,
+    "report": 0.62
+   },
+   "seconds_total": 720.84,
+   "seconds_startup": 0.78,
+   "result": "measured",
+   "why": "13 tests within their cutoffs, 3 outside (Shape fits the star, Dip is on this star and LEO-Vetter), 1 not measured (Not a big diluted object)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 6.20158,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.578138
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       6.20158
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       6.20158
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001685
+      ],
+      [
+       "vet.snr",
+       "pass",
+       15.622637
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       2.462285
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.360216
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.150254
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.387422
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.66063
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.077287
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.987912
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       6.37
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       62.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.888735
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.225732
+      ],
+      [
+       "stellar.density_match",
+       "fail",
+       4.80198
+      ],
+      [
+       "stellar.density_eccentric",
+       "info",
+       0.394269
+      ],
+      [
+       "shape.radius_ratio",
+       "unmeasured",
+       -0.874487
+      ],
+      [
+       "pixel.host",
+       "fail",
+       240.875683
+      ],
+      [
+       "pixel.centroid",
+       "info",
+       28.574383
+      ],
+      [
+       "pixel.aperture_growth",
+       "info",
+       -0.604941
+      ],
+      [
+       "pixel.neighbour_aperture",
+       "info",
+       0.0
+      ],
+      [
+       "pixel.faint_neighbour",
+       "info",
+       4.0
+      ],
+      [
+       "vet.leo",
+       "fail",
+       14.789664
+      ],
+      [
+       "holdout.split_half",
+       "info",
+       5.05
+      ],
+      [
+       "gaia.ruwe",
+       "info",
+       1.017419
+      ],
+      [
+       "gaia.ipd_multi_peak",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.ipd_harmonic",
+       "info",
+       0.012569
+      ],
+      [
+       "gaia.companion",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_target",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.eb_neighbour",
+       "info",
+       0.0
+      ],
+      [
+       "gaia.rv_epoch_scatter",
+       "info",
+       null
+      ],
+      [
+       "gaia.variability",
+       "info",
+       null
+      ],
+      [
+       "gaia.pm_anomaly",
+       "info",
+       null
+      ],
+      [
+       "stellar.gaia_radius",
+       "info",
+       0.441916
+      ],
+      [
+       "stellar.gaia_teff",
+       "info",
+       3742.5515
+      ],
+      [
+       "stellar.lamost_teff",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_logg",
+       "info",
+       null
+      ],
+      [
+       "stellar.lamost_rv",
+       "info",
+       null
+      ],
+      [
+       "kepler.transit",
+       "info",
+       null
+      ],
+      [
+       "kepler.secondary",
+       "info",
+       null
+      ],
+      [
+       "kepler.odd_even",
+       "info",
+       null
+      ],
+      [
+       "known.ffi_tce",
+       "info",
+       1.0
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": false,
+   "outside": true,
+   "expect": "outside",
+   "shard": 0
+  },
+  {
+   "id": "planet-100100827-0.94145223",
+   "kind": "planet",
+   "tic": 100100827,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.58,
+    "search": 4.0,
+    "search_null": 3.55,
+    "quick": 0.11,
+    "vetting": 49.89,
+    "report": 0.55
+   },
+   "seconds_total": 58.68,
+   "seconds_startup": 0.73,
+   "result": "measured",
+   "why": "10 tests within their cutoffs, 3 outside (No secondary eclipse, Flat outside the dips and Planet-sized)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 0.941451,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       37.299268
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.941451
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.941451
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.003186
+      ],
+      [
+       "vet.snr",
+       "pass",
+       119.123819
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.821431
+      ],
+      [
+       "vet.secondary",
+       "fail",
+       21.862603
+      ],
+      [
+       "vet.oot_chi2",
+       "fail",
+       161.047141
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       14.266195
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.06599
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.032851
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.033064
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       61.53
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       68.0
+      ],
+      [
+       "vet.size",
+       "fail",
+       8.292918
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.029681
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": false,
+   "outside": true,
+   "expect": "outside",
+   "shard": 1
+  },
+  {
+   "id": "upside_down-7685737",
+   "kind": "upside_down",
+   "tic": 7685737,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.52,
+    "search": 12.95,
+    "search_null": 12.79,
+    "quick": 0.17,
+    "vetting": 32.44,
+    "report": 0.45
+   },
+   "seconds_total": 59.32,
+   "seconds_startup": 0.59,
+   "result": "measured",
+   "why": "11 tests within their cutoffs, 2 outside (Signal-to-noise and Seen every season)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 0.632577,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.475546
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.632577
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.632577
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000125
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.574201
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.093995
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.048646
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       2.019787
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.294115
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.06806
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.148866
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.795934
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.4
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       328.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.517638
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.84987
+      ]
+     ]
+    },
+    {
+     "P": 40.167206,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.088359
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       40.167206
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       40.167206
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001173
+      ],
+      [
+       "vet.snr",
+       "pass",
+       8.875243
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.535225
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.136737
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.254776
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.294115
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       4.32179
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.829526
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.708787
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       null
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       4.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.584272
+      ],
+      [
+       "vet.duration",
+       "fail",
+       0.231939
+      ]
+     ]
+    },
+    {
+     "P": 0.668081,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.811162
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.668081
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.668081
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000109
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.536914
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.151646
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.2152
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       0.631078
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.176686
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.0728
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.108699
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.729047
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       2.75
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       345.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.48259
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.27481
+      ]
+     ]
+    },
+    {
+     "P": 103.372784,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.778009
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       103.372784
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       103.372784
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00134
+      ],
+      [
+       "vet.snr",
+       "pass",
+       11.87679
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.763211
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       1.575447
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.819256
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.294115
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       11.12239
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.783899
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.073729
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.99
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       3.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.693303
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274857
+      ]
+     ]
+    },
+    {
+     "P": 0.982384,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.537975
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.982384
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.982384
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000111
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.506068
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.709792
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.122241
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.530301
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.294115
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.1057
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.048999
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.00364
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.63
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       237.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.487787
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    }
+   ],
+   "false_alarms": 0,
+   "shard": 2
+  },
+  {
+   "id": "upside_down-31743274",
+   "kind": "upside_down",
+   "tic": 31743274,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.47,
+    "search": 15.12,
+    "search_null": 14.91,
+    "quick": 0.11,
+    "vetting": 32.66,
+    "report": 0.35
+   },
+   "seconds_total": 63.62,
+   "seconds_startup": 0.5,
+   "result": "measured",
+   "why": "11 tests within their cutoffs, 2 outside (Signal-to-noise and Seen every season)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 3.068441,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.64989
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       3.068441
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       3.068441
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000568
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.277651
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.201997
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.730214
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.406607
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       4.160446
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.73753
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.164002
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.017539
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.7
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       67.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.931805
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.594909
+      ]
+     ]
+    },
+    {
+     "P": 4.56299,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.596597
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       4.56299
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       4.56299
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000841
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.437211
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.775461
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.303747
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.311846
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.381385
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.48639
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.175468
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.293478
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.42
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       35.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.133431
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.396606
+      ]
+     ]
+    },
+    {
+     "P": 1.586054,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.516279
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       1.586054
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       1.586054
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000357
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.629705
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.640612
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.52732
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.338782
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.382945
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.16904
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.130795
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.932406
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.21
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       144.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.738971
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    },
+    {
+     "P": 26.18436,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.329283
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       26.18436
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       26.18436
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00067
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.493126
+      ],
+      [
+       "vet.odd_even",
+       "fail",
+       3.616948
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -2.363028
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.345073
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.380605
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       2.79133
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.494667
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.973845
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.6
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       7.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.011977
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849872
+      ]
+     ]
+    },
+    {
+     "P": 25.337793,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.248449
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       25.337793
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       25.337793
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000935
+      ],
+      [
+       "vet.snr",
+       "pass",
+       7.031465
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       2.212039
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.454792
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.242552
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.380605
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       2.70108
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.276203
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.109787
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       2.16
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       11.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.195094
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.566583
+      ]
+     ]
+    },
+    {
+     "P": 5.74033,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.161129
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       5.74033
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       5.74033
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00065
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.677895
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.548914
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       2.251893
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.424571
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.382165
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.61183
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.269704
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.718227
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.23
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       41.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.996452
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.594913
+      ]
+     ]
+    },
+    {
+     "P": 340.082022,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       8.771746
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       340.082022
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       340.082022
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001808
+      ],
+      [
+       "vet.snr",
+       "pass",
+       8.186588
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.827705
+      ],
+      [
+       "vet.secondary",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.157873
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.381385
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       36.25073
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.754077
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       3.71
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.661824
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    }
+   ],
+   "false_alarms": 0,
+   "shard": 3
+  },
+  {
+   "id": "upside_down-31928970",
+   "kind": "upside_down",
+   "tic": 31928970,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.52,
+    "search": 27.04,
+    "search_null": 27.1,
+    "quick": 0.37,
+    "vetting": 131.59,
+    "report": 0.4
+   },
+   "seconds_total": 187.02,
+   "seconds_startup": 0.57,
+   "result": "measured",
+   "why": "9 tests within their cutoffs, 4 outside (Odd = even, Not one glitch, Seen every season and Duration fits the star)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 190.21742,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       15.722934
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       190.21742
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       190.21742
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.032007
+      ],
+      [
+       "vet.snr",
+       "pass",
+       24.090078
+      ],
+      [
+       "vet.odd_even",
+       "fail",
+       4.169417
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       2.804305
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.562769
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.947875
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       64.52696
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.526991
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.235688
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       null
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       3.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       7.227164
+      ],
+      [
+       "vet.duration",
+       "fail",
+       0.207334
+      ]
+     ]
+    },
+    {
+     "P": 157.133505,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       13.695257
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       157.133505
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       157.133505
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.055544
+      ],
+      [
+       "vet.snr",
+       "pass",
+       30.56089
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.869696
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.513945
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.947875
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       53.30399
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.500532
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "fail",
+       9.520586
+      ],
+      [
+       "vet.duration",
+       "fail",
+       0.104365
+      ]
+     ]
+    },
+    {
+     "P": 69.551104,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       13.304846
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       69.551104
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       69.551104
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.030297
+      ],
+      [
+       "vet.snr",
+       "pass",
+       20.20813
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       1.551385
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.509449
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.947875
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       23.59364
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.778963
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       7.031436
+      ],
+      [
+       "vet.duration",
+       "fail",
+       0.085796
+      ]
+     ]
+    }
+   ],
+   "false_alarms": 0,
+   "shard": 2
+  },
+  {
+   "id": "upside_down-41231040",
+   "kind": "upside_down",
+   "tic": 41231040,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.48,
+    "search": 26.99,
+    "search_null": 26.6,
+    "quick": 0.17,
+    "vetting": 56.01,
+    "report": 0.34
+   },
+   "seconds_total": 110.59,
+   "seconds_startup": 0.5,
+   "result": "measured",
+   "why": "11 tests within their cutoffs, 2 outside (Not one glitch and Seen every season)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 4.148437,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.022854
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       4.148437
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       4.148437
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001063
+      ],
+      [
+       "vet.snr",
+       "pass",
+       7.036342
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.143451
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.841452
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.110187
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.312716
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.79375
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.392741
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.903023
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.44
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       74.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.935137
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.566579
+      ]
+     ]
+    },
+    {
+     "P": 1.330439,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.646377
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       1.330439
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       1.330439
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000518
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.321581
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.51729
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.765682
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.375529
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.306571
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.5768
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.049311
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.85964
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.53
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       232.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.652997
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849873
+      ]
+     ]
+    },
+    {
+     "P": 1.817319,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.629815
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       1.817319
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       1.817319
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000924
+      ],
+      [
+       "vet.snr",
+       "fail",
+       5.618334
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.298028
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.067781
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.306523
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.7879
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       1.0
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.17
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       1.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.871851
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.253768
+      ]
+     ]
+    },
+    {
+     "P": 0.647108,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.399954
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.647108
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.647108
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000562
+      ],
+      [
+       "vet.snr",
+       "fail",
+       5.826787
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.16471
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.114558
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.306571
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.28055
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       1.0
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.48
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       1.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.680275
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.358032
+      ]
+     ]
+    },
+    {
+     "P": 63.118225,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.379466
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       63.118225
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       63.118225
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.002981
+      ],
+      [
+       "vet.snr",
+       "pass",
+       9.226717
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.023335
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.363911
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.12444
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.306571
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       27.36452
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.711135
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.862329
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.92
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       7.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.566097
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.540475
+      ]
+     ]
+    },
+    {
+     "P": 182.995562,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       8.849843
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       182.995562
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       182.995562
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.008374
+      ],
+      [
+       "vet.snr",
+       "pass",
+       11.279377
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.711979
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.341087
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.306523
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       79.33826
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       1.0
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       null
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       1.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.624899
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.396651
+      ]
+     ]
+    }
+   ],
+   "false_alarms": 0,
+   "shard": 3
+  },
+  {
+   "id": "upside_down-51922591",
+   "kind": "upside_down",
+   "tic": 51922591,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.5,
+    "search": 21.87,
+    "search_null": 21.69,
+    "quick": 0.16,
+    "vetting": 55.23,
+    "report": 0.48
+   },
+   "seconds_total": 99.93,
+   "seconds_startup": 0.58,
+   "result": "measured",
+   "why": "11 tests within their cutoffs, 1 outside (Enough dips), 1 not measured (Dips look alike)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 245.092277,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       19.833007
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       245.092277
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       245.092277
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.01108
+      ],
+      [
+       "vet.snr",
+       "pass",
+       10.689752
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.541494
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.252672
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.271485
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.99018
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       247.5229
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.5949
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       3.62
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       3.461725
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.396607
+      ]
+     ]
+    },
+    {
+     "P": 379.432279,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.539706
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       379.432279
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       379.432279
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.021594
+      ],
+      [
+       "vet.snr",
+       "pass",
+       9.123913
+      ],
+      [
+       "vet.odd_even",
+       "fail",
+       5.579863
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.06759
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.21064
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.99983
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       379.4968
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.918662
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       4.65
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       4.832712
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849865
+      ]
+     ]
+    },
+    {
+     "P": 0.799989,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.282725
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.799989
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.799989
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00219
+      ],
+      [
+       "vet.snr",
+       "fail",
+       5.945712
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.084946
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.274017
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.140852
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.999839
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.80012
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.043903
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.942243
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.22
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       201.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.539117
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.615675
+      ]
+     ]
+    },
+    {
+     "P": 17.849628,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.175485
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       17.849628
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       17.849628
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.006487
+      ],
+      [
+       "vet.snr",
+       "pass",
+       8.177891
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.737101
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.241818
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.328912
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.990171
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       18.02681
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.21753
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.023674
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.93
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       16.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.648684
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.566582
+      ]
+     ]
+    },
+    {
+     "P": 5.183074,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.492522
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       5.183074
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       5.183074
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.004207
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.726037
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.690065
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       2.124118
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.035259
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.990171
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       5.23452
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.247282
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.803859
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.11
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       53.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.133012
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.84987
+      ]
+     ]
+    },
+    {
+     "P": 0.644691,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.002489
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.644691
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.644691
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001778
+      ],
+      [
+       "vet.snr",
+       "fail",
+       5.655553
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.249862
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.205939
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       0.916456
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.99018
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.65108
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.034477
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.906226
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.29
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       251.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.386667
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.6616
+      ]
+     ]
+    },
+    {
+     "P": 0.889127,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       8.722809
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.889127
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.889127
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001599
+      ],
+      [
+       "vet.snr",
+       "fail",
+       5.801389
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.371483
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.39494
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       0.734677
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.984838
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.90282
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.080836
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.816565
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.51
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       308.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.315023
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.27481
+      ]
+     ]
+    }
+   ],
+   "false_alarms": 0,
+   "shard": 2
+  },
+  {
+   "id": "upside_down-138471034",
+   "kind": "upside_down",
+   "tic": 138471034,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.45,
+    "search": 19.67,
+    "search_null": 19.57,
+    "quick": 0.11,
+    "vetting": 28.16,
+    "report": 0.33
+   },
+   "seconds_total": 68.29,
+   "seconds_startup": 0.5,
+   "result": "measured",
+   "why": "11 tests within their cutoffs, 2 outside (Signal-to-noise and Seen every season)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 0.734411,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       13.282562
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.734411
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.734411
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000378
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.989963
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.023275
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.139521
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.286937
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       1.078965
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.68066
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.042652
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.829707
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.54
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       271.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.543706
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849871
+      ]
+     ]
+    },
+    {
+     "P": 3.627648,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       12.721574
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       3.627648
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       3.627648
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000804
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.660673
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.60208
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.924395
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.112451
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.943667
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.23236
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.125836
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.908606
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.23
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       51.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.792559
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.409314
+      ]
+     ]
+    },
+    {
+     "P": 241.602216,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       11.987876
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       241.602216
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       241.602216
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.002076
+      ],
+      [
+       "vet.snr",
+       "pass",
+       8.199154
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.375841
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.140993
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.031972
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.474469
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       28.50942
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.613056
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       6.88
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.273591
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274773
+      ]
+     ]
+    },
+    {
+     "P": 0.946706,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.546582
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.946706
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.946706
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000592
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.619622
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.871395
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.114031
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.943667
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.32161
+      ],
+      [
+       "vet.single_event",
+       "unmeasured",
+       1.0
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.52
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       0.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.680242
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.320255
+      ]
+     ]
+    },
+    {
+     "P": 0.751682,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.94448
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.751682
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.751682
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000466
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.010855
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.194727
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       0.988865
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.474469
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.0887
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.993538
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.39
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.603459
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.345852
+      ]
+     ]
+    },
+    {
+     "P": 3.684744,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.936341
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       3.684744
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       3.684744
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000908
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.241826
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.312426
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.901187
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.102422
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.943589
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.25179
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.218202
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.771697
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.38
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       19.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.84204
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.285032
+      ]
+     ]
+    },
+    {
+     "P": 3.283961,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.936335
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       3.283961
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       3.283961
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000534
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.231208
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.030547
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.476144
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.137964
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.943667
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.1156
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.156341
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.136293
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.07
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       70.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.646127
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849869
+      ]
+     ]
+    }
+   ],
+   "false_alarms": 0,
+   "shard": 3
+  },
+  {
+   "id": "upside_down-141539151",
+   "kind": "upside_down",
+   "tic": 141539151,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.53,
+    "search": 19.99,
+    "search_null": 19.88,
+    "quick": 0.17,
+    "vetting": 47.87,
+    "report": 0.44
+   },
+   "seconds_total": 88.88,
+   "seconds_startup": 0.59,
+   "result": "measured",
+   "why": "9 tests within their cutoffs, 1 outside (Enough dips), 3 not measured (Odd = even, No secondary eclipse and Dips look alike)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 277.574026,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       12.6729
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       277.574026
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       277.574026
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.010113
+      ],
+      [
+       "vet.snr",
+       "pass",
+       8.714622
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.378859
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       3.859513
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       71.91945
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.63247
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       8.52
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       3.825628
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.594897
+      ]
+     ]
+    },
+    {
+     "P": 0.730474,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       12.030552
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.730474
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.730474
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000933
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.48393
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.061984
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.2056
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.848562
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       3.859647
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.18926
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.047552
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.739943
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.14
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       260.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.161669
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.582292
+      ]
+     ]
+    },
+    {
+     "P": 6.610051,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       11.294823
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       6.610051
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       6.610051
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00073
+      ],
+      [
+       "vet.snr",
+       "pass",
+       7.253914
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.508577
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.712053
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.536271
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       3.859109
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.71284
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.237095
+      ],
+      [
+       "vet.consistency",
+       "fail",
+       0.284589
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.73
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       44.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.028064
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.784754
+      ]
+     ]
+    },
+    {
+     "P": 0.941777,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.908272
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.941777
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.941777
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000816
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.511618
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.914826
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.514363
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       2.352898
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       3.858975
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.24405
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.060059
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.985004
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.33
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       294.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.086777
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.189817
+      ]
+     ]
+    },
+    {
+     "P": 27.775467,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.39918
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       27.775467
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       27.775467
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.002495
+      ],
+      [
+       "vet.snr",
+       "pass",
+       7.367151
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.596753
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.813176
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.48204
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       3.859513
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       7.19663
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.552587
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.661811
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -2.52
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       6.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.900032
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274787
+      ]
+     ]
+    },
+    {
+     "P": 6.456282,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.160208
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       6.456282
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       6.456282
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.002294
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.841534
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.129035
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.95371
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.141294
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       3.859378
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.67288
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.126014
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.060077
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.39
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       42.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.821856
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.594908
+      ]
+     ]
+    },
+    {
+     "P": 0.866851,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.108579
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.866851
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.866851
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000806
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.00387
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.332718
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.684273
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.005603
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       5.571634
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.15558
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.074336
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.979661
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.37
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       281.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.080066
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849872
+      ]
+     ]
+    }
+   ],
+   "false_alarms": 0,
+   "shard": 2
+  },
+  {
+   "id": "upside_down-141750185",
+   "kind": "upside_down",
+   "tic": 141750185,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.4,
+    "search": 8.96,
+    "search_null": 8.92,
+    "quick": 0.09,
+    "vetting": 30.47,
+    "report": 0.32
+   },
+   "seconds_total": 49.16,
+   "seconds_startup": 0.46,
+   "result": "measured",
+   "why": "11 tests within their cutoffs, 2 outside (Signal-to-noise and Seen every season)",
+   "measured": true,
+   "signals": [
+    {
+     "P": 3.406497,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.667446
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       3.406497
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       3.406497
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000724
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.05034
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.772872
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       1.203812
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       0.860154
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.394529
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.4058
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.102858
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.147708
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.76
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       38.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.333553
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.296077
+      ]
+     ]
+    },
+    {
+     "P": 0.647332,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.378841
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.647332
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.647332
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00044
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.209915
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.174803
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.152549
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.394529
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.07711
+      ],
+      [
+       "vet.single_event",
+       "unmeasured",
+       1.0
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.04
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       0.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.039466
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.257495
+      ]
+     ]
+    },
+    {
+     "P": 9.018771,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.107516
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       9.018771
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       9.018771
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000491
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.45051
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.054058
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.325374
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.315073
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.78671
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.02641
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.501488
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.871441
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.58
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       25.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.097887
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    },
+    {
+     "P": 7.417645,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       8.960435
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       7.417645
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       7.417645
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00065
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.249407
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.377119
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.378781
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.691864
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.789244
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.84395
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.156338
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.98131
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.23
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       29.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.263574
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    },
+    {
+     "P": 7.986481,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       8.850408
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       7.986481
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       7.986481
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000729
+      ],
+      [
+       "vet.snr",
+       "fail",
+       5.920453
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.533838
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.519682
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.188335
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.394529
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.95139
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.257656
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.002338
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.26
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       28.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.338683
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.445744
+      ]
+     ]
+    },
+    {
+     "P": 161.310459,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       8.833586
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       161.310459
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       161.310459
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001732
+      ],
+      [
+       "vet.snr",
+       "pass",
+       7.166333
+      ],
+      [
+       "vet.odd_even",
+       "fail",
+       3.684753
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.366069
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.155376
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.394529
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       19.21614
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.886828
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       3.19
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.062929
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.699898
+      ]
+     ]
+    },
+    {
+     "P": 0.651116,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       8.783062
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.651116
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.651116
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.000257
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.175189
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.509593
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.609166
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.432461
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.392225
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.07759
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.04752
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.865617
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.81
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       287.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       0.794627
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849871
+      ]
+     ]
+    },
+    {
+     "P": 152.647101,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       8.362271
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       152.647101
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       152.647101
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001708
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.710034
+      ],
+      [
+       "vet.odd_even",
+       "fail",
+       3.127001
+      ],
+      [
+       "vet.secondary",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.199217
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.394529
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       18.18412
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.964848
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.04
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.048696
+      ],
+      [
+       "vet.duration",
+       "fail",
+       0.198295
+      ]
+     ]
+    }
+   ],
+   "false_alarms": 0,
+   "shard": 3
+  },
+  {
+   "id": "fake-7685737-1.37",
+   "kind": "fake",
+   "tic": 7685737,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.5,
+    "search": 12.42,
+    "search_null": 12.4,
+    "quick": 0.15,
+    "vetting": 71.36,
+    "report": 0.43
+   },
+   "seconds_total": 97.26,
+   "seconds_startup": 0.57,
+   "result": "measured",
+   "why": "13 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 1.370003,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       562.356234
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       1.370003
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       1.370003
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.004174
+      ],
+      [
+       "vet.snr",
+       "pass",
+       201.384932
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.476767
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.525125
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.211351
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       9.294115
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.14741
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.008723
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.997002
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       71.39
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       172.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.988059
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274798
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "shard": 2
+  },
+  {
+   "id": "fake-31743274-2.11",
+   "kind": "fake",
+   "tic": 31743274,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.39,
+    "search": 14.28,
+    "search_null": 14.58,
+    "quick": 0.11,
+    "vetting": 60.51,
+    "report": 0.31
+   },
+   "seconds_total": 90.18,
+   "seconds_startup": 0.44,
+   "result": "measured",
+   "why": "13 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 2.110004,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       291.845922
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       2.110004
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       2.110004
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.012821
+      ],
+      [
+       "vet.snr",
+       "pass",
+       219.622581
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.237932
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.258873
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       0.726745
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       5.162935
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.40868
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.014148
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.001939
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       51.58
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       110.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       4.425455
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    },
+    {
+     "P": 2.114185,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       56.341862
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       2.114185
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       2.114185
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00334
+      ],
+      [
+       "vet.snr",
+       "pass",
+       75.359035
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.175793
+      ],
+      [
+       "vet.secondary",
+       "fail",
+       10.010118
+      ],
+      [
+       "vet.oot_chi2",
+       "fail",
+       69.34174
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       1.055013
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       2.00394
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.041755
+      ],
+      [
+       "vet.consistency",
+       "fail",
+       0.357625
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.48
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       113.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.258659
+      ],
+      [
+       "vet.duration",
+       "fail",
+       2.549672
+      ]
+     ]
+    },
+    {
+     "P": 2.105876,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       52.51364
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       2.105876
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       2.105876
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.003336
+      ],
+      [
+       "vet.snr",
+       "pass",
+       75.246209
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.260328
+      ],
+      [
+       "vet.secondary",
+       "fail",
+       6.438428
+      ],
+      [
+       "vet.oot_chi2",
+       "fail",
+       52.995492
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       1.055037
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.99602
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.052004
+      ],
+      [
+       "vet.consistency",
+       "fail",
+       0.303779
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.43
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       110.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.257452
+      ],
+      [
+       "vet.duration",
+       "fail",
+       2.549541
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "shard": 3
+  },
+  {
+   "id": "fake-31928970-3.29",
+   "kind": "fake",
+   "tic": 31928970,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.68,
+    "search": 38.89,
+    "search_null": 38.28,
+    "quick": 0.57,
+    "vetting": 158.83,
+    "report": 0.61
+   },
+   "seconds_total": 237.86,
+   "seconds_startup": 0.78,
+   "result": "measured",
+   "why": "13 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 3.29001,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       60.650211
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       3.29001
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       3.29001
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.002601
+      ],
+      [
+       "vet.snr",
+       "pass",
+       14.35884
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.115721
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.227204
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.78129
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.947875
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.11606
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.045637
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.069282
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       4.57
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       123.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.060055
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    },
+    {
+     "P": 0.664842,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       12.078661
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       0.664842
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       0.664842
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.00103
+      ],
+      [
+       "vet.snr",
+       "fail",
+       6.311437
+      ],
+      [
+       "vet.odd_even",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.326314
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.169606
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.947875
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.22553
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       1.0
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       0.31
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       1.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.296681
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.2898
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "shard": 0
+  },
+  {
+   "id": "fake-41231040-4.83",
+   "kind": "fake",
+   "tic": 41231040,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.63,
+    "search": 46.57,
+    "search_null": 46.64,
+    "quick": 0.31,
+    "vetting": 139.5,
+    "report": 0.56
+   },
+   "seconds_total": 234.21,
+   "seconds_startup": 0.72,
+   "result": "measured",
+   "why": "13 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 4.829999,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       301.45502
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       4.829999
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       4.829999
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.035193
+      ],
+      [
+       "vet.snr",
+       "pass",
+       331.206631
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.17852
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       2.975017
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.523185
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.312772
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       2.0884
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.018582
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.005988
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       60.45
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       75.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       5.381126
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "shard": 1
+  },
+  {
+   "id": "fake-51922591-7.06",
+   "kind": "fake",
+   "tic": 51922591,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.52,
+    "search": 21.74,
+    "search_null": 21.71,
+    "quick": 0.16,
+    "vetting": 80.96,
+    "report": 0.45
+   },
+   "seconds_total": 125.54,
+   "seconds_startup": 0.6,
+   "result": "measured",
+   "why": "13 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 7.060011,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       81.609634
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       7.060011
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       7.060011
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.009271
+      ],
+      [
+       "vet.snr",
+       "pass",
+       18.193354
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.132856
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       2.188977
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.368247
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.990171
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       7.13009
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.114669
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.961245
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       4.65
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       41.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       3.166558
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.189818
+      ]
+     ]
+    },
+    {
+     "P": 352.668593,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       11.427029
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       352.668593
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       352.668593
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.012648
+      ],
+      [
+       "vet.snr",
+       "pass",
+       8.215743
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       2.500206
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.543941
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.30803
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.384746
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       147.8852
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.979245
+      ],
+      [
+       "vet.consistency",
+       "unmeasured",
+       null
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.02
+      ],
+      [
+       "vet.transit_count",
+       "fail",
+       2.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       3.698638
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.566587
+      ]
+     ]
+    },
+    {
+     "P": 36.596988,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       10.797479
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       36.596988
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       36.596988
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.010566
+      ],
+      [
+       "vet.snr",
+       "pass",
+       7.798182
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.372162
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.445892
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.375945
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.99983
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       36.60321
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.768169
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.783107
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       1.89
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       6.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       3.380509
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    },
+    {
+     "P": 195.15221,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       9.913543
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       195.15221
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       195.15221
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.012044
+      ],
+      [
+       "vet.snr",
+       "pass",
+       7.529994
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       2.859641
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.009272
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.268407
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       0.999821
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       195.18715
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.758677
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.991929
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       2.49
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       3.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       3.609119
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.594892
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "shard": 2
+  },
+  {
+   "id": "fake-138471034-10.4",
+   "kind": "fake",
+   "tic": 138471034,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.41,
+    "search": 19.38,
+    "search_null": 18.98,
+    "quick": 0.11,
+    "vetting": 86.16,
+    "report": 0.31
+   },
+   "seconds_total": 125.35,
+   "seconds_startup": 0.44,
+   "result": "measured",
+   "why": "13 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 10.399977,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       313.807248
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       10.399977
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       10.399977
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.0112
+      ],
+      [
+       "vet.snr",
+       "pass",
+       51.606404
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.820986
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.452574
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.441037
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       2.94351
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       3.53319
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.136956
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       0.816359
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       15.17
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       16.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.957876
+      ],
+      [
+       "vet.duration",
+       "pass",
+       1.274808
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "shard": 3
+  },
+  {
+   "id": "fake-141539151-15.2",
+   "kind": "fake",
+   "tic": 141539151,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.66,
+    "search": 28.13,
+    "search_null": 28.61,
+    "quick": 0.22,
+    "vetting": 67.9,
+    "report": 0.6
+   },
+   "seconds_total": 126.12,
+   "seconds_startup": 0.78,
+   "result": "measured",
+   "why": "13 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 15.200071,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       65.099914
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       15.200071
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       15.200071
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.009304
+      ],
+      [
+       "vet.snr",
+       "pass",
+       20.307113
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.767462
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       0.306225
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.319725
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       3.859513
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       3.93834
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.133674
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.080838
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       5.14
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       13.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       3.669326
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849867
+      ]
+     ]
+    },
+    {
+     "P": 3.782305,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       48.926257
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       3.782305
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       3.782305
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.003477
+      ],
+      [
+       "vet.snr",
+       "pass",
+       14.777377
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.587468
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -0.797549
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.419828
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.815638
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.42904
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.079873
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.132909
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.04
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       73.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.24327
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849872
+      ]
+     ]
+    },
+    {
+     "P": 2.964417,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       13.177576
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       2.964417
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       2.964417
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.001861
+      ],
+      [
+       "vet.snr",
+       "pass",
+       7.629914
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.815772
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       2.807207
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.217136
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       3.859244
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       0.76813
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.105345
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.155258
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.28
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       95.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       1.64106
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.849873
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "shard": 0
+  },
+  {
+   "id": "fake-141750185-22.7",
+   "kind": "fake",
+   "tic": 141750185,
+   "version": "0.2.0",
+   "seconds": {
+    "download": 0.6,
+    "search": 15.63,
+    "search_null": 15.58,
+    "quick": 0.19,
+    "vetting": 96.16,
+    "report": 0.55
+   },
+   "seconds_total": 128.71,
+   "seconds_startup": 0.76,
+   "result": "measured",
+   "why": "13 tests within their cutoffs",
+   "measured": true,
+   "signals": [
+    {
+     "P": 22.699987,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       203.150607
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       22.699987
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       22.699987
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.009561
+      ],
+      [
+       "vet.snr",
+       "pass",
+       63.584507
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.28886
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.139824
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       1.297047
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.394529
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       2.70414
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.131997
+      ],
+      [
+       "vet.consistency",
+       "pass",
+       1.003953
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       19.11
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       11.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       4.846776
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.566579
+      ]
+     ]
+    },
+    {
+     "P": 16.508961,
+     "above_cut": true,
+     "checks": [
+      [
+       "search.sde",
+       "pass",
+       50.117197
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       16.508961
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       16.508961
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.004589
+      ],
+      [
+       "vet.snr",
+       "pass",
+       28.348982
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       0.107209
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       2.458875
+      ],
+      [
+       "vet.oot_chi2",
+       "pass",
+       2.54527
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.399157
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.96555
+      ],
+      [
+       "vet.single_event",
+       "pass",
+       0.293696
+      ],
+      [
+       "vet.consistency",
+       "fail",
+       0.253037
+      ],
+      [
+       "vet.season_snr",
+       "pass",
+       2.56
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       12.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       3.357716
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.56658
+      ]
+     ]
+    },
+    {
+     "P": 10.682149,
+     "above_cut": false,
+     "checks": [
+      [
+       "search.sde",
+       "fail",
+       11.196257
+      ],
+      [
+       "novelty.known_object",
+       "info",
+       10.682149
+      ],
+      [
+       "novelty.spoc_tce",
+       "info",
+       10.682149
+      ],
+      [
+       "vet.depth_positive",
+       "pass",
+       0.002209
+      ],
+      [
+       "vet.snr",
+       "pass",
+       19.669396
+      ],
+      [
+       "vet.odd_even",
+       "pass",
+       1.540821
+      ],
+      [
+       "vet.secondary",
+       "pass",
+       -1.318262
+      ],
+      [
+       "vet.oot_chi2",
+       "fail",
+       3.465286
+      ],
+      [
+       "vet.rotation_alias",
+       "pass",
+       8.391446
+      ],
+      [
+       "vet.spot_echo",
+       "pass",
+       1.27298
+      ],
+      [
+       "vet.single_event",
+       "fail",
+       0.306497
+      ],
+      [
+       "vet.consistency",
+       "fail",
+       0.14963
+      ],
+      [
+       "vet.season_snr",
+       "fail",
+       -0.13
+      ],
+      [
+       "vet.transit_count",
+       "pass",
+       22.0
+      ],
+      [
+       "vet.size",
+       "pass",
+       2.329394
+      ],
+      [
+       "vet.duration",
+       "pass",
+       0.637388
+      ]
+     ]
+    }
+   ],
+   "found": true,
+   "within": true,
+   "shard": 1
+  }
+ ],
+ "run": "46796524534",
+ "shards": 4,
+ "machines": [
+  {
+   "shard": 0,
+   "speed_index": 1.0423,
+   "seconds": 1359.9,
+   "cpus": 4,
+   "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "python": "3.13.18",
+   "runner": "GitHub Actions 1000006417"
+  },
+  {
+   "shard": 1,
+   "speed_index": 1.0446,
+   "seconds": 1308.6,
+   "cpus": 4,
+   "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "python": "3.13.18",
+   "runner": "GitHub Actions 1000006416"
+  },
+  {
+   "shard": 2,
+   "speed_index": 1.28,
+   "seconds": 823.6,
+   "cpus": 4,
+   "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "python": "3.13.18",
+   "runner": "GitHub Actions 1000006418"
+  },
+  {
+   "shard": 3,
+   "speed_index": 1.7771,
+   "seconds": 929.0,
+   "cpus": 4,
+   "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "python": "3.13.18",
+   "runner": "GitHub Actions 1000006415"
+  }
+ ]
+}
