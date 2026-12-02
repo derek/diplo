@@ -16,7 +16,7 @@ PLAIN = {
     'search.sde': ('Search strength', 'How far the dip stands above the noise of the search itself', 'yes'),
     'search.ses': ('Single-dip strength', 'How far the dip stands above the noise in that sector', 'yes'),
     'novelty.known_object': ('Not already known', 'Not a TOI/CTOI at this period or any ratio up to 10', 'yes'),
-    'novelty.spoc_tce': ('Not a NASA detection', 'No SPOC TCE at this period (any ratio up to 10) or dip time', 'yes'),
+    'novelty.spoc_tce': ("Not in NASA's 2-minute detection list", "No SPOC TCE at this period (any ratio up to 10) or dip time. This list covers 2-minute targets only; NASA's full-frame search is the separate 'NASA full-frame detection list' row", 'yes'),
     'vet.depth_positive': ('Is a dip', 'The folded signal goes down, not up', 'yes'),
     'vet.snr': ('Signal-to-noise', 'Total transit signal over the noise', 'yes'),
     'vet.odd_even': ('Odd = even', 'Alternate dips have the same depth (unequal = eclipsing pair at twice the period)', 'often'),

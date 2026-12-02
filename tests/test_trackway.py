@@ -160,7 +160,11 @@ def test_strata_keeps_older_trackway_versions_apart(tmp_path):
 def test_vetting_is_taken_out_of_search_null(monkeypatch, tmp_path):
     """run_one times pipeline.triage_star on its own and takes it out of "search_null" (Trackway 2)."""
     import sys, types
-    slept = {}
+    now = [1000.0]                     # a fake clock: real sleeps overshoot on slow runners (macOS Intel, PR #35)
+    monkeypatch.setattr(time, 'time', lambda: now[0])
+
+    def tick(s):
+        now[0] += s
 
     class Progress:
         def __init__(self, enabled=True):
@@ -169,13 +173,13 @@ def test_vetting_is_taken_out_of_search_null(monkeypatch, tmp_path):
         def done(self, name, *a, **k):
             self.step_start = time.time()
 
-    pipeline = types.SimpleNamespace(triage_star=lambda *a, **k: time.sleep(0.2))
+    pipeline = types.SimpleNamespace(triage_star=lambda *a, **k: tick(0.2))
     pipeline.deep_periodic = None
 
     def run(tic, period=None, out=None, log=None, progress=None, config=None):
         progress.step_start = time.time()
-        time.sleep(0.1); progress.done('search')
-        time.sleep(0.1); pipeline.triage_star(); pipeline.triage_star(); progress.done('search_null')
+        tick(0.1); progress.done('search')
+        tick(0.1); pipeline.triage_star(); pipeline.triage_star(); progress.done('search_null')
         return dict(result='not found', signals=[])
     pkg = types.ModuleType('transit'); pkg.__version__ = '9.9.9'
     pkg.cli = types.SimpleNamespace(run=run); pkg.data = types.SimpleNamespace(); pkg.inject = None
@@ -183,7 +187,7 @@ def test_vetting_is_taken_out_of_search_null(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, 'transit', pkg)
     row = tw.run_one(dict(kind='planet', tic=1, period=1.0, expect='within'), str(tmp_path))
     s = row['seconds']
-    assert 0.35 < s['vetting'] < 0.6 and s['search_null'] < 0.2   # 0.4 s of vetting moved out of search_null
+    assert s['vetting'] == pytest.approx(0.4) and s['search_null'] == pytest.approx(0.1)   # 0.4 s of vetting moved out of search_null
 
 
 def test_info_lookup_values_are_not_a_changed_result():
