@@ -82,13 +82,15 @@ def ses_cutoffs(cal, n_stars, null_ses, control_ses=None):
     (null_ses = {class: [SES of upside-down events that passed every other gate]}). The own null is never
     skipped: a missing class in null_ses raises (pass [] when the null run had no survivors).
 
-    v5+ (a `control:` block in the file): the search's own empty-sky control (skyctl.py) is a second null that
-    keeps dips as dips. control_ses = {class: [SES of control dips that passed every other gate], 'coverage':
-    share of searched stars whose control was measured}. The cutoff is then also at least the control maximum.
-    No control, or coverage below `min_coverage`, gives no cutoff for any class (the SES gate is then
-    unmeasured, so nothing passes)."""
+    v5 (`control:` block): the measured empty-sky dips (skyctl.py) are in the pool, so the floor already covers
+    them, and gate S1 checks the sky for each passing dip. Only a file with `per_search: true` (none so far) also
+    needs the search's own sky: control_ses = {class: [SES of sky dips that passed every other gate], 'coverage':
+    share of searched stars measured}; no control or coverage below `min_coverage` then gives no cutoff (SES
+    unmeasured, nothing passes)."""
     g = _ses_gate(cal)
     ctl = cal.get('control')
+    if ctl is not None and not ctl.get('per_search'):
+        ctl = None
     if ctl is not None:
         cov = None if control_ses is None else control_ses.get('coverage')
         if not ok(cov) or float(cov) < float(ctl['min_coverage']):
@@ -129,6 +131,10 @@ def evaluate(m, ev, star, cm_p, known, asteroid_status, cal, disabled=(), ses_cu
                 hits = asteroid_status[1]
                 c = Check(gid, FAIL if hits else PASS, len(hits), g['label'], asteroid_status[0],
                           extra={'hits': hits[:5]})
+        elif kind == 'sky':                    # v5 S1: the sky next to the star at the dip's time (skyctl.sky_check)
+            v = m.get(g['field'])
+            c = Check(gid, UNMEASURED, None, g['label'], 'sky not measured (no cut-out, or not run)') if not ok(v) else \
+                Check(gid, PASS if float(v) < float(g['cut']) else FAIL, float(v), g['label'])
         elif kind == 'flag':
             v = m.get(g['field'])
             c = Check(gid, UNMEASURED, None, g['label']) if v is None or v == -1 else \

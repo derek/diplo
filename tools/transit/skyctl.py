@@ -23,8 +23,9 @@ any result was looked at, docs/SINGLE_DIP_CONTROL.md):
 5. Everything else (times, quality flags, background and centroid columns, camera) is the star's own, so every
    single-dip gate runs on the control exactly as on the star (AGENTS.md: real and null treated alike).
 
-    Lc = skyctl.control_lc(L, tic, cal['control'], cutouts)   # same dict layout as data.load(); None = unmeasured
-    ev = single.search(Lc, 1, thr=7.0)                           # control dips, searched like real dips
+    Lc = skyctl.control_lc(L, tic, cal['control'], cutouts)   # same dict layout as data.load(); NoControl = unmeasured
+    ev = single.search(Lc, 1, thr=7.0)                           # sky dips, searched like real dips (the pool)
+    z, info = skyctl.sky_check(L, tic, tc, dur_h, cal['control'])  # gate S1 for one dip that passed everything else
 """
 import numpy as np
 
@@ -128,6 +129,22 @@ def control_lc(L, tic, c, cutouts=None):
     Lc['f'] = f
     Lc['control_info'] = info
     return Lc
+
+
+def sky_check(L, tic, tc, dur_h, c, cutouts=None):
+    """Gate S1 measurement for one dip: (sky_z, details). sky_z is the local depth significance of the empty sky
+    next to the star at the dip's time, on the star's own noise scale (single.metrics dep_z on the control light
+    curve). A sky dip there means the camera or background made the dip. None when not measurable (never a pass)."""
+    from . import single
+    try:
+        Lc = control_lc(L, tic, c, cutouts)
+    except NoControl as e:
+        return None, dict(reason=str(e))
+    m = single.metrics(Lc, tc, dur_h, 1)
+    z = m.get('dep_z') if m.get('ok') else None
+    z = float(z) if z is not None and np.isfinite(z) else None
+    s = int(m['sector']) if m.get('ok') else None
+    return z, dict(sector=s, sky=Lc['control_info'].get(s) if s is not None else None)
 
 
 def search(Lc, thr=7.0):

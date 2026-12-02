@@ -83,36 +83,60 @@ def test_no_cutout_is_not_measured():
         skyctl.control_lc(_star_lc(500), 1, C, {})
 
 
-def test_cutoff_at_least_control_max():
+def _per_search(cal):
+    import copy
+    c = copy.deepcopy(cal); c['control']['per_search'] = True; c['control']['min_coverage'] = 0.9
+    return c
+
+
+def test_pool_raises_long_floor_only():
+    """The 1,600 measured sky dips are in v5's pool: long-dip floor 15.82 -> 16.08, short unchanged."""
+    assert sgates.ses_floor(V5, 400, 'long') == 16.08 and sgates.ses_floor(V4, 400, 'long') == 15.82
+    assert sgates.ses_floor(V5, 400, 'short') == sgates.ses_floor(V4, 400, 'short')
+
+
+def test_per_search_control_when_switched_on():
     null = {'short': [8.0], 'long': []}
-    cuts4 = sgates.ses_cutoffs(V4, 400, null)
-    cuts5 = sgates.ses_cutoffs(V5, 400, null, {'short': [40.0], 'long': [], 'coverage': 1.0})
-    assert cuts5['short'] == 40.0 and cuts5['long'] >= cuts4['long']
+    c = _per_search(V5)
+    assert sgates.ses_cutoffs(c, 400, null, {'short': [40.0], 'long': [], 'coverage': 1.0})['short'] == 40.0
+    assert sgates.ses_cutoffs(c, 400, null, None) == {'short': None, 'long': None}
+    # v5 as shipped (Derek, 2 Dec 2026): no per-search sky; a control list is ignored
+    assert sgates.ses_cutoffs(V5, 400, null, None)['short'] == 24.5
 
 
-def test_go_red_dip_below_control_max_fails_under_v5():
-    """A dip that clears v4's cutoff but not the sky's own highest dip must fail under v5."""
-    null = {'short': [], 'long': []}
-    m = dict(ok=True, cov_in=1, cov_L=1, cov_R=1, edge_d=2, n_badflag=0, bkg_z=0, cen_z=0, asym_z=0, flare_n=0,
-             dep_z=9, depth=1e-3, var_ratio=1)
+M_OK = dict(ok=True, cov_in=1, cov_L=1, cov_R=1, edge_d=2, n_badflag=0, bkg_z=0, cen_z=0, asym_z=0, flare_n=0,
+            dep_z=9, depth=1e-3, var_ratio=1)
+
+
+def _s1(sky_z):
+    m = dict(M_OK, sky_z=sky_z)
     ev = (2000.0, 3.0, 1e-3, 30.0, 60)
-    star = dict(rad=0.7, mass=0.7); kn = dict(host=False, tce_epoch=False)
-    ses = lambda cal, cuts: next(c for c in sgates.evaluate(m, ev, star, 0.5, kn, ('OK', []), cal, ses_cuts=cuts)
-                                 if c.test == 'SES')
-    assert ses(V4, sgates.ses_cutoffs(V4, 400, null)).outcome == 'pass'
-    c5 = ses(V5, sgates.ses_cutoffs(V5, 400, null, {'short': [35.0], 'long': [], 'coverage': 1.0}))
-    assert c5.outcome == 'fail'
+    ch = sgates.evaluate(m, ev, dict(rad=0.7, mass=0.7), 0.5, dict(host=False, tce_epoch=False), ('OK', []), V5,
+                         ses_cuts=sgates.ses_cutoffs(V5, 400, {'short': [], 'long': []}))
+    return next(c for c in ch if c.test == 'S1'), ch
 
 
-@pytest.mark.parametrize('ctl', [None, {'short': [], 'long': [], 'coverage': 0.5}])
-def test_missing_or_thin_control_lets_nothing_through(ctl):
-    cuts = sgates.ses_cutoffs(V5, 400, {'short': [], 'long': []}, ctl)
-    assert cuts == {'short': None, 'long': None}
-    m = dict(ok=True); ev = (2000.0, 3.0, 1e-3, 99.0, 60)
-    c = next(c for c in sgates.evaluate(m, ev, {}, 0.5, {}, None, V5, ses_cuts=cuts) if c.test == 'SES')
-    assert c.outcome == 'unmeasured' and 'control' in c.reason
+def test_go_red_sky_dip_at_the_same_time_fails():
+    c, ch = _s1(6.0)
+    assert c.outcome == 'fail'
+    c, ch = _s1(1.0)
+    assert c.outcome == 'pass' and all(x.outcome == 'pass' for x in ch)
 
 
-def test_replay_v5_without_control_data_passes_nothing():
-    r = sreplay.replay(V5, coverage={})
-    assert r['fakes_pass'] == 0 and r['null_false_alarms'] == 0
+def test_sky_not_measured_lets_nothing_through():
+    c, _ = _s1(None)
+    assert c.outcome == 'unmeasured'
+
+
+def test_sky_check_on_cutouts(tmp_path):
+    L = _star_lc(4000)
+    tc = L['t'][2000]
+    z_dip, _ = skyctl.sky_check(L, 1, tc, 4.0, C, _cutout(tmp_path, L, sky_dip=(tc, 4 / 24., 10.0), name='a.fits'))
+    z_quiet, _ = skyctl.sky_check(L, 1, tc, 4.0, C, _cutout(tmp_path, L, name='b.fits'))
+    assert z_dip > 4 and z_quiet < 4
+    assert skyctl.sky_check(L, 1, tc, 4.0, C, {})[0] is None
+
+
+def test_replay_v5_never_worse_than_v4():
+    r4, r5 = sreplay.replay(V4), sreplay.replay(V5)
+    assert r5['null_false_alarms'] <= r4['null_false_alarms'] and r5['fakes_pass'] == r4['fakes_pass']

@@ -51,6 +51,10 @@ def _checks(r, cal):
     kn = dict(host=None if pd.isna(r.known_host) else bool(r.known_host),
               tce_epoch=None if pd.isna(r.known_tce) else bool(r.known_tce))
     worst = r.what == 'fake' or r.sign in (-1, 0)       # unqueried null or control dip counts as passing A1 (worst case)
+    # S1 (v5 sky check): a planted fake is never in the sky (exact), an upside-down bump counts as passing (worst case),
+    # a sky dip is the sky itself (S1 does not apply), a real dip uses its stored sky_z or is not measured.
+    sz = getattr(r, 'sky_z', float('nan'))
+    m['sky_z'] = sz if r.what == 'event' and r.sign == 1 and not pd.isna(sz) else (None if r.what == 'event' and r.sign == 1 else 0.0)
     return sgates.evaluate(m, ev, dict(rad=r.rad, mass=r.mass), r.cm_p, kn, _ast(r, worst), cal)
 
 

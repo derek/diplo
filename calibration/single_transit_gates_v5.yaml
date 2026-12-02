@@ -1,15 +1,15 @@
 # Single-dip gates, version 5. DRAFT (DIPLO 0.5): not registered until its deep scorecard passes. Never edit once
 # registered; add v6 instead.
-# Same gates and pool as v4, plus the empty-sky control (tools/transit/skyctl.py, docs/SINGLE_DIP_CONTROL.md): every
-# search also searches a patch of empty sky next to each star, and the SES cutoff is at least the highest control dip
-# that passes every other gate. The upside-down null cannot see effects that only ever make dips; the control can.
+# Same gates and pool as v4, plus the empty-sky control (tools/transit/skyctl.py, docs/SINGLE_DIP_CONTROL.md): the pool
+# adds the sky dips measured next to 1,600 K dwarfs, and a new last gate S1 checks the sky next to the star at the time
+# of any dip that passes every other gate. The upside-down null cannot see effects that only ever make dips; the sky can.
 name: single_transit_gates
 version: 5
 status: draft
 motivated_by: "Method audit finding 5 (docs/METHOD_AUDIT.md in Transit Trials, 28 Nov 2026) and TTS-0056 section 4: the upside-down null only imitates noise that makes dips and bumps alike. No star's result prompted it; TIC 193980106 (Solo, SES 39.7 vs null max 30.93) is the case it matters most for, and its result will be reported under v4 and v5 side by side."
 changes_from_v4:
-  - "SES cutoff per search: max(own upside-down max, own empty-sky control max, ses_floor(n_stars)) per duration class."
-  - "The control must be measured for at least min_coverage of the stars searched, or the SES gate is unmeasured for the whole search."
+  - "S1 (new, last): for a dip that passes every other gate, the empty sky next to the star must show no dip of its own at that time: sky local-depth z (single.metrics dep_z on the control light curve) below 4, the C5 background limit. No cut-out = not measured = no pass."
+  - "Derek, 2 Dec 2026 (after the 1,600-star result): searches do not measure their own sky for every star (about 1.5 h of downloads per 400 stars for no change on the four samples); the measured sky dips set the cutoff through the pool, and S1 checks the sky only for dips that pass. The first design (per-search control, min_coverage 0.9) was dropped before any use."
   - "Pool adds the empty-sky control of the four K-dwarf slices (TTS-0072, 0081, 0084, 0089; measured 1-2 Dec 2026 with the settings below, 1,600 of 1,600 stars, 3,467 sky dips above SES 7): control dips passing every other gate, as their own entries (kind: control). Long-dip floor 15.82 -> 16.08 (TTS-0084 control); short-dip floor unchanged."
 control:
   module: skyctl.control_lc
@@ -20,7 +20,8 @@ control:
   noise_fill: "white noise up to the star's own cadence-to-cadence scatter, per sector"
   seed_offset: 0           # rng seed = TIC*1000 + sector + seed_offset
   search_threshold: 7.0    # control dips stored above SES 7, like the K-dwarf samples
-  min_coverage: 0.9        # share of searched stars with a measured control
+  per_search: false        # Derek 2 Dec 2026: pooled sky floor + S1 on passing dips, not a sky search per star
+  sky_z_cut: 4             # S1: as the C5 background limit
   why_settings: "Fixed on 1 Dec 2026 before any control light curve was searched: the aperture radius and cut-out size are the pixel tests' own scale; the ring is the nearest distance whose aperture clears the target's 1.5 px circle by a pixel; the emptiest of 8 positions avoids pointing the control at a neighbour star (a neighbour's eclipse is covered by the pixel tests, not this control)."
 gates:
   - {id: K0,  test: novelty.known_object, kind: not_known, field: host,      label: "star not a TOI/CTOI host"}
@@ -38,6 +39,7 @@ gates:
   - {id: C9,  test: single.local_depth,   field: dep_z,      op: ">=", cut: 5}
   - {id: P1,  test: vet.size,             field: rp_re,      op: "<",  cut: 24}
   - {id: P2,  test: vet.duration,         field: pmin,       op: "<",  cut: 3000}
+  - {id: S1,  test: single.sky_check,     kind: sky, field: sky_z, cut: 4, label: "empty sky next to the star shows no dip at that time (z < 4)"}
   - {id: A1,  test: single.asteroid,      kind: asteroid,    label: "no known asteroid V<=19 within 3' (SkyBoT VOTable, C57; geocentric 20' fallback)"}
   - id: SES
     test: search.ses

@@ -1,6 +1,6 @@
 # A second noise test for single dips: the empty-sky control (DIPLO 0.5)
 
-Status: built on a branch, not yet scored. The settings below were fixed on 1 Dec 2026, before any control light
+Status: built and measured on 1,600 stars; waiting for the deep scorecard after 0.3 and 0.4 ship. The settings below were fixed on 1 Dec 2026, before any control light
 curve was searched. Nothing here changes a result until `calibration/single_transit_gates_v5.yaml` is registered
 after its deep scorecard.
 
@@ -85,3 +85,26 @@ Source: `tests/data/single_dip/replay.csv.gz` rows with `sign` 0, `control_cover
   (16.08). TTS-0013's 12,820 stars have no control measured, so a v5 replay of that search itself reports the SES
   gate as not measured (coverage rule).
 - Not measured: Sun-like stars (TTS-0013), Gaia companion hosts (TTS-0042).
+
+## Decision after the run (Derek, 2 Dec 2026): sky floor plus a sky check on passing dips
+
+Measuring every star's sky in every search would add about 1.5 hours of image downloads per 400 stars, and on the
+four samples it changed nothing beyond what the pooled numbers already give. So v5 does two things instead:
+
+1. **The cutoff:** the 1,600 measured stars' sky dips are in the pool (`kind: control`), so every search's floor
+   already allows for them (long dips 15.82 -> 16.08). Searches do not measure their own sky (`per_search: false`;
+   the first design's 90% coverage rule was dropped before any use).
+2. **Gate S1 (new, last):** for a dip that passes every other check, the sky next to the star is measured at that
+   time (`skyctl.sky_check`). If the sky shows its own dip there (local depth z of 4 or more, the background
+   check's limit, on the star's noise scale), the camera or background made the dip and it fails. No cut-out means
+   not measured, and the dip does not pass. Fail-on-purpose test: `tests/test_single_dip_control.py`.
+
+S1 on the 37 stored real dips that pass every other check (`scripts/sky_check.py`, column `sky_z`): 36 pass, all
+measured. One fails: TIC 366675563 (TTS-0084, 15 h, SES 7.28, sky z 6.2), a weak lead already below the cutoff.
+Solo (TIC 193980106): sky z 1.9, passes; under v4 and v5 alike it is above the cutoff (39.71 vs 15.82 and 16.08).
+
+| Replay of all six samples | v4 | v5 |
+| --- | --- | --- |
+| Upside-down false alarms | 0 | 0 |
+| Planted fakes passing (of 1,600) | 229 | 229 |
+| Real dips above the cutoff and passing every check | 3 (TTS-0013: TIC 66692069, 92026919, 193980106) | the same 3 |
