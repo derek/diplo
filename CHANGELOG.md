@@ -6,6 +6,23 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.4.0-rc1](https://github.com/derek/diplo/compare/v0.3.0...v0.4.0-rc1) (2026-12-02)
+
+
+### New
+
+* the held-out check no longer calls a dip missing when the half it learned the timing from cannot say where the other half's dips fall; it says "not measured" instead (deep_tests_v9, configs quick@3 and full@3). Passes are unchanged and the check stays information only. Graded once on 122 settled TOIs it had never seen: real signals wrongly called missing 19 -&gt; 5, passes 81 = 81, upside-down passes 0 = 0; Transit Trials deep scorecard 28 of 28 lines the same as 0.3.0 (docs/HOLDOUT.md) ([c570113](https://github.com/derek/diplo/commit/c570113c04535abb88f7562cd2186a579dcbde61))
+
+
+### Fixed
+
+* say the 2-minute NASA detection row covers 2-minute targets only ([#35](https://github.com/derek/diplo/issues/35)) ([f021bb7](https://github.com/derek/diplo/commit/f021bb7a9b42c416623c01f698e3e9b3295b95c0))
+
+
+### Other
+
+* start the 0.4 release candidates (0.4.0-rc1): the held-out check calls a dip missing only when it knows where the dips fall ([#38](https://github.com/derek/diplo/issues/38)) ([c570113](https://github.com/derek/diplo/commit/c570113c04535abb88f7562cd2186a579dcbde61))
+
 ## [0.3.0](https://github.com/derek/diplo/compare/v0.3.0-rc1...v0.3.0) (2026-12-01)
 
 
