@@ -10,7 +10,7 @@ motivated_by: "Method audit finding 5 (docs/METHOD_AUDIT.md in Transit Trials, 2
 changes_from_v4:
   - "SES cutoff per search: max(own upside-down max, own empty-sky control max, ses_floor(n_stars)) per duration class."
   - "The control must be measured for at least min_coverage of the stars searched, or the SES gate is unmeasured for the whole search."
-  - "Pool: control samples will be added as their own entries (kind: control) once measured; until then the pool is v4's."
+  - "Pool adds the empty-sky control of the four K-dwarf slices (TTS-0072, 0081, 0084, 0089; measured 1-2 Dec 2026 with the settings below, 1,600 of 1,600 stars, 3,467 sky dips above SES 7): control dips passing every other gate, as their own entries (kind: control). Long-dip floor 15.82 -> 16.08 (TTS-0084 control); short-dip floor unchanged."
 control:
   module: skyctl.control_lc
   cutout_size: 15          # TESScut pixels (as the pixel tests)
@@ -69,6 +69,26 @@ gates:
         n_stars: 400
         complete_above: {short: 7.0, long: 7.0}
         survivors: {short: [7.36, 7.48, 7.56], long: [7.09, 7.16, 7.88, 8.14, 8.59]}
+      - name: TTS-0072-control
+        kind: control
+        n_stars: 400
+        complete_above: {short: 7.0, long: 7.0}
+        survivors: {short: [], long: [7.33, 7.58, 7.69]}
+      - name: TTS-0081-control
+        kind: control
+        n_stars: 400
+        complete_above: {short: 7.0, long: 7.0}
+        survivors: {short: [7.01, 7.26, 7.28, 7.69, 7.99, 10.65, 17.16, 17.96], long: [7.58, 8.01, 8.67, 8.86]}
+      - name: TTS-0084-control
+        kind: control
+        n_stars: 400
+        complete_above: {short: 7.0, long: 7.0}
+        survivors: {short: [7.13, 9.06, 9.25, 9.3, 10.37, 16.36, 16.96], long: [7.21, 7.42, 7.53, 9.92, 11.04, 13.29, 16.08]}
+      - name: TTS-0089-control
+        kind: control
+        n_stars: 400
+        complete_above: {short: 7.0, long: 7.0}
+        survivors: {short: [7.1, 10.79, 12.39], long: [7.13, 7.18, 7.46, 7.54, 7.55, 7.84, 8.01, 8.04, 8.28, 9.17, 9.28, 9.65, 10.09]}
 ses_null:
   rule: "SES must exceed max(own null max, ses_floor(n_stars)) per duration class. The own null is always run and never skipped."
   why_sized: "A search of 12,820 stars gives noise 30 times more chances than one of 400, so one fixed cutoff was set by the largest search and was far too strict for small ones (look-elsewhere effect)."

@@ -87,7 +87,7 @@ def test_cutoff_at_least_control_max():
     null = {'short': [8.0], 'long': []}
     cuts4 = sgates.ses_cutoffs(V4, 400, null)
     cuts5 = sgates.ses_cutoffs(V5, 400, null, {'short': [40.0], 'long': [], 'coverage': 1.0})
-    assert cuts5['short'] == 40.0 and cuts5['long'] == cuts4['long']
+    assert cuts5['short'] == 40.0 and cuts5['long'] >= cuts4['long']
 
 
 def test_go_red_dip_below_control_max_fails_under_v5():

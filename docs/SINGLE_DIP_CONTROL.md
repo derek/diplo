@@ -59,3 +59,29 @@ dip-only effects are rare, which the project could only guess before.
 
 Each star needs its image cut-outs (TESScut, often 10-60 s per sector). For a search this is a one-time cost per
 star; later searches of the same star reuse the cache. The measuring run on 1,600 stars is several hours.
+
+## Result of the measuring run (1-2 Dec 2026)
+
+1,600 of 1,600 stars measured (the four K-dwarf slices, 400 each), no errors, about 6.5 hours of mostly downloads.
+Source: `tests/data/single_dip/replay.csv.gz` rows with `sign` 0, `control_coverage.csv`; replay with
+`sreplay.replay(sgates.load(4))` vs `load(5)`.
+
+| | v4 (today) | v5 (with the sky control) |
+| --- | --- | --- |
+| Sky dips above SES 7 | (not measured) | 3,467 on 1,256 stars, highest 267 |
+| Sky dips above SES 15 that pass every other gate | (not measured) | 5 of 327 (on 1,600 stars: 0.31%, 95% range 0.13-0.73%) |
+| Highest sky dip passing every other gate | | 17.96 (under 6 h), 16.08 (6 h+) |
+| Highest upside-down bump passing every other gate | 24.50 (under 6 h), 15.82 (6 h+) | same |
+| Cutoffs, 400-star search | 24.50 / 15.82 | 24.50 / 16.08 |
+| Upside-down false alarms | 0 | 0 |
+| Planted fakes passing (of 1,600) | 229 | 229 |
+
+- The checks already in place stop almost every sky dip. First failed check for the 327 above SES 15: camera-wide
+  check (C1) 96, coverage (C2) 75, background (C5) 64, gap edge (C3) 29, NASA detection time (K1) 23, nearby bump
+  (C8) 20, quality flags (C4) 8, known host (K0) 7, none 5.
+- Dip-only effects do exist and a few pass every check, but on these stars they stay below the upside-down maximum
+  for short dips; for long dips one (16.08, TTS-0084) sits just above it, so the long-dip floor rises by 0.26.
+- Solo (TIC 193980106, 6.0 h, SES 39.71, TTS-0013): above the long-dip cutoff under v4 (15.82) and under the v5 pool
+  (16.08). TTS-0013's 12,820 stars have no control measured, so a v5 replay of that search itself reports the SES
+  gate as not measured (coverage rule).
+- Not measured: Sun-like stars (TTS-0013), Gaia companion hosts (TTS-0042).
