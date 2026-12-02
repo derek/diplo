@@ -75,10 +75,11 @@ jobs:
           diplo check --config quick --local
 
   archives:
-    # Is every outside archive DIPLO uses reachable right now? Report only: red here means an archive was down
-    # during this run, not that DIPLO is broken, so it is not in release-status or auto-release's needs and
-    # continue-on-error keeps it from failing a release upload (workflow.yml calls this file). The nightly run
-    # and the "Before 1.0" checklist are where a live-archive failure is acted on.
+    # Is every outside archive DIPLO uses reachable right now? Report only: a failure here means an archive was down
+    # during this run, not that DIPLO is broken, so it is not in release-status or auto-release's needs. It tries
+    # three times (1, 3 and 5 minutes apart); if an archive is still down it leaves a yellow warning, never a red X
+    # (Derek, 2 Dec 2026: an outside archive must not hold up a merge or a release). Only the nightly run (live_data)
+    # goes red, because that is where a live-archive failure is acted on, with the "Before 1.0" checklist.
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -92,7 +93,18 @@ jobs:
           python -m pip install ".[leo]"
           diplo-setup > /dev/null
       - name: diplo check (every archive reachable)
-        run: diplo check || { echo "Retrying in 60 s"; sleep 60; diplo check; }
+        env:
+          NIGHTLY: ${{ inputs.live_data }}
+        run: |
+          for wait in 60 180 300 0; do
+            if diplo check; then exit 0; fi
+            [ "$wait" = 0 ] && break
+            echo "An archive did not answer; trying again in $wait s"; sleep "$wait"
+          done
+          if [ "$NIGHTLY" = "true" ]; then
+            echo "::error::an outside archive was still unreachable after 4 tries"; exit 1
+          fi
+          echo "::warning::an outside archive was still unreachable after 4 tries (report only: this does not block a merge or a release)"
 
   old-python-refused:
     runs-on: ubuntu-latest
