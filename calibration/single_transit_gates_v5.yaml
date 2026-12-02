@@ -1,11 +1,10 @@
-# Single-dip gates, version 5. DRAFT (DIPLO 0.5): not registered until its deep scorecard passes. Never edit once
-# registered; add v6 instead.
+# Single-dip gates, version 5. FROZEN once registered (2 Dec 2026, DIPLO 0.5). Never edit; add v6 instead.
 # Same gates and pool as v4, plus the empty-sky control (tools/transit/skyctl.py, docs/SINGLE_DIP_CONTROL.md): the pool
 # adds the sky dips measured next to 1,600 K dwarfs, and a new last gate S1 checks the sky next to the star at the time
 # of any dip that passes every other gate. The upside-down null cannot see effects that only ever make dips; the sky can.
 name: single_transit_gates
 version: 5
-status: draft
+status: "current from DIPLO 0.5 (registered 2 Dec 2026 after the 1,600-star sky measurement and the deep scorecard: Transit Trials run 46835812544, 28 of 28 metrics unchanged). v4 stays the record for results made before."
 motivated_by: "Method audit finding 5 (docs/METHOD_AUDIT.md in Transit Trials, 28 Nov 2026) and TTS-0056 section 4: the upside-down null only imitates noise that makes dips and bumps alike. No star's result prompted it; TIC 193980106 (Solo, SES 39.7 vs null max 30.93) is the case it matters most for, and its result will be reported under v4 and v5 side by side."
 changes_from_v4:
   - "S1 (new, last): for a dip that passes every other gate, the empty sky next to the star must show no dip of its own at that time: sky local-depth z (single.metrics dep_z on the control light curve) below 4, the C5 background limit. No cut-out = not measured = no pass."

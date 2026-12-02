@@ -76,25 +76,15 @@ The hold-out test (refit with part of the data left out) called 20 of 135 real s
 
 ## 0.5: a second noise test for single dips
 
-A second, independent check of whether a single dip stands out from the star's noise: search a patch of empty sky
-next to each star as well, and set the cutoff at least as high as the highest dip found there
-([docs/SINGLE_DIP_CONTROL.md](docs/SINGLE_DIP_CONTROL.md); draft `single_transit_gates_v5`). Built 1 Dec 2026, not
-yet scored.
+A second, independent check of whether a single dip stands out from the star's noise (design written).
 
-## 0.6: pulsating stars
-
-Stars that pulsate (many A and F stars) push the single and periodic cutoffs up, seen in four Transit Trials hunts.
-The first fix (pre-whitening, branch `park/pulsation-prewhiten`, [docs/PULSATION.md](docs/PULSATION.md)) did not
-lower the cutoffs on 96 A/F stars, so it is being redesigned from a short look at that run's data first (Derek,
-1 Dec 2026).
-
-## 0.7: more light curves
+## 0.6: more light curves
 
 Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six
 Transit Trials cases currently come out "not measured: no data" because of this. It will change more results
 than any other item here, so it goes in a release of its own.
 
-## 0.8: Kepler and K2
+## 0.7: Kepler and K2
 
 Search Kepler and K2 data as well as TESS. Exomoon searches wait on this.
 
@@ -114,7 +104,7 @@ getting the light curves becomes the next limit.
   known sample, then one full-frame sector as a trial. A GPU costs roughly $1 to $3 an hour, so it is for a few big
   runs, not a permanent all-sky search.
 
-## Alongside: a faster TRICERATOPS (step A as speed-only patch releases)
+## Later: a faster TRICERATOPS (number given when it is scheduled)
 
 One TRICERATOPS score takes 45 to 90 minutes per candidate on 4 cores (measured 1 Dec 2026: Ember 166 s a run,
 20 to 25 runs; three quarters of each run is drawing fake transit curves). The aim is a few minutes, so Transit

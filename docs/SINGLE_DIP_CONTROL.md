@@ -1,6 +1,6 @@
 # A second noise test for single dips: the empty-sky control (DIPLO 0.5)
 
-Status: built and measured on 1,600 stars; waiting for the deep scorecard after 0.3 and 0.4 ship. The settings below were fixed on 1 Dec 2026, before any control light
+Status: registered 2 Dec 2026 (DIPLO 0.5); deep scorecard 28 of 28 unchanged (Transit Trials run 46835812544). The settings below were fixed on 1 Dec 2026, before any control light
 curve was searched. Nothing here changes a result until `calibration/single_transit_gates_v5.yaml` is registered
 after its deep scorecard.
 
