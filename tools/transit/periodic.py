@@ -483,7 +483,7 @@ def _spectra(t, f, sd, D0, pmin, pmax):
     return out
 
 
-def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX):
+def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX, span_limit=True):
     """Search strength (SDE) of one score `mode` ('semi' or 'coherent') at period P0, for the light curve (t, f, sd)
     as prepared by prep(). Used by the mirror test (gate G1_mirror, periodic_gates v9): (t, f, sd) is then the
     OTHER way up from the signal being judged. A smooth wave (pulsation, a turning spot) is about as strong both
@@ -494,10 +494,12 @@ def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX):
     equals the full spectrum's SDE there without searching every period. Near either end of the period range the
     full spectrum is computed instead (sde pads the ends). Returns the highest strength within `steps` trial
     periods either side of P0, or NaN when it can't be measured (no such score for this light curve, P0 outside
-    its periods, too few trial periods)."""
+    its periods, too few trial periods). A period up to 1% past either end of the range counts as the end (a refined
+    period can step just outside the search's last trial period). `span_limit=False` lets the range go past what
+    the data span allows a search to try (for signals measured at a catalogue period, not found by a search)."""
     y = 1.0 - f
     DB0 = D0 / 6.0
-    pmax = max_period(t, pmax)
+    pmax = max_period(t, pmax) if span_limit else float(pmax)
     if mode == 'semi':
         idx = [i for i in seasons(t) if len(i) > 200]
         if not idx:
@@ -513,7 +515,7 @@ def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX):
     else:
         return math.nan
     n = len(P)
-    if n < 200 or not (P[0] <= P0 <= P[-1]):
+    if n < 200 or not (P[0] / 1.01 <= P0 <= P[-1] * 1.01):
         return math.nan
     j = int(np.argmin(np.abs(P - P0)))
     w = int(min(2001, max(51, 0.02 * n))) | 1        # sde()'s window (frac 0.02, wmax 2001), kept in step with it
