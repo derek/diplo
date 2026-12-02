@@ -183,7 +183,9 @@ def test_vetting_is_taken_out_of_search_null(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, 'transit', pkg)
     row = tw.run_one(dict(kind='planet', tic=1, period=1.0, expect='within'), str(tmp_path))
     s = row['seconds']
-    assert 0.35 < s['vetting'] < 0.6 and s['search_null'] < 0.2   # 0.4 s of vetting moved out of search_null
+    # 0.4 s of vetting (two 0.2 s sleeps) moved out of search_null, which keeps its own 0.1 s; sleeps can overshoot
+    # on a busy machine (a CI Mac took 0.7 s), so only the lower bounds and the split are checked
+    assert s['vetting'] >= 0.39 and s['search_null'] >= 0.09 and s['search_null'] < s['vetting']
 
 
 def test_info_lookup_values_are_not_a_changed_result():
