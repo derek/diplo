@@ -138,5 +138,8 @@ def test_sky_check_on_cutouts(tmp_path):
 
 
 def test_replay_v5_never_worse_than_v4():
-    r4, r5 = sreplay.replay(V4), sreplay.replay(V5)
+    import os
+    D = sreplay.load(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                  'tests', 'data', 'single_dip', 'replay.csv.gz'))   # from the checkout, not the package
+    r4, r5 = sreplay.replay(V4, D), sreplay.replay(V5, D)
     assert r5['null_false_alarms'] <= r4['null_false_alarms'] and r5['fakes_pass'] == r4['fakes_pass']
