@@ -151,12 +151,12 @@ def rotation(L, mask=None):
     return float(1 / fr[k]), float(pw[k])
 
 
-def measure(L, star, peak, prepped=None, invert=False, base=None, mirror=None):
+def measure(L, star, peak, prepped=None, invert=False, base=None, mirror=None, mirror_kw=None):
     """Vetting record for one search peak. Missing pieces come back NaN, so the gates say unmeasured.
     `base`: periodic.prep_base() of this light curve (made once per star; same result, faster).
     `mirror`: periodic.prep() output of the same light curve the OTHER way up (for gate G1_mirror, periodic_gates
     v9 on): adds `mirror_sde`, the strength of this peak's period and score in it. Without it, no `mirror_sde`, and
-    G1_mirror says not measured."""
+    G1_mirror says not measured. `mirror_kw`: the search's own pmin / pmax when it was not run with the defaults."""
     t, f, sd, _ = prepped if prepped is not None else periodic.prep(L, invert=invert, star=star, base=base)
     for Pm, t0m, dm in peak.get('masked', []):          # a later-pass peak is vetted with the earlier signals removed
         keep = periodic.mask_transits(t, Pm, t0m, dm)
@@ -177,15 +177,15 @@ def measure(L, star, peak, prepped=None, invert=False, base=None, mirror=None):
     o.update(stats(t2, f2, sd, P, t0, D))
     o['rotP'], o['rotPow'] = rotation(L, mask=(P, t0, D))
     if mirror is not None:
-        o['mirror_sde'] = mirror_sde(mirror, star, peak)
+        o['mirror_sde'] = mirror_sde(mirror, star, peak, **(mirror_kw or {}))
     return o
 
 
-def mirror_sde(mirror, star, peak):
+def mirror_sde(mirror, star, peak, **kw):
     """Strength of the search peak's own period and score ('semi'/'coherent') in the light curve the other way up
     (`mirror` = periodic.prep() output). NaN when it can't be measured (the gate then says not measured)."""
     try:
         t, f, sd, _ = mirror
-        return periodic.mirror_strength(t, f, sd, periodic.ref_duration(star or {}), float(peak['P']), peak.get('mode'))
+        return periodic.mirror_strength(t, f, sd, periodic.ref_duration(star or {}), float(peak['P']), peak.get('mode'), **kw)
     except (KeyError, TypeError, ValueError):
         return float('nan')

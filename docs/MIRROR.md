@@ -105,3 +105,18 @@ reported as such (and parked, like pre-whitening), not tuned.
 0.6.0, one science change, after 0.5.0. New shipped configs (next free `quick_vN` / `full_vN` at build time) point
 at `periodic_gates_v9`; older configs keep v8 and give exactly the older results. v9 is registered only after the
 deep scorecard passes, and is added to Transit Trials' `calibration/` when it moves its pin.
+
+## Addendum, 2 Dec 2026 ~09:00Z: how each graded search is replayed (written before any grade or TTS-0096 result)
+
+Reading the seven searches' scripts showed that three kinds of search are in the grade, each with its own steps. Each
+is replayed with **its own steps**, adding only `G1_mirror` (v9) to the gates it used; the other-way-up light curve is
+made by the same steps, and the mirror strength uses that search's own period range (`vet.measure(mirror_kw=)`).
+
+| Searches | Light curve and periods | Gates | Planted signals |
+| --- | --- | --- | --- |
+| TTS-0078, TTS-0082 (A/F stars), TTS-0092 (subgiants) | the star's own, 0.5-400 d | all periodic gates | planted planets, re-drawn with the search's own seed and draw order and searched again with today's code; v8 vs v9 on the same peak |
+| TTS-0075, TTS-0083, TTS-0086 (eclipsing pairs) | the pair's own eclipses removed first (the search's `s02_search.residual`), 0.3-40 d | the search's subset (G0_stat, G1_depth, G1_snr, G1_single, G1b_consistency, G1_seasons, G1_rot, G1_echo) | planted second pairs, judged "found" by score only, never by gates, in that design: re-scored from their stored scores against the v8 and v9 cutoffs, not re-searched |
+| TTS-0046 (heartbeat stars) | the star's own, 1-40 d; the "real" run looks for brightenings and the upside-down run for dips, as in that search | all periodic gates | planted heartbeats (not planets): reported, v8 vs v9, but **not** part of the "no planted fake lost" rule, which is about planets |
+
+The adopt rule is unchanged otherwise. Peak lists are the stored ones (the searches are not re-run), vetted with today's
+code under both versions, so the v8 column is today's code, not the numbers in the old write-ups.
