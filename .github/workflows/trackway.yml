@@ -1,6 +1,7 @@
 # Trackway, the release benchmark (docs/TRACKWAY.md): the same fixed stars (benchmarks/set_v1.yaml) on two or more
-# DIPLO versions, each on its own GitHub machine at the same time (same runner type), with the science numbers and
-# the seconds each step took. Versions run in parallel so a release run takes about as long as one version.
+# DIPLO versions, with the science numbers and the seconds each step took. The stars are shared between machines
+# (Trackway 4): each machine runs every version on its share, taking turns, so a comparison is always made on the
+# same machine, and a release run takes about as long as one version on one machine.
 # Report only for now (Derek, 1 Dec 2026): it never fails a release over a worse number; it posts the table on the
 # release pull request so Derek sees it before merging. After a few releases, once the normal timing spread is
 # known, a red result will block release candidates.
@@ -27,6 +28,10 @@ on:
         description: 'Keep the results on the trackway-results branch and redraw Strata'
         type: boolean
         default: true
+      machines:
+        description: 'How many machines share the stars (each runs every version on its share)'
+        required: false
+        default: '4'
 
 permissions:
   contents: write          # push to the trackway-results branch only
@@ -42,6 +47,8 @@ jobs:
     outputs:
       runs: ${{ steps.pick.outputs.runs }}
       labels: ${{ steps.pick.outputs.labels }}
+      shards: ${{ steps.pick.outputs.shards }}
+      n: ${{ steps.pick.outputs.n }}
       this: ${{ steps.pick.outputs.this }}
       release_pr: ${{ steps.pick.outputs.release_pr }}
     steps:
@@ -57,6 +64,7 @@ jobs:
         env:
           BEFORE: ${{ inputs.before }}
           INCLUDE_THIS: ${{ inputs.include_this }}
+          MACHINES: ${{ inputs.machines }}
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import os, re, subprocess
@@ -105,16 +113,21 @@ jobs:
               runs.append(dict(label=this, ref=os.environ['GITHUB_SHA']))
           print('runs=' + json.dumps(runs))
           print('labels=' + ' '.join(r['label'] for r in runs))
+          n = max(1, min(8, int(os.environ.get('MACHINES') or 4)))
+          print('n=' + str(n))
+          print('shards=' + json.dumps(list(range(n))))
           PY
           cat "$GITHUB_OUTPUT"
 
   run:
+    # Trackway 4: the stars are split across machines, and each machine runs EVERY version on its share, taking
+    # turns star by star, so both sides of a comparison are always timed on the same machine
     needs: plan
-    name: run ${{ matrix.v.label }}
+    name: machine ${{ matrix.shard }}
     strategy:
       fail-fast: false
       matrix:
-        v: ${{ fromJSON(needs.plan.outputs.runs) }}
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     runs-on: ubuntu-latest
     timeout-minutes: 345
     env:
@@ -122,6 +135,8 @@ jobs:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
     steps:
       - uses: actions/checkout@v4      # the benchmark script and star list from this branch
+        with:
+          fetch-depth: 0               # the release tags, to build each version from
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -135,18 +150,23 @@ jobs:
             ${{ runner.temp }}/lccache-root
           key: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-${{ github.run_id }}-${{ strategy.job-index }}
           restore-keys: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-
-      - uses: actions/checkout@v4      # the DIPLO version to measure
-        with:
-          ref: ${{ matrix.v.ref }}
-          path: src
-      - name: Install DIPLO ${{ matrix.v.label }}
+      - name: Install every DIPLO version in its own environment
+        env:
+          RUNS: ${{ needs.plan.outputs.runs }}
         run: |
-          python -m venv venv
-          venv/bin/pip install -q "./src[leo]"
-          venv/bin/diplo-setup > /dev/null
-      - name: Run Trackway on DIPLO ${{ matrix.v.label }}
+          python -c 'import json, os; [print(r["label"], r["ref"]) for r in json.loads(os.environ["RUNS"])]' > versions.txt
+          args=""
+          while read -r label ref; do
+            git worktree add -q "src/$label" "$ref"
+            python -m venv "venvs/$label"
+            "venvs/$label/bin/pip" install -q "./src/$label[leo]"
+            "venvs/$label/bin/diplo-setup" > /dev/null
+            args="$args --python $label=venvs/$label/bin/python"
+          done < versions.txt
+          echo "ARGS=$args" >> "$GITHUB_ENV"
+      - name: Run Trackway, machine ${{ matrix.shard }} of ${{ needs.plan.outputs.n }}
         timeout-minutes: 330     # leaves time to upload what finished (out/partial) if the run is too slow
-        run: python -u scripts/trackway.py run --python "${{ matrix.v.label }}=venv/bin/python" --out out
+        run: python -u scripts/trackway.py run $ARGS --shard "${{ matrix.shard }}/${{ needs.plan.outputs.n }}" --out out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -175,13 +195,18 @@ jobs:
           LABELS: ${{ needs.plan.outputs.labels }}
         run: |
           mkdir -p out
-          for v in $LABELS; do f=$(ls parts/*/"$v.json" 2>/dev/null | head -1); [ -n "$f" ] && cp "$f" out/; done
+          # each machine's share of the stars -> one result per version (a share that never finished: its stars
+          # are "not measured")
+          for v in $LABELS; do
+            fs=$(ls parts/*/"$v.json" 2>/dev/null || true)
+            [ -n "$fs" ] && python scripts/trackway.py merge $fs --out "out/$v.json"
+          done
           set -- $(for v in $LABELS; do [ -e "out/$v.json" ] && echo "out/$v.json"; done)
           if [ "$#" -ge 2 ]; then
             eval "a=\${$(($# - 1))}"; eval "b=\${$#}"
             python scripts/trackway.py compare "$a" "$b" --markdown > out/compare.md
             echo "" >> out/compare.md
-            echo "_Each version ran on its own GitHub machine of the same type, at the same time; small speed differences can be machine-to-machine spread._" >> out/compare.md
+            echo "_The stars were shared between ${{ needs.plan.outputs.n }} machines; each machine ran every version on its share, taking turns, so both sides of every star were timed on the same machine._" >> out/compare.md
           else
             echo "Fewer than two versions finished: nothing to compare (see the run's artifacts for partial results)." > out/compare.md
           fi

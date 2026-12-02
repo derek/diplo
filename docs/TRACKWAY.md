@@ -19,8 +19,8 @@ If you know Lighthouse CI, it works the same way:
 | Scores (performance, SEO...) | Science numbers: planets found, false alarms let through, planted fakes found |
 | Timings (LCP, TBT...) | Seconds per step: download, search, upside-down search, vetting (checking each search signal), quick tests, each deep test, report |
 | Network throttling | Light curves and catalogue lookups are cached, and the steps that wait on archives (download, Gaia, Kepler, NASA lists) are left out of the speed budgets |
-| Several runs, median | Each version runs on its own GitHub machine of the same type, at the same time; the median time per star is compared |
-| Benchmark index (machine speed) | Each machine times a small fixed task after every star; seconds are adjusted to a reference machine (since Trackway 3) |
+| Several runs, median | The stars are shared between 4 GitHub machines; each machine runs every version on its share, taking turns, so both sides of every star are timed on the same machine; the median change star by star is reported (since Trackway 4) |
+| Benchmark index (machine speed) | Each machine times a small fixed task after every star; Strata adjusts seconds to a reference machine to compare runs made on different days (since Trackway 3) |
 | Budgets in lighthouserc | The budgets below |
 | Comparison with the base branch | Comparison with the previous release |
 
@@ -66,6 +66,7 @@ a newer Lighthouse can score the same page differently, and so can a newer Track
 | 1 | 1 Dec 2026 | First version: benchmark set v1, 6 science numbers, seconds per DIPLO step. |
 | 2 | 1 Dec 2026 | Vetting (checking each search signal, real and upside-down) is timed as its own step. Before, DIPLO counted it inside "search_null" together with the upside-down search, which hid the 0.2.1 speed-up. |
 | 3 | 1 Dec 2026 | Machine-speed index, like Lighthouse's benchmark index. GitHub machines of the same type differed by up to 65% in speed (the search step, identical code in every release, took 331 s on one machine and 549 s on another), more than most speed changes. Each machine now times a small fixed task (about 1.4 s, numpy only, pinned version) before the first star and after every star; the index is the reference time (1.35 s) divided by the median of those times, and every speed number is multiplied by it. |
+| 4 | 2 Dec 2026 | The stars are shared between machines instead of the versions: each of 4 machines runs every version on its share of the stars, taking turns star by star. Trackway 3's run showed GitHub hands out two kinds of machine, and the speed index only narrowed their 40% gap to 14%. Now a release comparison needs no adjusting: every star of both versions ran on the same machine, and the table adds the median change star by star. The index stays for Strata, which compares runs from different days. |
 
 ## The numbers
 
@@ -112,7 +113,8 @@ candidates. Official releases never merge by themselves anyway, so Derek sees th
   `version+gSHA`, which Strata leaves out.
 - **Cost:** derek/diplo is public, so standard GitHub runners cost nothing. Measured on GitHub (1 Dec 2026): a known
   planet with the deep tests takes 200 to 1,000 seconds (pi Men is the slowest), a search-only star about 2 minutes,
-  so one version takes about 1.75 hours. The versions run in parallel, so a release run takes about that long too.
+  so one version takes about 1.75 hours on one machine. The stars are shared between 4 machines (each running every
+  version on its share), so a release run of 2 versions takes about 1 hour, and measuring 4 versions about 2 hours.
   Partial results are saved after every star (`out/partial/`), so a run stopped by the time limit still leaves its
   numbers.
 - **Science releases** (0.3, 0.4, ...) still run the full deep scorecard in Transit Trials as well
@@ -127,6 +129,8 @@ uv venv -p 3.13 old && VIRTUAL_ENV=old uv pip install "diplo[leo]==0.2.0" && old
 uv venv -p 3.13 new && VIRTUAL_ENV=new uv pip install ".[leo]" && new/bin/diplo-setup
 pip install pyyaml packaging
 python3 scripts/trackway.py run --python 0.2.0=old/bin/python --python new=new/bin/python --out out
+# or share the stars between machines: run --shard 0/2 on one and --shard 1/2 on the other, then
+# python3 scripts/trackway.py merge a/0.2.0.json b/0.2.0.json --out out/0.2.0.json (same for each version)
 python3 scripts/trackway.py compare out/0.2.0.json out/new.json --markdown
 python3 scripts/trackway.py strata out/*.json --out STRATA.md
 ```

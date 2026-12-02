@@ -45,7 +45,7 @@ LOOKUP_STEPS = ('download', 'gaia_flags', 'kepler', 'ffi_tce')
 # versioning are 1), results are kept per Trackway version, Strata only puts results of the same Trackway version
 # side by side, and a comparison across versions is flagged. After a bump, past releases are measured again on
 # the new version (docs/TRACKWAY.md).
-TRACKWAY_VERSION = 3
+TRACKWAY_VERSION = 4
 TRACKWAY_CHANGES = {
     1: '1 Dec 2026: first version (benchmark set v1, 6 science numbers, seconds per DIPLO step).',
     2: '1 Dec 2026: checking the search signals ("vetting") is timed as its own step; before, it was counted '
@@ -53,7 +53,15 @@ TRACKWAY_CHANGES = {
     3: '1 Dec 2026: a machine-speed index, like Lighthouse\'s benchmark index: each machine times a small fixed task '
        'after every star, and speeds are adjusted to a reference machine, because GitHub machines differed by up to '
        '65% in speed.',
+    4: '2 Dec 2026: the stars are split across machines instead of the versions: each machine runs every version on '
+       'its share of the stars, taking turns, so every star of every version is timed on the same machine. The speed '
+       'index (Trackway 3) only narrowed a 40% machine gap to 14%; a release comparison now needs no index at all '
+       '(the index stays for Strata, which compares runs made on other days).',
 }
+
+# Trackway 4: how heavy each kind of star is, to share the stars fairly between machines (a known planet runs the
+# deep tests: 200-1,000 s; a search-only star about 2 min)
+JOB_WEIGHT = dict(planet=5, upside_down=1, fake=1)
 
 # The machine-speed index (Trackway 3). CALIBRATION_REFERENCE is how long calibrate() takes on the reference machine
 # (the 4-core cloud machine it was written on, 1 Dec 2026, numpy 2.5.3): fixed for this Trackway version, so every
@@ -90,6 +98,16 @@ def jobs(bench):
     out += [dict(kind='upside_down', tic=t) for t in bench['upside_down']]
     out += [dict(kind='fake', **f) for f in bench['fakes']]
     return out
+
+
+def shard_jobs(js, i, n):
+    """The share of the stars for machine i of n: the heaviest stars are handed out first, each to the machine with
+    the least work so far (the same answer every time), and each share keeps the set's order."""
+    load, owner = [0] * n, {}
+    for k in sorted(range(len(js)), key=lambda k: (-JOB_WEIGHT.get(js[k]['kind'], 1), k)):
+        m = min(range(n), key=lambda m: (load[m], m))
+        owner[k] = m; load[m] += JOB_WEIGHT.get(js[k]['kind'], 1)
+    return [j for k, j in enumerate(js) if owner[k] == i]
 
 
 def _job_id(j):
@@ -298,12 +316,15 @@ def summarize(rows, label, bench_version, calibration=None):
                 when_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), stars=rows)
 
 
-def run_many(pythons, bench_path, out_dir, only=None):
-    """pythons: [(label, python executable)]. Versions take turns star by star; each star in a fresh process."""
+def run_many(pythons, bench_path, out_dir, only=None, shard=None):
+    """pythons: [(label, python executable)]. Versions take turns star by star; each star in a fresh process.
+    shard: (i, n) runs only machine i's share of the stars (Trackway 4); `merge` puts the shares back together."""
     bench = _load_set(bench_path)
     js = jobs(bench)
     if only:
         js = js[:only]
+    if shard:
+        js = shard_jobs(js, *shard)
     os.makedirs(out_dir, exist_ok=True)
     rows = {label: [] for label, _ in pythons}
     # machine speed (Trackway 3): once before the first star, then after every star, so a machine that slows down
@@ -327,23 +348,65 @@ def run_many(pythons, bench_path, out_dir, only=None):
                 row = dict(id=_job_id(job), kind=job['kind'], tic=job['tic'], measured=False, result='not measured',
                            why=f'run failed (exit {p.returncode}): ' + (p.stderr or '')[-300:], seconds={},
                            seconds_total=round(time.time() - t, 2), version=None)
+            row['shard'] = shard[0] if shard else 0
             rows[label].append(row)
             cal[label].append(calibrate())
             # a partial summary after every star, so a run that is stopped (time limit, cancel) still leaves its
             # numbers so far (in partial/, which is never saved to Strata)
             os.makedirs(os.path.join(out_dir, 'partial'), exist_ok=True)
             with open(os.path.join(out_dir, 'partial', f'{label}.json'), 'w') as fh:
-                json.dump(summarize(rows[label], label, bench.get('version'), cal[label]), fh, indent=1)
+                json.dump(_tag(summarize(rows[label], label, bench.get('version'), cal[label]), shard), fh, indent=1)
             print(f"[{i + 1}/{len(js)}] {label:>10} {row['id']:<28} {row['seconds_total']:7.1f} s  {row.get('result')}",
                   flush=True)
     paths = []
     for label, _ in pythons:
-        s = summarize(rows[label], label, bench.get('version'), cal[label])
+        s = _tag(summarize(rows[label], label, bench.get('version'), cal[label]), shard)
         path = os.path.join(out_dir, f'{label}.json')
         with open(path, 'w') as fh:
             json.dump(s, fh, indent=1)
         paths.append(path)
     return paths
+
+
+def _tag(s, shard):
+    """Which run (all its versions ran on the same machines) and which share of the stars this is."""
+    s['run'] = os.environ.get('GITHUB_RUN_ID') or s['when_utc']
+    s['shards'] = shard[1] if shard else 1
+    s['machines'] = [dict(shard=shard[0] if shard else 0, speed_index=s['timing']['speed_index'],
+                          seconds=s['timing']['total_without_lookups'], **s['machine'])]
+    return s
+
+
+def merge(parts):
+    """One version's result from each machine's share of the stars (Trackway 4) -> the whole set's result. Stars
+    come back in the set's order; a star missing from every share is not measured. The speed index of the whole is
+    each machine's index weighted by its seconds, so adjusted seconds stay the sum of each machine's adjusted ones."""
+    parts = sorted(parts, key=lambda p: p['machines'][0]['shard'])
+    first = parts[0]
+    labels = {p['label'] for p in parts}
+    if len(labels) != 1 or len({p['run'] for p in parts}) != 1:
+        raise ValueError(f'merge: parts of different versions or runs ({sorted(labels)})')
+    rows = [r for p in parts for r in p['stars']]
+    try:
+        order = {_job_id(j): k for k, j in enumerate(jobs(_load_set(DEFAULT_SET)))}
+        rows.sort(key=lambda r: order.get(r['id'], len(order)))
+        missing = [i for i in order if i not in {r['id'] for r in rows}] if first.get('benchmark_set') == 1 else []
+    except Exception:
+        missing = []
+    for i in missing:
+        kind = i.split('-')[0]
+        rows.append(dict(id=i, kind=kind, tic=int(i.split('-')[1]), measured=False, result='not measured',
+                         why='its machine did not finish', seconds={}, seconds_total=0.0, version=None))
+    cal = [c for p in parts for c in p['timing'].get('calibration_seconds', [])]
+    s = summarize(rows, first['label'], first.get('benchmark_set'), cal)
+    raw = sum(m['seconds'] for p in parts for m in p['machines'])
+    adj = sum(m['seconds'] * (m['speed_index'] or 0) for p in parts for m in p['machines'])
+    ok = all(m['speed_index'] for p in parts for m in p['machines'])
+    s['timing']['speed_index'] = round(adj / raw, 4) if (raw and ok) else None
+    s['run'], s['shards'] = first['run'], first['shards']
+    s['machines'] = [m for p in parts for m in p['machines']]
+    s['machine'] = first['machine']
+    return s
 
 
 # ---------------------------------------------------------------------------------------------- comparing
@@ -383,7 +446,8 @@ def compare(a, b):
         flags.append(f'not measured: {len(unmeasured)} star run(s) ({", ".join(unmeasured)}); this comparison cannot approve a release')
     ma, sa, ka = adjusted_timing(a)
     mb, sb, kb = adjusted_timing(b)
-    adjusted = bool(ka and kb)
+    same_machines = bool(a.get('run')) and a.get('run') == b.get('run')
+    adjusted = bool(ka and kb) and not same_machines
     if not adjusted:                    # both raw, so the two are measured the same way
         ma, sa, mb, sb = a['timing']['median_star_seconds'], a['timing']['steps'], b['timing']['median_star_seconds'], b['timing']['steps']
     ta, tb = dict(median_star_seconds=ma, steps=sa), dict(median_star_seconds=mb, steps=sb)
@@ -397,6 +461,21 @@ def compare(a, b):
                           after=tb['median_star_seconds'], change=s))
         if s > BUDGET_STAR_SLOWER:
             flags.append(f'speed: median time per star {100 * s:.0f}% slower (budget {100 * BUDGET_STAR_SLOWER:.0f}%)')
+    if same_machines:
+        # every star of both versions ran on the same machine, taking turns: the change star by star is the
+        # fairest single speed number (a few slow stars can't hide what happened to the rest)
+        sa_ = {r['id']: r for r in a['stars'] if r.get('measured')}
+        ch = []
+        for r in b['stars']:
+            x = sa_.get(r['id'])
+            if r.get('measured') and x:
+                bx = x['seconds_total'] - sum(x['seconds'].get(k, 0) for k in LOOKUP_STEPS)
+                by = r['seconds_total'] - sum(r['seconds'].get(k, 0) for k in LOOKUP_STEPS)
+                if bx > 0:
+                    ch.append(by / bx - 1)
+        if ch:
+            trows.append(dict(step='change star by star, same machine (median)', before=None, after=None,
+                              change=statistics.median(ch)))
     for step in sorted(set(ta['steps']) | set(tb['steps']), key=lambda k: -max(ta['steps'].get(k, 0), tb['steps'].get(k, 0))):
         x, y = ta['steps'].get(step, 0.0), tb['steps'].get(step, 0.0)
         s = slower(x, y)
@@ -404,7 +483,8 @@ def compare(a, b):
         if step not in LOOKUP_STEPS and max(x, y) >= BUDGET_MIN_SECONDS and s > BUDGET_STEP_SLOWER:
             flags.append(f'speed: step "{step}" {100 * s:.0f}% slower in total (budget {100 * BUDGET_STEP_SLOWER:.0f}%)')
     return dict(before=a['label'], after=b['label'], trackway=(ta_, tb_), metrics=rows, timing=trows,
-                changed_stars=changed, flags=flags, speed_index=(ka, kb), adjusted=adjusted)
+                changed_stars=changed, flags=flags, speed_index=(ka, kb), adjusted=adjusted,
+                same_machines=same_machines)
 
 
 def markdown(c):
@@ -417,7 +497,10 @@ def markdown(c):
         of = f" of {r['out_of']}" if r['out_of'] else ''
         lines.append(f"| {r['words']} | {r['before']}{of} | {r['after']}{of} | {mark[r['change']]} |")
     ka, kb = c.get('speed_index', (None, None))
-    if c.get('adjusted'):
+    if c.get('same_machines'):
+        lines += ['', 'Both versions ran in the same run, every star of both on the same machine, taking turns: '
+                  'seconds as measured, no adjusting needed.']
+    elif c.get('adjusted'):
         lines += ['', f'Machine-speed index: {ka:.2f} ({c["before"]}) and {kb:.2f} ({c["after"]}); 1.00 is the reference '
                   'machine. The seconds below are adjusted to the reference machine.']
     else:
@@ -425,6 +508,9 @@ def markdown(c):
                   'the machines.']
     lines += ['', '| Seconds (all stars) | ' + c['before'] + ' | ' + c['after'] + ' | change |', '|---|---:|---:|---:|']
     for r in c['timing']:
+        if r['before'] is None:
+            lines.append(f"| {r['step']} | | | {100 * r['change']:+.0f}% |")
+            continue
         ch = f"{100 * r['change']:+.0f}%" if r['before'] else ''
         lines.append(f"| {r['step']} | {r['before']:.0f} | {r['after']:.0f} | {ch} |")
     lines += ['', f"Stars whose results changed: {len(c['changed_stars'])}"
@@ -670,6 +756,9 @@ def main(argv=None):
     r.add_argument('--python', action='append', required=True, metavar='LABEL=PYTHON')
     r.add_argument('--set', default=DEFAULT_SET); r.add_argument('--out', required=True)
     r.add_argument('--only', type=int, help='only the first N stars (a smoke test, never a result)')
+    r.add_argument('--shard', help='I/N: only machine I of N\'s share of the stars (0-based; join them with merge)')
+    g = sub.add_parser('merge', help='join one version\'s results from each machine into one result file')
+    g.add_argument('parts', nargs='+'); g.add_argument('--out', required=True)
     c = sub.add_parser('compare', help='before/after table of two result files')
     c.add_argument('before'); c.add_argument('after'); c.add_argument('--markdown', action='store_true')
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
@@ -683,8 +772,14 @@ def main(argv=None):
             json.dump(row, fh)
     elif a.cmd == 'run':
         pys = [tuple(x.split('=', 1)) for x in a.python]
-        for p in run_many(pys, a.set, a.out, a.only):
+        shard = tuple(int(x) for x in a.shard.split('/')) if a.shard else None
+        for p in run_many(pys, a.set, a.out, a.only, shard):
             print('wrote', p)
+    elif a.cmd == 'merge':
+        res = merge([json.load(open(p)) for p in a.parts])
+        with open(a.out, 'w') as fh:
+            json.dump(res, fh, indent=1)
+        print('wrote', a.out)
     elif a.cmd == 'compare':
         res = compare(json.load(open(a.before)), json.load(open(a.after)))
         print(markdown(res) if a.markdown else json.dumps(res, indent=1))
