@@ -16,6 +16,14 @@ Outcome (deep_tests_v6 lists it under record_only_tests, so it is shown and neve
   pass        both directions see the dip (S/N >= min_snr) at a depth within depth_ratio of the fitted half;
   fail        a direction where the dip should have been plain (expected S/N >= expect_snr) shows nothing (S/N < absent_snr);
   unmeasured  anything else: too few dips to hold any back, too little data, or a weak signal that could go either way.
+
+Timing guard (deep_tests_v9 on, a `timing:` block under holdout; docs/HOLDOUT.md). A period fitted on one short half
+can be a little off, and carried across a long gap it puts the predicted dips beside the real ones, so the check
+looked at empty light curve and called a real dip "missing" (15% of 135 settled TOIs, Transit Trials TTS-0056).
+With the block on, each direction also estimates how well the kept half pins down the timing where the held-out dips
+should fall. If that is not good enough (one standard error more than max_sigma_frac of the dip's length), the
+direction may not call the dip missing: it is not measured instead. Passes are worked out exactly as before, so the
+guard can only turn a "missing" into "not measured", never anything into a pass.
 """
 import numpy as np
 
@@ -36,6 +44,33 @@ def _depth_at(t, f, P, t0, dur):
     ep = np.round((t - t0) / P)
     m = np.abs(t - t0 - ep * P) < dur / 2
     return (float(1 - np.mean(f[m])), int(m.sum()), int(len(np.unique(ep[m])))) if m.sum() else (np.nan, 0, 0)
+
+
+def timing_sigma(tf, ff, sd, P0, dur0, P1, t01, dur1, snr1, th, red=None):
+    """How far off (days, one standard error) the predicted dip times can be in the held-out half (th).
+
+    Kept-half dips at epochs e_i (cycles counted from t01), N of them, with total S/N snr1 (the fit's own, white
+    noise) divided by the kept half's red-noise factor. Each dip's time is taken to be known to dur / (2 x S/N per
+    dip): the timing precision of a dip whose way in and way out each last half its length (Carter et al. 2008,
+    eq. 19 with ingress = duration / 2), the most V-shaped and so the least precise case, never tuned. A straight-
+    line fit through the N times gives the period's and the middle time's errors; the fit's search grids (vet.refine:
+    period step 0.2 dur0 P / span, time step 0.5 dur0 / 20) add their rounding error (step / sqrt 12). The worst
+    held-out dip is returned. None when it cannot be estimated (fewer than two kept dips, no S/N or red-noise factor)."""
+    ek = _epochs(tf, P1, t01, dur1)
+    eh = _epochs(th, P1, t01, dur1)
+    if len(ek) < 2 or not len(eh) or not np.isfinite(snr1) or snr1 <= 0:
+        return None
+    beta = _vet._beta(tf, ff, sd, dur1) if red is None else red
+    if not np.isfinite(beta):
+        return None
+    q = snr1 / max(beta, 1.0)
+    s1 = np.sqrt(len(ek)) * dur1 / (2 * q)                       # one dip's time, one standard error
+    em = float(np.mean(ek))
+    S = float(np.sum((ek - em) ** 2))
+    span = float(tf.max() - tf.min())
+    sP = np.sqrt(s1 ** 2 / S + (0.2 * dur0 * P1 / span) ** 2 / 12)
+    sT = np.sqrt(s1 ** 2 / len(ek) + (0.5 * dur0 / 20) ** 2 / 12)
+    return float(np.max(np.sqrt(sT ** 2 + ((eh - em) * sP) ** 2)))
 
 
 def _one_way(tf, ff, th, fh, sd, V, cfg):
@@ -60,9 +95,15 @@ def _one_way(tf, ff, th, fh, sd, V, cfg):
     nulls = np.array(nulls)
     sig = float(1.4826 * np.median(np.abs(nulls - np.median(nulls))))
     sig = max(sig, sd / np.sqrt(max(npts, 1)))               # never smaller than white noise
-    return dict(ok=True, P_fit=float(P1), t0_fit=float(t01), depth_fit=float(dep1), depth_heldout=float(dep2),
-                snr_heldout=float(dep2 / sig), snr_expected=float(dep1 / sig), n_transits=int(ntr),
-                ratio=float(dep2 / dep1), n_null=int(len(nulls)))
+    out = dict(ok=True, P_fit=float(P1), t0_fit=float(t01), depth_fit=float(dep1), depth_heldout=float(dep2),
+               snr_heldout=float(dep2 / sig), snr_expected=float(dep1 / sig), n_transits=int(ntr),
+               ratio=float(dep2 / dep1), n_null=int(len(nulls)))
+    if 'timing' in cfg:                                      # deep_tests_v9 on: may this direction call the dip missing?
+        st = timing_sigma(tf, ff, sd, P0, dur0, P1, t01, dur1, snr1, th)
+        lim = cfg['timing']['max_sigma_frac'] * dur1
+        out.update(timing_sigma_h=None if st is None else round(st * 24, 3), timing_limit_h=round(lim * 24, 3),
+                   timing_ok=bool(st is not None and st <= lim))
+    return out
 
 
 def run(t, f, sd, V, cfg):
@@ -85,11 +126,21 @@ def run(t, f, sd, V, cfg):
     ways = [w for w in (fwd, bwd) if w.get('ok')]
     lo, hi = cfg['depth_ratio']
     absent = [w for w in ways if w['snr_expected'] >= cfg['expect_snr'] and w['snr_heldout'] < cfg['absent_snr']]
+    loose = [w for w in absent if not w.get('timing_ok', True)]    # timing guard (deep_tests_v9): can't tell missing from misplaced
+    absent = [w for w in absent if w.get('timing_ok', True)]
     if absent:
         w = absent[0]
         return Check(TEST, FAIL, round(w['snr_heldout'], 2), cut,
                      f"the dip is missing from held-out data: expected at S/N {w['snr_expected']:.1f} over "
                      f"{w['n_transits']} predicted dips, measured {w['snr_heldout']:.1f}", extra=det), det
+    if loose:
+        w = loose[0]
+        how = ('could not be estimated' if w['timing_sigma_h'] is None else
+               f"is uncertain by {w['timing_sigma_h']:.2f} h (one standard error)")
+        return Check(TEST, UNMEASURED, round(w['snr_heldout'], 2), cut,
+                     f"not measured: nothing seen where the dips were predicted (S/N {w['snr_heldout']:.1f}), but the timing "
+                     f"fitted on the other half {how} where they fall, more than {w['timing_limit_h']:.2f} h, so they may "
+                     f"just be beside the prediction", extra=det), det
     if len(ways) < 2:
         why = next((w.get('why') for w in (fwd, bwd) if not w.get('ok')), 'not measurable')
         return Check(TEST, UNMEASURED, None, cut, f'not measured: {why}', extra=det), det
