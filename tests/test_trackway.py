@@ -229,3 +229,40 @@ def test_calibration_runs():
     pytest.importorskip('numpy')
     t = tw.calibrate()
     assert t and 0.05 < t < 30
+
+
+def test_stars_are_shared_fairly_and_completely():
+    js = tw.jobs(tw._load_set(tw.DEFAULT_SET))
+    shares = [tw.shard_jobs(js, i, 4) for i in range(4)]
+    ids = [tw._job_id(j) for s in shares for j in s]
+    assert sorted(ids) == sorted(tw._job_id(j) for j in js)          # every star exactly once
+    loads = [sum(tw.JOB_WEIGHT[j['kind']] for j in s) for s in shares]
+    assert max(loads) - min(loads) <= tw.JOB_WEIGHT['planet'] // 2     # no machine gets a much bigger share
+    assert shares == [tw.shard_jobs(js, i, 4) for i in range(4)]       # the same answer every time
+
+
+def _part(label, rows, shard, k, run='r1'):
+    s = tw.summarize(rows, label, 1, calibration=[tw.CALIBRATION_REFERENCE / k])
+    return tw._tag(s, (shard, 2)) | dict(run=run)
+
+
+def test_merge_joins_each_machines_share():
+    rows = base_rows()
+    a, b = _part('0.2.0', rows[:2], 0, 1.0), _part('0.2.0', rows[2:], 1, 0.5)
+    m = tw.merge([b, a])
+    assert [r['id'] for r in m['stars']][:2] == ['planet-1', 'planet-2'] and m['metrics'] == tw.summarize(rows, 'x', 1)['metrics']
+    sa, sb = a['timing']['total_without_lookups'], b['timing']['total_without_lookups']
+    assert m['timing']['speed_index'] == round((sa * 1.0 + sb * 0.5) / (sa + sb), 4)
+    with pytest.raises(ValueError):
+        tw.merge([a, _part('0.2.1', rows[2:], 1, 1.0)])
+
+
+def test_same_run_compares_as_measured_and_star_by_star():
+    a = tw._tag(tw.summarize(base_rows(10.0), 'a', 1, calibration=[tw.CALIBRATION_REFERENCE]), (0, 1)) | dict(run='r1')
+    b = tw._tag(tw.summarize(base_rows(20.0), 'b', 1, calibration=[tw.CALIBRATION_REFERENCE * 2]), (0, 1)) | dict(run='r1')
+    c = tw.compare(a, b)
+    assert c['same_machines'] and not c['adjusted']
+    assert any('median time per star' in f for f in c['flags'])       # really slower: the index is not used
+    star = [r for r in c['timing'] if r['step'].startswith('change star by star')][0]
+    assert abs(star['change'] - (21.0 / 11.0 - 1)) < 1e-9             # each star 11 s -> 21 s (download left out)
+    assert 'same machine' in tw.markdown(c)
