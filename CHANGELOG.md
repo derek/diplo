@@ -6,6 +6,13 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.4.0-rc2](https://github.com/derek/diplo/compare/v0.4.0-rc1...v0.4.0-rc2) (2026-12-02)
+
+
+### Fixed
+
+* read gzipped index parts; optional gzipped merge of the shared index ([#40](https://github.com/derek/diplo/issues/40)) ([be1f724](https://github.com/derek/diplo/commit/be1f72461ed9286849fb62cf6a56ebce6afba82f))
+
 ## [0.4.0-rc1](https://github.com/derek/diplo/compare/v0.3.0...v0.4.0-rc1) (2026-12-02)
 
 
