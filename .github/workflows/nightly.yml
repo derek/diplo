@@ -14,6 +14,9 @@ permissions:
   contents: write              # tests.yml's auto-release job asks for these; it is skipped on main
   pull-requests: write
   actions: write
+  statuses: write              # tests.yml's two "release checks" status jobs ask for this. Without it GitHub refused to
+                               # start every nightly run from 1 Dec 2026 (startup_failure), so no archive answers were
+                               # saved for release checks. Keep this list a superset of every permissions block in tests.yml.
 
 jobs:
   slow-checks:
