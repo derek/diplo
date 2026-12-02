@@ -8,7 +8,7 @@ authors:
 repository-code: "https://github.com/derek/diplo"
 url: "https://derek.io/transit-trials/"
 license: MIT
-version: 0.4.0 # x-release-please-version
+version: 0.5.0-rc1 # x-release-please-version
 date-released: "2026-11-29"
 keywords:
   - TESS
