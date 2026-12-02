@@ -483,6 +483,70 @@ def _spectra(t, f, sd, D0, pmin, pmax):
     return out
 
 
+def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX):
+    """Search strength (SDE) of one score `mode` ('semi' or 'coherent') at period P0, for the light curve (t, f, sd)
+    as prepared by prep(). Used by the mirror test (gate G1_mirror, periodic_gates v9): (t, f, sd) is then the
+    OTHER way up from the signal being judged. A smooth wave (pulsation, a turning spot) is about as strong both
+    ways up; a dip is not.
+
+    Same trial periods and the same arithmetic as _spectra and sde, but the box search is run only over the
+    window of trial periods that sde() uses to judge the point at P0 (its running-median window), so the value
+    equals the full spectrum's SDE there without searching every period. Near either end of the period range the
+    full spectrum is computed instead (sde pads the ends). Returns the highest strength within `steps` trial
+    periods either side of P0, or NaN when it can't be measured (no such score for this light curve, P0 outside
+    its periods, too few trial periods)."""
+    y = 1.0 - f
+    DB0 = D0 / 6.0
+    pmax = max_period(t, pmax)
+    if mode == 'semi':
+        idx = [i for i in seasons(t) if len(i) > 200]
+        if not idx:
+            return math.nan
+        Bs = max(t[i[-1]] - t[i[0]] for i in idx)
+        P = grid(max(Bs, 27.0), D0, pmin, min(pmax, SEMI_PMAX))
+    elif mode == 'coherent':
+        Pc = coherent_pmin(t, pmin)
+        if not (Pc < pmax and len(seasons(t)) > 1):
+            return math.nan
+        idx = None
+        P = grid(t[-1] - t[0], D0, Pc, pmax)
+    else:
+        return math.nan
+    n = len(P)
+    if n < 200 or not (P[0] <= P0 <= P[-1]):
+        return math.nan
+    j = int(np.argmin(np.abs(P - P0)))
+    w = int(min(2001, max(51, 0.02 * n))) | 1        # sde()'s window (frac 0.02, wmax 2001), kept in step with it
+    h = w // 2
+    lo, hi = j - steps - 2 * h, j + steps + 2 * h + 1
+    if lo < 0 or hi > n:                             # near an end: the full spectrum, as the search has it
+        lo, hi = 0, n
+    Pw = P[lo:hi]
+
+    def power(Pg):
+        if idx is None:
+            return _bls(t, y, Pg, KD, DB0, t[0])[0] / sd ** 2
+        tot = np.zeros(len(Pg))
+        for i in idx:
+            tot += _bls(t[i], y[i], Pg, KD, DB0, t[0])[0] / sd ** 2
+        return tot
+
+    pw = power(Pw)
+    if lo == 0 and hi == n:
+        z = sde(pw)
+    else:                                            # the running median/MAD at the middle points need only the window
+        m = median_filter(pw, size=w, mode='nearest')
+        r = pw - m
+        s = 1.4826 * median_filter(np.abs(r), size=w, mode='nearest')
+        # sde() floors the scale at half the median scale over the WHOLE spectrum; that needs the whole spectrum,
+        # so it is approximated by the window's own (the floor only matters on a locally flat spectrum)
+        floor = 0.5 * np.median(s[s > 0]) if (s > 0).any() else 1.0
+        z = np.nan_to_num(r / np.maximum(s, floor))
+    k = j - lo
+    a, b = max(k - steps, 0), min(k + steps + 1, len(z))
+    return float(np.max(z[a:b])) if b > a else math.nan
+
+
 def _is_harmonic(P, Q, tol=0.002):
     return any(abs(P / (Q * h) - 1) < tol for h in HARMONICS)
 

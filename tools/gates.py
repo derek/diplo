@@ -168,6 +168,14 @@ def evaluate(V, star, tce_periods, known_periods, cal, disabled=()):
                 out.append((gid, 'fail' if hit else 'pass', round(P / rp, 5),
                             f"P not n x or 1/n x spin (n {g['multiples'][0]}-{g['multiples'][1]}, "
                             f"1/n {g['fractions'][0]}-{g['fractions'][1]}) within {g['tolerance']} with power>{g['min_power']}"))
+        elif gid == 'G1_mirror':                  # v9: a smooth wave is about as strong the other way up; a dip is not
+            ms, sd_ = _num(V.get('mirror_sde')), _num(V.get('sde'))
+            cut = f"other way up < {g['floor']} or < {g['ratio']} x own strength"
+            if not (_ok(ms) and _ok(sd_)):
+                out.append((gid, 'unmeasured', ms, cut))
+            else:
+                wave = ms >= g['floor'] and ms >= g['ratio'] * sd_
+                out.append((gid, 'fail' if wave else 'pass', ms, cut))
         elif gid == 'G1_oot' and 'rel_cut' in g:  # v7: flatness, with a way through for a dip that dwarfs the leftovers
             c2, cr, snr = _num(V.get('oot_chi2')), _num(V.get('oot_chi2_red')), _num(V.get('snr'))
             if not _ok(c2):
