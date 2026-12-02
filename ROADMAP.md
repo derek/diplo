@@ -27,9 +27,11 @@ reviewed 2 Dec 2026). Derek decides the order.
   would bring it onto the plan. It is scheduled when it shows up a second time, or sooner if it clearly costs
   real planets. Nothing is tuned to one star.
 
-Release candidates (x.y.z-rcN) release themselves when their checks pass. Every official version is tested on
-Derek's Mac ([docs/RELEASE_TEST.md](docs/RELEASE_TEST.md)) and merged by Derek. Every release pull request runs
-Trackway, the release benchmark ([docs/TRACKWAY.md](docs/TRACKWAY.md)); report only for now.
+Every 0.x version, release candidate or official, releases itself when its checks pass (release bot, since 2 Dec
+2026: [docs/RELEASING.md](docs/RELEASING.md)). An official version also needs the deep scorecard with nothing
+worse and a passing nightly run on its release candidate. 1.0 is tested on Derek's Mac
+([docs/RELEASE_TEST.md](docs/RELEASE_TEST.md)) and merged by Derek. Every release pull request runs Trackway, the
+release benchmark ([docs/TRACKWAY.md](docs/TRACKWAY.md)); report only for now.
 
 ## Released
 

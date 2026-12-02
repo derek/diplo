@@ -26,13 +26,13 @@ Blind tests with sealed answer keys, the verdicts table and the website stay in 
 
 Version numbers (Derek, 29 Nov 2026): release candidates 0.1.0-rcN until DIPLO matches the Transit Trials
 toolkit; then **0.1.0**, the first non-RC version and the one Transit Trials switches to (merged by Derek after
-testing on his Mac, like every non-RC release); then 0.2, 0.3, ... as new commands land; **1.0** only after
-professional review.
+testing on his Mac); then 0.2, 0.3, ... as new commands land; **1.0** only after professional review.
 
 What each release will hold: [ROADMAP.md](../ROADMAP.md).
 
-Release candidates release themselves once every automatic check passes. An official version (1.0 and every
-later one) is merged by Derek only, after these:
+Since 2 Dec 2026 every 0.x version releases itself when its checks pass, through the release bot
+([RELEASING.md](RELEASING.md)). An official 0.x version also needs the deep scorecard and a passing nightly run on
+its release candidate. **1.0 and every later version are merged by Derek only**, after these:
 
 - The full automatic checks pass on its release pull request (installs on Linux, Intel Mac and Apple-silicon
   Mac; the ruled-out star; Ember with all 20 TRICERATOPS runs; the ten known answers in

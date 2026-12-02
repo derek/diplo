@@ -1,0 +1,122 @@
+# The deep scorecard: the "budget" every change that could move a result must stay inside (docs/RELEASING.md).
+# Transit Trials' own scorecard (tools/scorecard.py --deep: known planets kept, planted fakes found, false alarms on
+# upside-down light curves, the settled-TOI answer key) run with DIPLO installed from this commit, against Transit
+# Trials' baseline. Any number worse, or anything not measured (an archive down), and the "deep scorecard" status
+# is red: the release bot (scripts/release_bot.py) does not merge, and Derek decides.
+#
+# Started by the release bot, once per commit: on a pull request that touches tools/, calibration/ or
+# pyproject.toml after its tests passed, and on an official release pull request (that run is the version's record,
+# which Transit Trials' pin bump copies into its scorecards/ folder instead of running it again).
+# About 3 hours on GitHub's 4-core runner; free on a public repository.
+name: deep scorecard
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: scorecard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scorecard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      LCCACHE_DIR: /nonexistent
+      MPLBACKEND: Agg
+      NUMBA_NUM_THREADS: '1'
+      TT_MODEL: human-ci
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Show it running on the commit
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state=pending -f context="deep scorecard" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f description="Transit Trials deep scorecard against this commit: running (about 3 hours)"
+      - uses: actions/checkout@v4
+        with:
+          path: diplo-src
+      - uses: actions/checkout@v4
+        with:
+          repository: derek/transit-trials
+          path: tt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install Transit Trials' pinned dependencies, then DIPLO from this commit
+        working-directory: tt
+        run: |
+          echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache" >> "$GITHUB_ENV"
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps ../diplo-src
+          diplo-setup
+          # cutoff files this commit has and Transit Trials does not yet (new science), as a pin bump would add them
+          new=""
+          for f in ../diplo-src/calibration/*.yaml; do
+            b=$(basename "$f"); [ -e "calibration/$b" ] || { cp "$f" calibration/; new="$new $b"; }
+          done
+          echo "New cutoff files:${new:- none}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "NEW_CAL=$new" >> "$GITHUB_ENV"
+          echo "TT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          python3 -c "import transit; print('DIPLO', transit.__version__, transit.__file__)"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/lccache
+          key: lccache-deep-scorecard-${{ github.run_id }}
+          restore-keys: lccache-deep-scorecard-
+      - name: Deep scorecard (one retry if an archive was down)
+        id: sc
+        working-directory: tt
+        run: |
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/resume"
+          run() { python3 -u tools/scorecard.py --deep --markdown --resume-dir "$RUNNER_TEMP/resume" \
+                    --out "$RUNNER_TEMP/out/scorecard.json" > "$RUNNER_TEMP/out/table.md"; }
+          if run; then rc=0; else rc=$?; fi
+          cat "$RUNNER_TEMP/out/table.md"
+          if [ $rc -ne 0 ] && grep -q UNMEASURED "$RUNNER_TEMP/out/table.md"; then
+            echo "Some runs could not be measured; trying those again in 10 minutes (finished runs are kept)"
+            sleep 600
+            if run; then rc=0; else rc=$?; fi
+            cat "$RUNNER_TEMP/out/table.md"
+          fi
+          cat "$RUNNER_TEMP/out/table.md" >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<PY
+          import json, os
+          json.dump(dict(diplo_sha='${{ github.sha }}', diplo_ref='${{ github.ref_name }}', tt_sha=os.environ['TT_SHA'],
+                         new_cutoff_files=os.environ['NEW_CAL'].split(), run_id='${{ github.run_id }}',
+                         run_url='${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+                         passed=$rc == 0), open(os.path.join(os.environ['RUNNER_TEMP'], 'out', 'meta.json'), 'w'), indent=1)
+          PY
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-scorecard
+          path: ${{ runner.temp }}/out
+          retention-days: 90
+      - name: Status and pull request comment
+        if: always()
+        env:
+          OUTCOME: ${{ steps.sc.outcome }}
+        run: |
+          if [ "$OUTCOME" = "success" ]; then state=success; text="nothing worse than the Transit Trials baseline"
+          else state=failure; text="a number is worse, or could not be measured: open the run"; fi
+          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state="$state" -f context="deep scorecard" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f description="$text"
+          n=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:${{ github.ref_name }}" --jq '.[0].number // empty')
+          if [ -n "$n" ] && [ -s "$RUNNER_TEMP/out/table.md" ]; then
+            { echo "**Deep scorecard: $text** ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}), commit ${GITHUB_SHA::7}, Transit Trials ${TT_SHA::7}, new cutoff files:${NEW_CAL:- none})"
+              echo; cat "$RUNNER_TEMP/out/table.md"; echo; echo "---"; echo "_Posted by the release bot's deep scorecard (docs/RELEASING.md)_"
+            } > comment.md
+            gh api "repos/${{ github.repository }}/issues/$n/comments" -F body=@comment.md > /dev/null
+          fi
+      - name: Wake the release bot
+        if: always()
+        run: gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main || true

@@ -101,7 +101,8 @@ stay separate.
 
 Derek decided on 1 Dec 2026 to start with Trackway as report only: for the first few releases it only reports, so
 we learn how much timings normally vary between GitHub machines. After that, a red result will block release
-candidates. Official releases never merge by themselves anyway, so Derek sees the table first.
+candidates. Until then it does not hold any release: since 2 Dec 2026, official 0.x releases merge by themselves
+too ([RELEASING.md](RELEASING.md)), so the table is posted on the release pull request for the record.
 
 ## When it runs and what it costs
 
