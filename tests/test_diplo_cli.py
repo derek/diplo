@@ -53,6 +53,8 @@ def test_already_known_is_information_not_a_rule_out():
 def test_command_line_takes_tic_in_either_form(monkeypatch):
     seen = {}
     monkeypatch.setattr(cli, 'run', lambda tic, period, out, quick, **kw: seen.update(tic=tic, period=period) or dict(result='x'))
+    from transit import selftest                       # this test is about reading the TIC, not about this computer's setup
+    monkeypatch.setattr(selftest, 'preflight', lambda cfg: [])
     cli.main(['TIC', '402710280', '--period', '36.34'])
     assert seen == dict(tic=402710280, period=36.34)
     cli.main(['402710280'])

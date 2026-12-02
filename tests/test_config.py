@@ -24,10 +24,13 @@ def test_shipped_configs_quick_and_full():
     q, f = config.load('quick'), config.load('full')
     assert q.steps == ('search', 'quick_tests', 'deep_tests') and not q.triceratops
     assert f.steps == ('search', 'quick_tests', 'deep_tests', 'triceratops') and f.triceratops
-    assert f.parent.label() == 'quick@2'                          # full extends quick at an exact version
-    assert q.cutoff_files == f.cutoff_files == {'periodic': 'periodic_gates_v8.yaml', 'deep': 'deep_tests_v8.yaml'}
+    assert f.parent.label() == 'quick@3'                          # full extends quick at an exact version
+    assert q.cutoff_files == f.cutoff_files == {'periodic': 'periodic_gates_v8.yaml', 'deep': 'deep_tests_v9.yaml'}
     assert (q.cutoff_files['deep'], q.periodic_cutoffs) == (cli.DEEP, cli.PERIODIC_GATES)
     # the 0.2 configs stay shipped, unchanged, so an older result can be reproduced exactly
+    q2, f2 = config.load('quick@2'), config.load('full@2')
+    assert f2.parent.label() == 'quick@2'
+    assert q2.cutoff_files == f2.cutoff_files == {'periodic': 'periodic_gates_v8.yaml', 'deep': 'deep_tests_v8.yaml'}
     q1, f1 = config.load('quick@1'), config.load('full@1')
     assert f1.parent.label() == 'quick@1'
     assert q1.cutoff_files == f1.cutoff_files == {'periodic': 'periodic_gates_v7.yaml', 'deep': 'deep_tests_v8.yaml'}
@@ -38,8 +41,8 @@ def test_shipped_configs_quick_and_full():
 
 def test_the_record_says_which_config_made_a_result():
     r = config.load('full').record()
-    assert (r['name'], r['version'], r['extends'], r['shipped']) == ('full', 2, 'quick@2', True)
-    assert len(r['sha256']) == 64 and r['files'] == ['shipped: full_v2.yaml', 'shipped: quick_v2.yaml']
+    assert (r['name'], r['version'], r['extends'], r['shipped']) == ('full', 3, 'quick@3', True)
+    assert len(r['sha256']) == 64 and r['files'] == ['shipped: full_v3.yaml', 'shipped: quick_v3.yaml']
 
 
 def test_your_own_config_with_rules(tmp_path):

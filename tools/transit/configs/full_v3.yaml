@@ -1,0 +1,9 @@
+# DIPLO's full run: everything in quick, plus TRICERATOPS's false-positive score (up to an hour per star).
+# Version 3 (DIPLO 0.4): extends quick@3 (deep_tests_v9).
+# Frozen: never edit a released config. A change is a new file, full_v4.yaml. Format: docs/CONFIG.md.
+format: 1
+name: full
+version: 3
+extends: quick@3
+description: Every test, including TRICERATOPS. Up to an hour per star.
+steps: [search, quick_tests, deep_tests, triceratops]

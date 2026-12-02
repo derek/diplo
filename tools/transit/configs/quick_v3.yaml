@@ -1,0 +1,13 @@
+# DIPLO's quick run: the search, the quick tests and the deep tests, without TRICERATOPS (minutes, not an hour).
+# Version 3 (DIPLO 0.4): the held-out check calls a dip missing only when it knows where the dips fall (deep_tests_v9).
+# Frozen: never edit a released config. A change is a new file, quick_v4.yaml. Format: docs/CONFIG.md.
+format: 1
+name: quick
+version: 3
+description: Search, quick tests and deep tests; no TRICERATOPS. A few minutes per star.
+steps: [search, quick_tests, deep_tests]
+cutoffs:
+  periodic: periodic_gates_v8
+  deep: deep_tests_v9
+rules: none
+reporters: [plain-english, json]
