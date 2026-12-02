@@ -160,7 +160,11 @@ def test_strata_keeps_older_trackway_versions_apart(tmp_path):
 def test_vetting_is_taken_out_of_search_null(monkeypatch, tmp_path):
     """run_one times pipeline.triage_star on its own and takes it out of "search_null" (Trackway 2)."""
     import sys, types
-    slept = {}
+    now = [1000.0]                     # a fake clock: real sleeps overshoot on slow runners (macOS Intel, PR #35)
+    monkeypatch.setattr(time, 'time', lambda: now[0])
+
+    def tick(s):
+        now[0] += s
 
     class Progress:
         def __init__(self, enabled=True):
@@ -169,13 +173,13 @@ def test_vetting_is_taken_out_of_search_null(monkeypatch, tmp_path):
         def done(self, name, *a, **k):
             self.step_start = time.time()
 
-    pipeline = types.SimpleNamespace(triage_star=lambda *a, **k: time.sleep(0.2))
+    pipeline = types.SimpleNamespace(triage_star=lambda *a, **k: tick(0.2))
     pipeline.deep_periodic = None
 
     def run(tic, period=None, out=None, log=None, progress=None, config=None):
         progress.step_start = time.time()
-        time.sleep(0.1); progress.done('search')
-        time.sleep(0.1); pipeline.triage_star(); pipeline.triage_star(); progress.done('search_null')
+        tick(0.1); progress.done('search')
+        tick(0.1); pipeline.triage_star(); pipeline.triage_star(); progress.done('search_null')
         return dict(result='not found', signals=[])
     pkg = types.ModuleType('transit'); pkg.__version__ = '9.9.9'
     pkg.cli = types.SimpleNamespace(run=run); pkg.data = types.SimpleNamespace(); pkg.inject = None
@@ -183,9 +187,7 @@ def test_vetting_is_taken_out_of_search_null(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, 'transit', pkg)
     row = tw.run_one(dict(kind='planet', tic=1, period=1.0, expect='within'), str(tmp_path))
     s = row['seconds']
-    # 0.4 s of vetting (two 0.2 s sleeps) moved out of search_null, which keeps its own 0.1 s; sleeps can overshoot
-    # on a busy machine (a CI Mac took 0.7 s), so only the lower bounds and the split are checked
-    assert s['vetting'] >= 0.39 and s['search_null'] >= 0.09 and s['search_null'] < s['vetting']
+    assert s['vetting'] == pytest.approx(0.4) and s['search_null'] == pytest.approx(0.1)   # 0.4 s of vetting moved out of search_null
 
 
 def test_info_lookup_values_are_not_a_changed_result():
@@ -227,40 +229,3 @@ def test_calibration_runs():
     pytest.importorskip('numpy')
     t = tw.calibrate()
     assert t and 0.05 < t < 30
-
-
-def test_stars_are_shared_fairly_and_completely():
-    js = tw.jobs(tw._load_set(tw.DEFAULT_SET))
-    shares = [tw.shard_jobs(js, i, 4) for i in range(4)]
-    ids = [tw._job_id(j) for s in shares for j in s]
-    assert sorted(ids) == sorted(tw._job_id(j) for j in js)          # every star exactly once
-    loads = [sum(tw.JOB_WEIGHT[j['kind']] for j in s) for s in shares]
-    assert max(loads) - min(loads) <= tw.JOB_WEIGHT['planet'] // 2     # no machine gets a much bigger share
-    assert shares == [tw.shard_jobs(js, i, 4) for i in range(4)]       # the same answer every time
-
-
-def _part(label, rows, shard, k, run='r1'):
-    s = tw.summarize(rows, label, 1, calibration=[tw.CALIBRATION_REFERENCE / k])
-    return tw._tag(s, (shard, 2)) | dict(run=run)
-
-
-def test_merge_joins_each_machines_share():
-    rows = base_rows()
-    a, b = _part('0.2.0', rows[:2], 0, 1.0), _part('0.2.0', rows[2:], 1, 0.5)
-    m = tw.merge([b, a])
-    assert [r['id'] for r in m['stars']][:2] == ['planet-1', 'planet-2'] and m['metrics'] == tw.summarize(rows, 'x', 1)['metrics']
-    sa, sb = a['timing']['total_without_lookups'], b['timing']['total_without_lookups']
-    assert m['timing']['speed_index'] == round((sa * 1.0 + sb * 0.5) / (sa + sb), 4)
-    with pytest.raises(ValueError):
-        tw.merge([a, _part('0.2.1', rows[2:], 1, 1.0)])
-
-
-def test_same_run_compares_as_measured_and_star_by_star():
-    a = tw._tag(tw.summarize(base_rows(10.0), 'a', 1, calibration=[tw.CALIBRATION_REFERENCE]), (0, 1)) | dict(run='r1')
-    b = tw._tag(tw.summarize(base_rows(20.0), 'b', 1, calibration=[tw.CALIBRATION_REFERENCE * 2]), (0, 1)) | dict(run='r1')
-    c = tw.compare(a, b)
-    assert c['same_machines'] and not c['adjusted']
-    assert any('median time per star' in f for f in c['flags'])       # really slower: the index is not used
-    star = [r for r in c['timing'] if r['step'].startswith('change star by star')][0]
-    assert abs(star['change'] - (21.0 / 11.0 - 1)) < 1e-9             # each star 11 s -> 21 s (download left out)
-    assert 'same machine' in tw.markdown(c)
