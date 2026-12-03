@@ -1,0 +1,103 @@
+# Deep (expensive) tests, version 10: cutoffs for DIPLO's deep tests.
+# FROZEN once registered. Never edit; add v11 instead.
+name: deep_tests
+version: 10
+status: "current from DIPLO 0.7 (TRICERATOPS placeholder-answer guard). v9 stays the record for results made before."
+motivated_by: "Transit Trials Mimic (TOI-2265.01, TTC-0038, cases/TTC-0038/data/forced_2min.json) and Sidecar (TOI-2670.01, TTC-0037, searches/TTS-0136/data/deep.json), 2 Dec 2026: the TESS catalogue lists no mass for either star; TRICERATOPS printed 'Insufficient information to validate', skipped every scenario and returned the same placeholder in all 20 runs with every scenario equally likely (Mimic FPP 0.857 / NFPP 0.286, 1 in 21; Sidecar FPP 0.80 / NFPP 0, 1 in 15). DIPLO reported it as a score; both were marked not measured by hand. No number here was chosen from a star's result: the guard has no cutoff to tune (rel_tol is floating-point equality)."
+changes_from_v9:
+  - "triceratops.degenerate (new): the false-positive score is not measured (never a pass, never a score) when
+     (1) the target's own mass, radius, temperature or parallax is missing in the tool's star table (checked before
+     the runs, which saves the hour they take); (2) the tool's log says 'Insufficient information to validate';
+     (3) every scenario came out equally likely; or (4) two or more runs gave exactly the same scenario
+     probabilities, unless one scenario took all of the probability. Nothing else changes; every v9 setting is kept."
+pixels:
+  radius_arcsec: 60          # every Gaia star this close is tried as the host
+  cutout_size: 15            # TESScut pixels
+  min_detection_dchi2: 25    # dip must be seen in the difference images (vs no dip) to be located at all
+  min_dchi2_others: 9        # every other star must fit worse than the target by more than this
+  scene_radius_arcsec: 160   # Gaia stars used to register each image (whole 15x15 cutout)
+  scene_gmax: 19             # ... down to this G magnitude (plus the target)
+  max_registration_shift_pix: 1.0  # a sector whose image sits > 1 px from its WCS is skipped
+  scene_max_stars: 25        # brightest stars used for registration
+aperture:
+  cutout_size: 15              # TESScut pixels
+  r_in_pix: 1.0                # small circle
+  r_out_pix: 2.5               # large circle
+  plant_offset_pix: 1.0        # where the "off target" fake dip is planted (mean of 4 directions)
+  psf_sigma_scale: 1.05        # fitted image width times this = width of the planted dip (median 1.06 on 53 sector images of isolated stars)
+  bin_seconds: 1800            # fast cadences are binned to this
+  bin_seconds_short: 600       # ... or to this for short transits
+  short_transit_days: 0.104    # transits shorter than 2.5 h count as short
+  baseline_window_days: 0.75   # running-median baseline (or 4 transit durations if longer)
+  sector_clip_sigma: 6         # sectors this far from the sector median are dropped before averaging
+  min_target_flux: 50          # e-/s in the large circle; less means a blank cutout (unmeasured)
+  scene_radius_arcsec: 160     # Gaia stars used to register each image
+  scene_gmax: 19
+  scene_max_stars: 25
+  max_registration_shift_pix: 1.0
+  null_phases: [0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]   # transit-free phases (0.5 left out: secondary eclipses)
+  null_days_single: [-8, -7, -6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 8]          # shifts for a single dip
+  min_null_points: 8           # fewer measurable transit-free times: unmeasured
+  min_snr: 5                   # dip in either circle, in units of the transit-free scatter; weaker is unmeasured
+  score_cut: 0.5               # half-way between on target (1) and one pixel away (0): by design, not tuned
+  decide_sigma: 4              # PASS needs the score this many error bars above the cut, FAIL this many below; else unmeasured.
+                               # Smallest margin with <= 1% wrong calls on planted dips and no confirmed planet failed (dev half)
+  neighbour_r_pix: 1.5         # circle centred on each suspect neighbour (information only)
+  neighbour_min_sep_pix: 1.5
+  neighbour_radius_arcsec: 80
+  neighbour_max_stars: 8
+  neighbour_exclude_sigma: 3
+density_match:
+  max_sigma: 3               # transit-fit density within 3 sigma of the measured star
+  max_b: 0.9                 # and not grazing
+  profile:                   # v8: judge the transit's density from the fit's profile (delta chi2 vs density), not a +- error
+    grid_points: 25          # densities tried, evenly in log10
+    pad_dex: 0.3             # grid reaches this far past the fit, the star's 3-sigma range and the oval-orbit range
+    min_logrho: -2           # the fit's own density limits (fit_periodic)
+    max_logrho: 3
+shape:
+  min_dchi2_large_k: 9       # bigger objects (k >= 0.3, any dilution and grazing angle) fit worse by > 9
+  min_v_minus_flat: 0        # a flat-bottomed transit fits at least as well as a V
+  fail_large_k_below: -9     # FAIL if a big body (k >= 0.3) fits better than the best small one by > 9
+  fail_v_minus_flat_below: -9  # FAIL if a V fits better than a flat bottom by > 9
+triceratops:
+  validate_below: 0.015      # mean FPP below this, and ...
+  nfpp_below: 0.001          # ... mean NFPP (nearby-star false positive) below this, validates (Giacalone et al. 2021);
+                             # anything else means "needs more evidence", not "ruled out"
+  n_runs: 20                 # repeat the calculation; the mean is judged and the run-to-run range is recorded
+  use_final_fit: true        # depth, period and mid-time from the final fit; one cadence with its own exposure time
+  parallel: true             # the tool's faster vectorised mode
+  drop_pixel_excluded:       # v7: neighbours our pixel test excluded are left out of the nearby-star scenarios
+    min_dchi2: 25            # pixel fit worse than the target by more than this (5 sigma; the pixel test itself uses 9)
+    match_arcsec: 2.0        # Gaia DR3 position moved back to 2000.0 vs the TIC position
+    max_dmag: 0.5            # Gaia DR3 G vs the TIC's GAIAmag (Gaia DR2 G)
+    raw_runs: 5              # extra runs with every neighbour in, recorded beside the judged score
+  degenerate:                # v10: a placeholder answer is not measured (docs/TRICERATOPS_GUARD.md)
+    require_star: [mass, rad, Teff, plx]   # the target's own numbers the tool needs; any missing = not measured, no runs
+    uniform_scenarios: true  # every scenario equally likely = the tool had nothing to work with
+    identical_runs: true     # every run exactly the same = no random sampling happened (unless one scenario is certain)
+    rel_tol: 1.0e-9          # "equal" means equal to floating-point precision, not a tuned cutoff
+holdout:                     # recorded only: is the dip seen again in data that did not set its timing?
+  min_transits_each: 2       # dips needed in each half; fewer in either is unmeasured
+  min_snr: 3                 # seen again: held-out depth at least this many times the transit-free scatter
+  depth_ratio: [0.5, 2.0]    # ... and within this factor of the depth fitted on the other half
+  expect_snr: 5              # "missing" is only called when the dip should have been at least this plain
+  absent_snr: 1              # ... and measures below this
+  max_period_drift: 0.003    # the kept half must give the same period back (same tolerance as the known-object match)
+  null_phases: [0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]   # transit-free phases (0.5 left out)
+  min_null_points: 8         # fewer measurable transit-free phases: unmeasured
+  timing:                    # v9: a direction may call the dip missing only when it knows where the dips fall
+    max_sigma_frac: 0.25     # one standard error of the predicted dip time, at most this fraction of the dip's length
+eccentricity:
+  flag_e_min: 0.3            # information only: flag when the 1-sigma lower bound of the needed eccentricity exceeds this
+ffi_tce:                     # information only: NASA full-frame detection reports, period ratios tried
+  max_n_m: 10
+  tolerance: 0.003
+kill_tests: [pixel.host, stellar.density_match, shape.radius_ratio, vet.leo]
+record_only_tests: [pixel.aperture_growth, holdout.split_half]   # run and shown, never part of the verdict
+rule_out_tests:                 # a warning rules the candidate out; no warning or no data changes nothing
+  gaia.eb_neighbour: flag
+  gaia.rv_epoch_scatter: flag
+  gaia.companion: heavy_companion
+rule_out_min_companion_mjup: 13   # the deuterium-burning limit: heavier is a brown dwarf or a star, not a planet
+validate_tests: [fpp.triceratops]

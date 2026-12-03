@@ -42,6 +42,15 @@ the exact commit that was checked (squash merge, as release-please needs).
    uses that same scorecard record and does not run a second 3-hour scorecard. It merges like any other Transit
    Trials pull request.
 
+## Release threads
+
+The project keeps **at least two release threads open** at all times, one for each of the next releases on the
+[roadmap](../ROADMAP.md), named "Diplo 0.X" (Derek, 3 Dec 2026: "We should always have two release threads
+running", "at least two. Might need some patch releases"). When a release ships, the project's coordinator opens a
+thread for the next roadmap release that has none, so the next change is always being built. Patch releases may add
+more. The release rules still apply to each: one science change per minor release, and a release built on an
+unreleased one waits for it (for example 0.7 waits for 0.6).
+
 ## Stopping it
 
 - **One pull request:** mark it draft or add the label `hold`.

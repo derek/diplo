@@ -1,0 +1,10 @@
+# DIPLO's full run: everything in quick, plus TRICERATOPS's false-positive score (up to an hour per star).
+# Version 4 (DIPLO 0.7): extends quick@4 (deep_tests_v10): a TRICERATOPS answer made without the star's own numbers,
+# or the placeholder it gives then, is not measured instead of a score.
+# Frozen: never edit a released config. A change is a new file, full_v5.yaml. Format: docs/CONFIG.md.
+format: 1
+name: full
+version: 4
+extends: quick@4
+description: Every test, including TRICERATOPS. Up to an hour per star.
+steps: [search, quick_tests, deep_tests, triceratops]

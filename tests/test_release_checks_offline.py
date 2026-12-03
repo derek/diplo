@@ -16,8 +16,9 @@ def _load(name):
 def test_the_archive_check_never_blocks_a_release():
     jobs = _load('tests.yml')['jobs']
     assert jobs['archives'].get('continue-on-error') is True
-    for gate in ('release-status', 'auto-release'):
-        assert 'archives' not in jobs[gate]['needs']
+    # the auto-release job was replaced by the release bot (#50), which reads the release-status job's result
+    assert 'auto-release' not in jobs
+    assert 'archives' not in jobs['release-status']['needs']
     install = ' '.join(s.get('run', '') for s in jobs['install']['steps'])
     assert 'diplo check --local' in install and 'diplo check\n' not in install
 
