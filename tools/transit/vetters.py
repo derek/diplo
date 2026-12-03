@@ -75,7 +75,7 @@ def _patch_triceratops():
 
         def launch_job(self, adql, verbose=False):
             from astropy.table import Table
-            b = _data.lc._tap_csv(_data.lc.GAIA_TAP, adql)
+            b = _data.lc.gaia_query_cached(adql)   # any Gaia copy; kept for offline replays
             if hasattr(b, 'columns'):          # lccache returns a DataFrame. Until 2026-11-27 this line called
                 return _Job(Table.from_pandas(b))   # .encode() on it, the tool swallowed the error and every
             # run silently dropped the six background-star scenarios (DTP, DEB, DEBx2P, BTP, BEB, BEBx2P).

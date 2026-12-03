@@ -31,6 +31,7 @@ import os
 import random
 import re
 import socket
+import sys
 import threading
 import time
 import zipfile
@@ -707,15 +708,59 @@ def twomass(tics):
 
 
 GAIA_TAP = "https://gaia.ari.uni-heidelberg.de/tap/sync"   # ESA archive returned HTML in Nov 2026
+# Every Gaia query tries these copies of the same Gaia catalogue in turn (Derek, 3 Dec 2026: "always look for
+# other sources of data when timeouts occur or servers are unavailable"). Heidelberg first, as before; ESA's own
+# archive when Heidelberg times out (as it did on 3 Dec 2026 while ESA's status page said "running smoothly").
+# Both serve the official gaiadr3 / gaiadr4 tables under the same names. An HTML page instead of CSV still counts
+# as a failure, never as an answer, so a broken copy falls through to the next one; if every copy fails the query
+# raises FetchError and the step is not measured.
+GAIA_TAP_COPIES = (GAIA_TAP, "https://gea.esac.esa.int/tap-server/tap/sync")
+GAIA_TAP_USED = {}      # copy url -> number of queries it answered in this process (for provenance / logs)
 
 
-def _tap_csv(url, adql, timeout=300):
+def _tap_csv_one(url, adql, timeout, tries):
     import pandas as pd
     b = _http(url, method="POST", data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv",
-                                        "QUERY": adql}, timeout=timeout, allow_404=False)
+                                        "QUERY": adql}, timeout=timeout, tries=tries, allow_404=False)
     if b.lstrip()[:1] == b"<":
         raise FetchError("TAP returned HTML/XML instead of CSV: " + url)
     return pd.read_csv(io.BytesIO(b))
+
+
+def _tap_csv(url, adql, timeout=300):
+    copies = GAIA_TAP_COPIES if url == GAIA_TAP else (url,)
+    errors = []
+    for i, u in enumerate(copies):
+        try:
+            df = _tap_csv_one(u, adql, timeout, tries=2 if len(copies) > 1 else 4)
+        except FetchError as e:
+            errors.append(str(e))
+            if i + 1 < len(copies):
+                print("lccache: %s did not answer (%s); trying %s" % (u, str(e)[:120], copies[i + 1]),
+                      file=sys.stderr)
+            continue
+        GAIA_TAP_USED[u] = GAIA_TAP_USED.get(u, 0) + 1
+        df.attrs["source"] = u
+        return df
+    raise FetchError(" ; ".join(errors))
+
+
+def gaia_query_cached(adql):
+    """A Gaia query (any copy in GAIA_TAP_COPIES), its answer kept in the look-up store under the query text, so a
+    repeat (or a release check with the network off) reads it back. Gaia DR3 and DR4 do not change, so an answer
+    never goes stale. Used by the TRICERATOPS Gaia shim (tools/transit/vetters.py)."""
+    import hashlib
+    import pandas as pd
+    key = hashlib.sha1(adql.encode()).hexdigest()
+    st = _store("gaia_query")
+    hit = st.get(key)
+    if hit is not None:
+        return pd.read_csv(io.BytesIO(hit[1]))
+    df = _tap_csv(GAIA_TAP, adql)
+    buf = io.StringIO()
+    df.to_csv(buf, index=False)
+    st.put_many({key: buf.getvalue().encode()}, flush=False)
+    return df
 
 
 def _gaia_bucket(i):

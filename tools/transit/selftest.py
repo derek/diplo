@@ -31,7 +31,9 @@ ARCHIVES = [
      'no light curves or star data: every run stops with "not measured"'),
     ('TESS image cut-outs (TESScut)', 'https://mast.stsci.edu/tesscut/api/v0.1/sector?ra=0&dec=0',
      'the pixel test (is the dip on this star?) is not measured'),
-    ('Gaia (Heidelberg copy)', 'https://gaia.ari.uni-heidelberg.de/tap/availability',
+    # two copies of the same catalogue: runs use ESA's when Heidelberg does not answer (lccache.GAIA_TAP_COPIES)
+    ('Gaia (Heidelberg or ESA copy)', ('https://gaia.ari.uni-heidelberg.de/tap/availability',
+                                       'https://gea.esac.esa.int/tap-server/tap/availability'),
      'nearby stars unknown: pixel test, Gaia checks and TRICERATOPS not measured'),
     ('ExoFOP (TOI list)', 'https://exofop.ipac.caltech.edu/tess/',
      '"already known?" is not measured'),
@@ -164,6 +166,15 @@ def _folders(min_free_gb=2):
 
 
 def _reach(name, url, loss, timeout=15):
+    """url may be a tuple of copies of the same data: reachable if any copy answers (first one first)."""
+    if isinstance(url, tuple):
+        res = [_reach(name, u, loss, timeout) for u in url[:1]]
+        for u in url[1:]:
+            if res[-1][0] == PASS:
+                break
+            r = _reach(name, u, loss, timeout)
+            res.append((r[0], r[1] + ' (first copy did not answer; ' + u.split('/')[2] + ' did)') if r[0] == PASS else r)
+        return next((r for r in res if r[0] == PASS), res[0])
     import requests
     from . import __version__
     t0 = time.time()
