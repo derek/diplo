@@ -1,7 +1,7 @@
 # Roadmap
 
 What is planned for DIPLO, release by release (first proposed 30 Nov 2026; order approved by Derek 1 Dec 2026;
-reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026). Derek decides the order.
+reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure times added and later releases moved down one, 3 Dec 2026). Derek decides the order.
 
 ## At a glance
 
@@ -11,10 +11,11 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026). Derek decides the ord
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
 | 0.6 | The "mirror test" for pulsating stars | Built; being graded |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Built 3 Dec; pull request, released after 0.6 |
-| 0.8 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec) |
-| 0.9 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec) |
-| 0.10 | NASA 2-minute and QLP light curves | Planned |
-| 0.11 | Kepler and K2 | Planned |
+| 0.8 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec) |
+| 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8) |
+| 0.10 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9) |
+| 0.11 | NASA 2-minute and QLP light curves | Planned |
+| 0.12 | Kepler and K2 | Planned |
 | Patches alongside | Faster TRICERATOPS (step A), clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
 | 1.0 | After review by professional astronomers | Waiting |
 
@@ -120,7 +121,15 @@ that a missing value is never a measurement, and it has happened twice, so it is
   not know it. Every stored Transit Trials score re-judged: 3 of 60 change, exactly the Mimic and Sidecar
   placeholders; nothing else moves.
 
-### 0.8: small dips on restless stars (new, 3 Dec 2026)
+### 0.8: correct exposure times for the 2019-20 northern sky (new, 3 Dec 2026)
+
+Switches on the corrected TESS full-frame exposure times shipped (off) in the diplo #62 patch: 30 minutes for
+sectors 1-26, 10 minutes for 27-55, 200 seconds after. Until now sectors 14-26 were treated as 10 minutes, which
+skews the transit fit (star-density and shape tests) and TRICERATOPS for northern stars. A new deep_tests file
+(after v10) lists `ffi_exposure_seconds`, with new config versions; deep scorecard with nothing worse. Derek, 3 Dec
+2026: its own release, right after 0.7.
+
+### 0.9: small dips on restless stars (new, 3 Dec 2026; was 0.8)
 
 On stars whose light wanders by itself (spots, pulsations, eclipses) the search misses small dips that would be
 easy on a quiet star. Seen three times in Transit Trials: young stars (TTS-0077, TTS-0087: small fakes 0 of 60),
@@ -144,9 +153,9 @@ and the missed stars carry more slow wander on the hours scale of a transit than
   whose 95% range overlaps the red-dwarf control's, with no rise in upside-down survivors. Then the leftovers
   batches resume.
 
-### 0.9: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026)
+### 0.10: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026; was 0.9)
 
-Derek, 3 Dec 2026: high priority, after the restless-star fix (0.8). Blind test BH-DR4 (Transit Trials, 3 Dec)
+Derek, 3 Dec 2026: high priority, after the restless-star fix (0.9 since 3 Dec; was 0.8). Blind test BH-DR4 (Transit Trials, 3 Dec)
 showed that the Gaia DR4 black-hole search (Search 4; code today in Transit Trials, `discovery-gaia-dr4/dayone/`,
 not in DIPLO) gets a Gaia orbit's size error wrong. DR4 publishes about 98% of orbits with the size
 (`semi_major_axis`) and its own error; the search converts them to Thiele-Innes numbers as if their errors were
@@ -164,15 +173,15 @@ and is not affected.
 - It brings the Gaia search into DIPLO, so it is its own minor release. Plan, trade-offs and an untested draft:
   project files `blind-test/BH-DR4-results/IMPROVE.md`, `improve_code/draft_fix_not_run/`.
 
-### 0.10: more light curves
+### 0.11: more light curves
 
 Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six Transit
 Trials cases currently come out "not measured: no data" because of this. It will change more results than any
-other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8 and then 0.9 on 3 Dec 2026.)
+other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8, 0.9 and then 0.10 on 3 Dec 2026.)
 
-### 0.11: Kepler and K2
+### 0.12: Kepler and K2
 
-Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9 and then 0.10 on 3 Dec 2026.)
+Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9, 0.10 and then 0.11 on 3 Dec 2026.)
 
 ## Patches alongside (no result may move)
 
@@ -186,6 +195,13 @@ These go out as x.y.Z patches between the minor releases, each checked with the 
   `IndexError: list index out of range` when the Gaia archive did not answer. The result was already *not
   measured*; the message should name the outage so nobody chases a bug. Add it to
   [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+- **Correct exposure times for the 2019-20 northern sky** (found 3 Dec 2026 while rechecking Ember, Transit
+  Trials TTS-0164; Derek: "Patch"). DIPLO has treated TESS sectors 14-26 full-frame data as 10-minute exposures;
+  they were 30-minute (10-minute began with sector 27). This wrong time goes into the transit fit (star-density and
+  shape tests) and into TRICERATOPS. The patch adds the corrected table but keeps the old times for every existing
+  cutoff file and config, so no result moves. Switching it on (a deep_tests file with `ffi_exposure_seconds`, and
+  new config versions) moves results for northern stars, so it is a science change of its own, with the deep
+  scorecard. Derek (3 Dec 2026): its own release, right after 0.7: that is [0.8](#08-correct-exposure-times-for-the-2019-20-northern-sky-new-3-dec-2026).
 - **More published lists in the "already known" check** (`known.py`, information only). The check missed the
   DTARPS-S candidate tables (Melton et al. 2024, AJ 167, 202 and 203), which SIMBAD, ADS, VizieR and VSX do not
   index by star, and three Transit Trials cases are in them (Goliath, Carousel, Mask). Ship a copy of those
