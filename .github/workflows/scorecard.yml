@@ -7,7 +7,11 @@
 # Started by the release bot, once per commit: on a pull request that touches tools/, calibration/ or
 # pyproject.toml after its tests passed, and on an official release pull request (that run is the version's record,
 # which Transit Trials' pin bump copies into its scorecards/ folder instead of running it again).
-# About 3 hours on GitHub's 4-core runner when the archives answer quickly; free on a public repository.
+# About 3 hours on one 4-core runner, so since 3 Dec 2026 the real-star searches are split over SHARDS parallel
+# runners (job "shard", each a slice of the jobs, saved by tools/scorecard.py --shard K/N); the job "scorecard" then
+# collects every slice's finished results and scores from them exactly as one machine would (each result is stored
+# under a name made from the job itself, so splitting changes nothing about the numbers). Anything a shard did not
+# finish, the scorecard job runs itself. Free on a public repository.
 #
 # GitHub stops a job after 6 hours. On 3 Dec 2026 every scorecard ran into that limit (slow Gaia archive) and was
 # cancelled with nothing written, which blocked #60, #61 and #62. So each run now stops the scorecard itself before
@@ -51,7 +55,72 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  shard:
+    # only the first part of a scorecard: a continuation (part 2, 3) resumes from the finished results of its parent
+    if: ${{ inputs.part == '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      LCCACHE_DIR: /nonexistent
+      MPLBACKEND: Agg
+      NUMBA_NUM_THREADS: '1'
+      TT_MODEL: human-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          path: diplo-src
+      - uses: actions/checkout@v4
+        with:
+          repository: derek/transit-trials
+          path: tt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install Transit Trials' pinned dependencies, then DIPLO from this commit (as the scorecard job does)
+        working-directory: tt
+        run: |
+          echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache" >> "$GITHUB_ENV"
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps ../diplo-src
+          diplo-setup
+          for f in ../diplo-src/calibration/*.yaml; do
+            b=$(basename "$f"); [ -e "calibration/$b" ] || cp "$f" calibration/
+          done
+          (cd ../diplo-src && find tests/data/single_dip -type f \( -name '*.csv' -o -name '*.csv.gz' -o -name '*.json' -o -name '*.json.gz' \) 2>/dev/null) |
+            while read -r f; do
+              if ! cmp -s "../diplo-src/$f" "$f"; then mkdir -p "$(dirname "$f")"; cp "../diplo-src/$f" "$f"; fi
+            done
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/lccache
+          key: lccache-deep-scorecard-shard${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: lccache-deep-scorecard-
+      - name: Real-star searches, slice ${{ matrix.shard }} of 8 (stops before GitHub's 6-hour limit)
+        working-directory: tt
+        run: |
+          mkdir -p "$RUNNER_TEMP/shard"
+          # a slice that fails or runs out of time is not an error here: the scorecard job runs whatever is missing
+          timeout 330m python3 -u tools/scorecard.py --deep --procs 4 --shard ${{ matrix.shard }}/8 \
+            --resume-dir "$RUNNER_TEMP/shard" || echo "::warning::slice ${{ matrix.shard }} did not finish; the scorecard job runs the rest"
+          pkill -f 'tools/scorecard.py' || true
+          echo "Slice ${{ matrix.shard }}: $(ls "$RUNNER_TEMP/shard" | wc -l) results saved" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scorecard-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shard
+          retention-days: 3
+          if-no-files-found: ignore
+
   scorecard:
+    needs: shard
+    # runs after the slices whether they finished, failed or were skipped (parts 2 and 3); not when cancelled
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
@@ -66,7 +135,7 @@ jobs:
           echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
           gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state=pending -f context="deep scorecard" \
             -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -f description="Transit Trials deep scorecard against this commit: running (part ${{ inputs.part }}, about 3 hours in all)"
+            -f description="Transit Trials deep scorecard against this commit: running (part ${{ inputs.part }}, in 8 parallel slices, about 1 hour in all)"
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.sha }}
@@ -105,6 +174,16 @@ jobs:
           path: ${{ runner.temp }}/lccache
           key: lccache-deep-scorecard-${{ github.run_id }}
           restore-keys: lccache-deep-scorecard-
+      - name: The results the parallel slices finished
+        if: ${{ inputs.part == '1' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: scorecard-shard-*
+          path: ${{ runner.temp }}/resume
+          merge-multiple: true
+      - name: Count the slices' results
+        if: ${{ inputs.part == '1' }}
+        run: echo "Collected $(ls "$RUNNER_TEMP/resume" 2>/dev/null | wc -l) finished real-star results from the parallel slices" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The parts the previous run finished
         if: ${{ inputs.resume_from != '' }}
         run: |
