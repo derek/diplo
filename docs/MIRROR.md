@@ -243,5 +243,5 @@ Files: project folder `diplo-0-6/tts-0096-v2/` and `grade-v2/`.
   0.699 d (19.7; mirror 15.6 -> 0.0). False alarms at the frozen cutoffs, v8 -> v9: TTS-0075 22 -> 4 (first try 3),
   TTS-0086 33 -> 12 (first try 11), the rest unchanged. Still far below v8, so the adopt rule is met: no planted planet
   lost to `G1_mirror`, false alarms not up against v8, cutoffs fall in the same searches. The cost of the refinement is
-  those two signals: on a notch-cleaned star, the skipped reach (`NOTCH_WIN x D0`, 6-12 h on these stars) covers much
+  those two signals: on a notch-cleaned star, the skipped reach (`NOTCH_WIN x D0`, 15.0 h and 11.6 h on these two stars) covers much
   of a short cycle, the known limit above.
