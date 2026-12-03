@@ -26,6 +26,7 @@ def fake_http(monkeypatch, answers):
         return a
     monkeypatch.setattr(lc, '_http', http)
     lc.GAIA_TAP_USED.clear()
+    lc._GAIA_LAST_GOOD[0] = None
     return asked
 
 
@@ -51,6 +52,18 @@ def test_go_red_without_the_second_copy_the_timeout_is_not_measured(monkeypatch)
 def test_heidelberg_is_asked_first_and_esa_only_when_needed(monkeypatch):
     asked = fake_http(monkeypatch, {HEIDELBERG: CSV, ESA: lc.FetchError('should not be asked')})
     assert lc._tap_csv(lc.GAIA_TAP, 'SELECT 1').attrs['source'] == HEIDELBERG and asked == [HEIDELBERG]
+
+
+def test_after_a_fallback_the_copy_that_answered_is_asked_first(monkeypatch):
+    # Heidelberg timing out on every query cost the 3 Dec deep scorecard its time limit
+    asked = fake_http(monkeypatch, {HEIDELBERG: lc.FetchError('ReadTimeout'), ESA: CSV})
+    lc._tap_csv(lc.GAIA_TAP, 'SELECT 1')
+    lc._tap_csv(lc.GAIA_TAP, 'SELECT 2')
+    assert asked == [HEIDELBERG, ESA, ESA]
+    asked.clear()
+    lc._GAIA_LAST_GOOD[0] = None                        # go red: without remembering, every query waits again
+    lc._tap_csv(lc.GAIA_TAP, 'SELECT 3')
+    assert asked == [HEIDELBERG, ESA]
 
 
 def test_every_copy_down_is_an_outage_never_an_empty_answer(monkeypatch):

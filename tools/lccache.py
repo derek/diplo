@@ -727,8 +727,14 @@ def _tap_csv_one(url, adql, timeout, tries):
     return pd.read_csv(io.BytesIO(b))
 
 
+_GAIA_LAST_GOOD = [None]   # the copy that answered last: asked first next time, so one slow copy costs its
+                           # time-out once per process, not once per query (the 3 Dec scorecard ran out of time)
+
+
 def _tap_csv(url, adql, timeout=300):
     copies = GAIA_TAP_COPIES if url == GAIA_TAP else (url,)
+    if len(copies) > 1 and _GAIA_LAST_GOOD[0] in copies:
+        copies = (_GAIA_LAST_GOOD[0],) + tuple(c for c in copies if c != _GAIA_LAST_GOOD[0])
     errors = []
     for i, u in enumerate(copies):
         try:
@@ -740,6 +746,8 @@ def _tap_csv(url, adql, timeout=300):
                       file=sys.stderr)
             continue
         GAIA_TAP_USED[u] = GAIA_TAP_USED.get(u, 0) + 1
+        if len(copies) > 1:
+            _GAIA_LAST_GOOD[0] = u
         df.attrs["source"] = u
         return df
     raise FetchError(" ; ".join(errors))
