@@ -211,6 +211,8 @@ jobs:
     needs: install
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      LCCACHE_ROOT: /home/runner/archive-answers
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -222,6 +224,16 @@ jobs:
           python -m build --wheel
           python -m pip install "$(ls dist/*.whl)[leo]"
           diplo-setup
+      - name: Restore the archive answers saved by the latest nightly run
+        # Catalogue answers only (Gaia, TIC, ...; the LCCACHE_ROOT cache, small), not light curves: an outside archive
+        # that is down (Gaia on DR4 day, 2 Dec 2026, failed the 0.5.0 release this way) is then answered from the
+        # nightly's copy. Anything not saved is asked live, and anything missing is not measured, never a pass.
+        if: ${{ !inputs.live_data }}
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/archive-answers
+          key: full-star-archive-answers-${{ github.run_id }}
+          restore-keys: full-star-archive-answers-
       - name: Ember in full must come out Weak candidate with TRICERATOPS measured
         run: |
           diplo TIC38699429 --quiet --config tests/data/tt-full.yaml --out ember
@@ -234,6 +246,12 @@ jobs:
           ok = r['result'] == 'Weak candidate' and tri['outcome'] != 'unmeasured' and tri.get('value') is not None
           sys.exit(0 if ok else 1)
           PY
+      - name: Save the archive answers for release checks
+        if: ${{ inputs.live_data && success() }}
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/archive-answers
+          key: full-star-archive-answers-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -254,6 +272,7 @@ jobs:
       matrix:
         row: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     env:
+      LCCACHE_ROOT: /home/runner/archive-answers
       NUMBA_NUM_THREADS: 1
     steps:
       - uses: actions/checkout@v4
@@ -266,6 +285,16 @@ jobs:
           python -m build --wheel
           python -m pip install "$(ls dist/*.whl)[leo]"
           diplo-setup
+      - name: Restore the archive answers saved by the latest nightly run
+        # Catalogue answers only (Gaia, TIC, ...; the LCCACHE_ROOT cache, small), not light curves: an outside archive
+        # that is down (Gaia on DR4 day, 2 Dec 2026, failed the 0.5.0 release this way) is then answered from the
+        # nightly's copy. Anything not saved is asked live, and anything missing is not measured, never a pass.
+        if: ${{ !inputs.live_data }}
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/archive-answers
+          key: known-answer-${{ matrix.row }}-archive-answers-${{ github.run_id }}
+          restore-keys: known-answer-${{ matrix.row }}-archive-answers-
       - name: Known answer ${{ matrix.row }}
         run: |
           python - <<'PY'
@@ -284,6 +313,12 @@ jobs:
           print(f"{r['name']} ({r['kind']}): expected {r['expect']!r}, got {got!r} - {r['why']}")
           sys.exit(0 if got == r['expect'] else 1)
           PY
+      - name: Save the archive answers for release checks
+        if: ${{ inputs.live_data && success() }}
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/archive-answers
+          key: known-answer-${{ matrix.row }}-archive-answers-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

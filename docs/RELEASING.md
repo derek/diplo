@@ -24,7 +24,7 @@ never-get-worse rule, no number may drop.
 | 1.0 and later, a pull request from a fork, any draft, anything labelled `hold` | a person | waits |
 
 Not measured is never a pass. A check that is missing or still running, or a scorecard that an archive outage left
-incomplete, all mean "wait". The scorecard tries an incomplete run once more after 10 minutes. The bot merges only
+incomplete, all mean "wait". The scorecard tries an incomplete run once more after 10 minutes. The release checks answer catalogue questions (Gaia, TIC) from the copy the nightly run saved, so an archive outage on release day does not hold a release (the real star replays everything; Ember and the ten known answers replay the catalogue answers and still download light curves live). The bot merges only
 the exact commit that was checked (squash merge, as release-please needs).
 
 ## The release train
