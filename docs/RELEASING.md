@@ -1,0 +1,59 @@
+# How DIPLO releases itself
+
+**Since 2 Dec 2026, a change that passes its checks merges and releases without anyone clicking merge.** A person
+is needed only when a science number gets worse, for 1.0, or when someone marks a pull request draft or `hold`
+(Derek, 2 Dec 2026: "Yes, all of it"). The work is done by the release bot,
+[`scripts/release_bot.py`](../scripts/release_bot.py), run by
+[`.github/workflows/release-bot.yml`](../.github/workflows/release-bot.yml). It runs when the checks finish, and once
+an hour in case it missed one.
+
+Think of Lighthouse CI with a performance budget. A build that stays inside the budget ships by itself. A build that
+breaks the budget waits for a person. DIPLO's budget is the Transit Trials **deep scorecard**: known planets kept,
+fake planets found, false alarms on upside-down light curves, and the settled-TOI answer key. Under the
+never-get-worse rule, no number may drop.
+
+## What each change needs before it merges
+
+| Change | Needs | Then |
+| --- | --- | --- |
+| Docs, website, workflows, tests only | the tests workflow's installs on Linux and both Macs, and the Python 3.12 refusal | merges |
+| Code, cutoffs or dependencies (`tools/`, `calibration/`, `pyproject.toml`) | the above, then the **deep scorecard** with nothing worse (about 3 hours; the bot starts it once the tests pass) | merges |
+| **Science change**: a new cutoff file in `calibration/` or a change to a shipped config (`tools/transit/configs/`) | the above, and no other science change merged since the last official release (status "one science change per release") | merges; a second one waits for the next release |
+| Release candidate (`release x.y.z-rcN`) | the "release checks" (installs, test suite, the ruled-out real star) and the latest nightly run on main not failed | merges, tags, publishes to PyPI |
+| Official release (`release x.y.z`, below 1.0) | a release candidate of it on PyPI, the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), and the deep scorecard on the release commit | merges, tags, publishes to PyPI |
+| 1.0 and later, a pull request from a fork, any draft, anything labelled `hold` | a person | waits |
+
+Not measured is never a pass. A check that is missing or still running, or a scorecard that an archive outage left
+incomplete, all mean "wait". The scorecard tries an incomplete run once more after 10 minutes. The bot merges only
+the exact commit that was checked (squash merge, as release-please needs).
+
+## The release train
+
+1. A change merges, and release-please proposes the next version.
+2. If that version has had no release candidate yet, the bot pushes the "start the release candidates" commit
+   (`Release-As: x.y.z-rc1`). This is the commit a person used to open by hand (#38, #47).
+3. The candidate's checks pass, so it merges and goes to PyPI. Further fixes become rc2, rc3 and so on.
+4. The candidate becomes official once it is on PyPI, nothing new is waiting, and a nightly run on main that
+   includes it has passed (at most a day). The bot then pushes the "official release" commit
+   (`Release-As: x.y.z`, as in #48).
+5. The official release pull request runs everything, including the deep scorecard. That scorecard run is the
+   version's record. It merges, tags and publishes.
+6. Within a day, Transit Trials' own bot opens the **pin bump** (`.github/workflows/diplo-pin-bump.yml` there). It
+   uses that same scorecard record and does not run a second 3-hour scorecard. It merges like any other Transit
+   Trials pull request.
+
+## Stopping it
+
+- **One pull request:** mark it draft or add the label `hold`.
+- **Everything:** set the repository variable `RELEASE_BOT` to `off` (Settings > Secrets and variables > Actions >
+  Variables). Merging by hand still works as before.
+- **A release that should not have gone out:** revert its merge. The revert becomes the next release candidate.
+  PyPI keeps the old version, but Transit Trials pins an exact version, so it moves only through its own pin bump.
+
+## What stays with Derek
+
+- 1.0 and every later version. 1.0 waits for professional review ([STANDALONE.md](STANDALONE.md#before-10)).
+- Zenodo.
+- Any trade-off: a change where a number gets worse. It waits with a red "deep scorecard" status, and Derek decides.
+- The test on his own Mac ([RELEASE_TEST.md](RELEASE_TEST.md)), now only before 1.0. The CI installs on Linux,
+  Intel Mac and Apple-silicon Mac run on every release.
