@@ -12,6 +12,8 @@ Ported from run 1-3's vet.py, plus the fields periodic_gates_v2/v3 use:
     V = vet.measure(L, star, peak)            # peak from periodic.search
     gates.evaluate(V, star, tce_periods, known_periods, gates.load('periodic_gates', 3))
 """
+import os
+
 import numpy as np
 from astropy.timeseries import BoxLeastSquares, LombScargle
 
@@ -151,9 +153,12 @@ def rotation(L, mask=None):
     return float(1 / fr[k]), float(pw[k])
 
 
-def measure(L, star, peak, prepped=None, invert=False, base=None):
+def measure(L, star, peak, prepped=None, invert=False, base=None, mirror=None, mirror_kw=None):
     """Vetting record for one search peak. Missing pieces come back NaN, so the gates say unmeasured.
-    `base`: periodic.prep_base() of this light curve (made once per star; same result, faster)."""
+    `base`: periodic.prep_base() of this light curve (made once per star; same result, faster).
+    `mirror`: periodic.prep() output of the same light curve the OTHER way up (for gate G1_mirror, periodic_gates
+    v9 on): adds `mirror_sde`, the strength of this peak's period and score in it. Without it, no `mirror_sde`, and
+    G1_mirror says not measured. `mirror_kw`: the search's own pmin / pmax when it was not run with the defaults."""
     t, f, sd, _ = prepped if prepped is not None else periodic.prep(L, invert=invert, star=star, base=base)
     for Pm, t0m, dm in peak.get('masked', []):          # a later-pass peak is vetted with the earlier signals removed
         keep = periodic.mask_transits(t, Pm, t0m, dm)
@@ -173,4 +178,31 @@ def measure(L, star, peak, prepped=None, invert=False, base=None):
         t2, f2 = t, f
     o.update(stats(t2, f2, sd, P, t0, D))
     o['rotP'], o['rotPow'] = rotation(L, mask=(P, t0, D))
+    if mirror is None and os.environ.get('DIPLO_MIRROR') == '1':   # set by gates.load for a cutoff file with G1_mirror
+        try:
+            mirror = periodic.prep(L, invert=not invert, star=star)
+        except _data.Unavailable:
+            mirror = None                                         # no mirror_sde: G1_mirror says not measured
+    if mirror is not None:
+        o['mirror_sde'] = mirror_sde(mirror, star, peak, exclude=mirror_exclude(mirror, star, t0, D), **(mirror_kw or {}))
     return o
+
+
+def mirror_exclude(mirror, star, t0, D):
+    """Which mirror boxes the mirror test skips: on a light curve cleaned with the notch cleaner (young, strongly
+    spotted stars), the cleaner's baseline around a real dip is fitted to points up to NOTCH_WIN x D0 away, so it
+    leaves small bumps there; turned over they are dips at the signal's period (TOI-451 c, docs/MIRROR.md). Boxes
+    centred within that reach of the signal's own dips (plus half the dip) are not tried. On other cleaning, None."""
+    if not (isinstance(mirror, tuple) and len(mirror) > 3 and (mirror[3] or {}).get('cleaning') == 'notch'):
+        return None
+    return (t0, periodic.NOTCH_WIN * periodic.ref_duration(star or {}) + D / 2)
+
+
+def mirror_sde(mirror, star, peak, **kw):
+    """Strength of the search peak's own period and score ('semi'/'coherent') in the light curve the other way up
+    (`mirror` = periodic.prep() output). NaN when it can't be measured (the gate then says not measured)."""
+    try:
+        t, f, sd, _ = mirror
+        return periodic.mirror_strength(t, f, sd, periodic.ref_duration(star or {}), float(peak['P']), peak.get('mode'), **kw)
+    except (KeyError, TypeError, ValueError):
+        return float('nan')

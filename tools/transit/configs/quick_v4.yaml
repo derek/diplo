@@ -1,0 +1,13 @@
+# DIPLO's quick run: the search, the quick tests and the deep tests, without TRICERATOPS (minutes, not an hour).
+# Version 4 (DIPLO 0.6): the mirror test for pulsating stars (periodic_gates_v9, gate G1_mirror; docs/MIRROR.md).
+# Frozen: never edit a released config. A change is a new file, quick_v5.yaml. Format: docs/CONFIG.md.
+format: 1
+name: quick
+version: 4
+description: Search, quick tests and deep tests; no TRICERATOPS. A few minutes per star.
+steps: [search, quick_tests, deep_tests]
+cutoffs:
+  periodic: periodic_gates_v9
+  deep: deep_tests_v9
+rules: none
+reporters: [plain-english, json]
