@@ -229,3 +229,19 @@ TOI-451 c mirror 12.8 -> -0.9 (passes), TOI-1726.02 all-data 29.4 -> -0.8, no pl
 
 **Re-checks on this code:** TTS-0096 again, the locked grade again on the same seven searches (a re-check now, not a
 fresh hold-out), the scorecard companions re-measured, then the deep scorecard. Same adopt rule.
+
+### Re-check results on the refined code (2 Dec 22:10Z - 3 Dec 01:50Z)
+
+Files: project folder `diplo-0-6/tts-0096-v2/` and `grade-v2/`.
+
+- **TTS-0096:** identical to the first try (all-data cutoff 33.31 -> 14.86, false alarms at the frozen cutoffs 2 -> 0,
+  planted planets found 16 -> 19 of 20, passing 8 -> 9; no planted planet fails `G1_mirror`). Its stars are not
+  notch-cleaned, so this was expected.
+- **Locked grade (same seven searches):** every cutoff, planted-signal count and real-signal count is the same as on
+  the first try. Two upside-down signals on notch-cleaned stars no longer fail the mirror test and now count as false
+  alarms: TTS-0075 TIC 30313682 at 2.365 d (all-data score 28.2; mirror 55.9 -> 0.4) and TTS-0086 TIC 229585356 at
+  0.699 d (19.7; mirror 15.6 -> 0.0). False alarms at the frozen cutoffs, v8 -> v9: TTS-0075 22 -> 4 (first try 3),
+  TTS-0086 33 -> 12 (first try 11), the rest unchanged. Still far below v8, so the adopt rule is met: no planted planet
+  lost to `G1_mirror`, false alarms not up against v8, cutoffs fall in the same searches. The cost of the refinement is
+  those two signals: on a notch-cleaned star, the skipped reach (`NOTCH_WIN x D0`, 6-12 h on these stars) covers much
+  of a short cycle, the known limit above.
