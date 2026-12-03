@@ -188,7 +188,7 @@ These go out as x.y.Z patches between the minor releases, each checked with the 
   shape tests) and into TRICERATOPS. The patch adds the corrected table but keeps the old times for every existing
   cutoff file and config, so no result moves. Switching it on (a deep_tests file with `ffi_exposure_seconds`, and
   new config versions) moves results for northern stars, so it is a science change of its own, with the deep
-  scorecard, after the releases already queued.
+  scorecard. Derek (3 Dec 2026): its own release, right after 0.7.
 - **More published lists in the "already known" check** (`known.py`, information only). The check missed the
   DTARPS-S candidate tables (Melton et al. 2024, AJ 167, 202 and 203), which SIMBAD, ADS, VizieR and VSX do not
   index by star, and three Transit Trials cases are in them (Goliath, Carousel, Mask). Ship a copy of those
