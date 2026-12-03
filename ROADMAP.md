@@ -162,6 +162,17 @@ Each line says what would put it on the plan. "Seen again" means on a different 
   setting; a science change with its own minor release. Derek's order (1 Dec): after the machine-learning
   second-opinion trial, which is parked, so this waits too.
 - **ExoMiner++ as an optional extra** (needs Docker; information only, beside TRICERATOPS). Parked.
+- **Gaia DR4 black-hole search: orbit-size error fix, then a fresh sealed test** (Derek, 3 Dec 2026: backlog, not
+  now). Blind test BH-DR4 (Transit Trials, 3 Dec) showed the search code (today in Transit Trials,
+  `discovery-gaia-dr4/dayone/`, not in DIPLO) works out a Gaia orbit's size error from converted Thiele-Innes
+  numbers as if their errors were independent. DR4 publishes about 98% of orbits with the size (`semi_major_axis`)
+  and its own error, and for near-circular orbits the converted error comes out 10 to 25 times too big, so real
+  short-period candidates fail the precision and mass-floor gates. Fix: use the published size and error. It is a
+  science change, and on its own it would also let some impostors past, so it ships together with the speed check
+  replacing the blunt parallax-precision cut, as a new pre-registration (v2), judged on a fresh sealed set the
+  person tuning never sees (Transit Trials docs/BLIND_TESTS.md). Plan, trade-offs and an untested draft:
+  project files `blind-test/BH-DR4-results/IMPROVE.md`, `improve_code/draft_fix_not_run/`. Would bring the
+  Gaia search into DIPLO, so it needs its own release.
 - **A fresh blind test on new stars**, following the TTS-0057 design (the 40 TTS-0057 stars are spent). Due since
   0.3; run in Transit Trials, best after 0.6 so it tests the current gates.
 
