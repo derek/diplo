@@ -94,3 +94,9 @@ def test_release_train():
     assert t(rc, None, True, True, True) is None
     assert t(tags, None, False, True, True) is None                       # newest is official: nothing to do
     assert t(['v1.0.0-rc1'], None, False, True, True) is None
+
+
+def test_scorecard_start_passes_the_commit_and_its_branch():
+    # scorecard.yml has an input called "ref"; it must not clash with the branch the workflow runs on (3 Dec 2026)
+    f = rb.dispatch('scorecard.yml', 'main', dry=True, sha='abc', ref='claude/x')
+    assert f == {'ref': 'main', 'inputs[sha]': 'abc', 'inputs[ref]': 'claude/x'}

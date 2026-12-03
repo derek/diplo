@@ -316,11 +316,14 @@ def manifest_version(ref):
     return json.loads(base64.b64decode(c['content']))['.']
 
 
-def dispatch(workflow, ref, dry=False, **inputs):
-    print(f'  start {workflow} on {ref}')
+def dispatch(workflow, git_ref, dry=False, **inputs):
+    """Start a workflow on git_ref (a branch). inputs are the workflow's own inputs, and may include one named "ref"
+    (scorecard.yml's), which is why this argument is not called ref (bot crash, 3 Dec 2026)."""
+    fields = dict(ref=git_ref, **{f'inputs[{k}]': v for k, v in inputs.items()})
+    print(f'  start {workflow} on {git_ref} {inputs or ""}')
     if not dry:
-        gh(f'repos/{REPO}/actions/workflows/{workflow}/dispatches', 'POST',
-           dict(ref=ref, **{f'inputs[{k}]': v for k, v in inputs.items()}))
+        gh(f'repos/{REPO}/actions/workflows/{workflow}/dispatches', 'POST', fields)
+    return fields
 
 
 def merge(pr, why, dry=False):
@@ -416,7 +419,7 @@ def sweep(dry=False):
             # such workflow, and GitHub refuses to start it there (#51, 3 Dec 2026)
             try:
                 dispatch('scorecard.yml', 'main', dry=dry, sha=sha, ref=pr['head']['ref'])
-            except RuntimeError as e:
+            except Exception as e:                          # never let one pull request stop the sweep
                 print(f'  could not start the deep scorecard: {e}')
                 continue
             set_status(sha, SCORECARD_STATUS, 'pending', 'queued (about 3 hours)', dry=dry)
