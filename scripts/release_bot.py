@@ -27,6 +27,7 @@ not finish all mean "wait". The repository variable RELEASE_BOT=off stops the bo
 """
 import argparse
 import base64
+import datetime
 import json
 import os
 import re
@@ -199,6 +200,24 @@ def status_of(sha, context):
         if s['context'] == context:
             return s['state']
     return None
+
+
+def scorecard_stalled(sha, minutes=15):
+    """The "deep scorecard" status on this commit says pending, but no scorecard run for it is queued or running and
+    the status is older than `minutes` (a start that failed, or a run that died before reporting): start it again."""
+    for s in gh(f'repos/{REPO}/commits/{sha}/statuses?per_page=100') or []:
+        if s['context'] == SCORECARD_STATUS:
+            if s['state'] != 'pending':
+                return False
+            age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(
+                s['updated_at'].replace('Z', '+00:00'))
+            if age < datetime.timedelta(minutes=minutes):
+                return False
+            break
+    else:
+        return False
+    runs = gh(f'repos/{REPO}/actions/workflows/scorecard.yml/runs?per_page=50')['workflow_runs']
+    return not any(r['display_title'] == f'deep scorecard {sha}' and r['status'] != 'completed' for r in runs)
 
 
 def set_status(sha, context, state, text, url=None, dry=False):
@@ -389,9 +408,18 @@ def sweep(dry=False):
                                why if state == 'pending' else 'the only science change since the last official release',
                                dry=dry)
         print(f'  -> {verdict}: {why}')
+        if verdict == 'wait' and why == 'deep scorecard pending' and scorecard_stalled(sha):
+            verdict, why = 'start-scorecard', 'deep scorecard marked running, but no run is going: starting it again'
+            print(f'  -> {verdict}: {why}')
         if verdict == 'start-scorecard':
+            # always started on main with the commit to score: a branch made before scorecard.yml existed has no
+            # such workflow, and GitHub refuses to start it there (#51, 3 Dec 2026)
+            try:
+                dispatch('scorecard.yml', 'main', dry=dry, sha=sha, ref=pr['head']['ref'])
+            except RuntimeError as e:
+                print(f'  could not start the deep scorecard: {e}')
+                continue
             set_status(sha, SCORECARD_STATUS, 'pending', 'queued (about 3 hours)', dry=dry)
-            dispatch('scorecard.yml', pr['head']['ref'], dry=dry)
         elif verdict == 'merge':
             try:
                 merge(pr, why, dry=dry)

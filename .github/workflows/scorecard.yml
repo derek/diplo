@@ -10,8 +10,20 @@
 # About 3 hours on GitHub's 4-core runner; free on a public repository.
 name: deep scorecard
 
+# Always started on main with the commit to score (inputs), so a branch made before this file existed can be scored
+# too (#51 on 3 Dec 2026: a dispatch on its own branch was refused, the branch had no such workflow).
 on:
   workflow_dispatch:
+    inputs:
+      sha:
+        description: 'derek/diplo commit to score'
+        required: true
+      ref:
+        description: 'its branch (to find the pull request to comment on)'
+        required: false
+        default: ''
+
+run-name: deep scorecard ${{ inputs.sha }}
 
 permissions:
   contents: read
@@ -20,7 +32,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: scorecard-${{ github.ref }}
+  group: scorecard-${{ inputs.ref || inputs.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -36,11 +48,12 @@ jobs:
     steps:
       - name: Show it running on the commit
         run: |
-          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state=pending -f context="deep scorecard" \
+          gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state=pending -f context="deep scorecard" \
             -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             -f description="Transit Trials deep scorecard against this commit: running (about 3 hours)"
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.sha }}
           path: diplo-src
       - uses: actions/checkout@v4
         with:
@@ -94,7 +107,7 @@ jobs:
           cat "$RUNNER_TEMP/out/table.md" >> "$GITHUB_STEP_SUMMARY"
           python3 - <<PY
           import json, os
-          json.dump(dict(diplo_sha='${{ github.sha }}', diplo_ref='${{ github.ref_name }}', tt_sha=os.environ['TT_SHA'],
+          json.dump(dict(diplo_sha='${{ inputs.sha }}', diplo_ref='${{ inputs.ref }}', tt_sha=os.environ['TT_SHA'],
                          new_cutoff_files=os.environ['NEW_CAL'].split(), run_id='${{ github.run_id }}',
                          run_url='${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
                          passed=$rc == 0), open(os.path.join(os.environ['RUNNER_TEMP'], 'out', 'meta.json'), 'w'), indent=1)
@@ -110,15 +123,16 @@ jobs:
         if: always()
         env:
           OUTCOME: ${{ steps.sc.outcome }}
+          SHA: ${{ inputs.sha }}
         run: |
           if [ "$OUTCOME" = "success" ]; then state=success; text="nothing worse than the Transit Trials baseline"
           else state=failure; text="a number is worse, or could not be measured: open the run"; fi
-          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state="$state" -f context="deep scorecard" \
+          gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state="$state" -f context="deep scorecard" \
             -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             -f description="$text"
-          n=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:${{ github.ref_name }}" --jq '.[0].number // empty')
+          n=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:${{ inputs.ref }}" --jq '.[0].number // empty')
           if [ -n "$n" ] && [ -s "$RUNNER_TEMP/out/table.md" ]; then
-            { echo "**Deep scorecard: $text** ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}), commit ${GITHUB_SHA::7}, Transit Trials ${TT_SHA::7}, new cutoff files:${NEW_CAL:- none})"
+            { echo "**Deep scorecard: $text** ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}), commit ${SHA::7}, Transit Trials ${TT_SHA::7}, new cutoff files:${NEW_CAL:- none})"
               echo; cat "$RUNNER_TEMP/out/table.md"; echo; echo "---"; echo "_Posted by the release bot's deep scorecard (docs/RELEASING.md)_"
             } > comment.md
             gh api "repos/${{ github.repository }}/issues/$n/comments" -F body=@comment.md > /dev/null
