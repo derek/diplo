@@ -1,7 +1,7 @@
 # Roadmap
 
 What is planned for DIPLO, release by release (first proposed 30 Nov 2026; order approved by Derek 1 Dec 2026;
-reviewed 2 Dec 2026). Derek decides the order.
+reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026). Derek decides the order.
 
 ## At a glance
 
@@ -11,7 +11,7 @@ reviewed 2 Dec 2026). Derek decides the order.
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
 | 0.6 | The "mirror test" for pulsating stars | Built; being graded |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Planned (new, 2 Dec) |
-| 0.8 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec) |
+| 0.8 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec) |
 | 0.9 | NASA 2-minute and QLP light curves | Planned |
 | 0.10 | Kepler and K2 | Planned |
 | Patches alongside | Faster TRICERATOPS (step A), clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
@@ -28,9 +28,11 @@ reviewed 2 Dec 2026). Derek decides the order.
   would bring it onto the plan. It is scheduled when it shows up a second time, or sooner if it clearly costs
   real planets. Nothing is tuned to one star.
 
-Release candidates (x.y.z-rcN) release themselves when their checks pass. Every official version is tested on
-Derek's Mac ([docs/RELEASE_TEST.md](docs/RELEASE_TEST.md)) and merged by Derek. Every release pull request runs
-Trackway, the release benchmark ([docs/TRACKWAY.md](docs/TRACKWAY.md)); report only for now.
+Every 0.x version, release candidate or official, releases itself when its checks pass (release bot, since 2 Dec
+2026: [docs/RELEASING.md](docs/RELEASING.md)). An official version also needs the deep scorecard with nothing
+worse and a passing nightly run on its release candidate. 1.0 is tested on Derek's Mac
+([docs/RELEASE_TEST.md](docs/RELEASE_TEST.md)) and merged by Derek. Every release pull request runs Trackway, the
+release benchmark ([docs/TRACKWAY.md](docs/TRACKWAY.md)); report only for now.
 
 ## Released
 
@@ -113,34 +115,39 @@ that a missing value is never a measurement, and it has happened twice, so it is
 - Checks: a test that fails on the Mimic-style answer first, the deep scorecard, and every Transit Trials case's
   FPP compared old against new.
 
-### 0.8: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026; Derek: high priority)
+### 0.8: small dips on restless stars (new, 3 Dec 2026)
 
-Blind test BH-DR4 (Transit Trials, 3 Dec) showed that the Gaia DR4 black-hole search (Search 4; code today in
-Transit Trials, `discovery-gaia-dr4/dayone/`, not in DIPLO) gets a Gaia orbit's size error wrong. DR4 publishes
-about 98% of orbits with the size (`semi_major_axis`) and its own error; the search converts them to Thiele-Innes
-numbers as if their errors were independent and rebuilds the size error from those. For near-circular orbits it
-comes out 10 to 25 times too big, so real short-period candidates fail the precision and mass-floor gates. The
-error only makes the search miss things; no published result is wrong because of it. The companion ("wobble")
-search already uses Gaia's own error and is not affected.
+On stars whose light wanders by itself (spots, pulsations, eclipses) the search misses small dips that would be
+easy on a quiet star. Seen three times in Transit Trials: young stars (TTS-0077, TTS-0087: small fakes 0 of 60),
+Limbo (TOI-173.01: the cleaning erased half of an 8-hour dip; it was on watch) and the NASA leftovers batches
+(fakes sized to be clearly visible, 7-30 times the noise, found 17 of 42 on leftover stars against 19 of 20 on
+quiet red dwarfs; Transit Trials `docs/nasa_leftovers_fakes/README.md`). Most misses never reach the peak list,
+and the missed stars carry more slow wander on the hours scale of a transit than the found ones. Derek chose on
+3 Dec to keep the leftovers batches paused until this is fixed.
 
-- The change: use the published size and its error. On its own this would also let some impostors past, so it
-  ships with the speed check (Gaia's radial velocities agree with the wobble) replacing the blunt
-  parallax-precision cut where speeds exist, as a new pre-registration (v2); the frozen v1 stays as it is.
-- Checks: a test that fails on the old error first; the known-answer test (Gaia BH1-BH3 pass, known impostors
-  fail); v1 and v2 both scored on a fresh sealed set drawn by a separate thread, which the person tuning never
-  sees (Transit Trials docs/BLIND_TESTS.md); new survivors are leads until that test backs the fix.
-- It brings the Gaia search into DIPLO, so it is its own minor release. Plan, trade-offs and an untested draft:
-  project files `blind-test/BH-DR4-results/IMPROVE.md`, `improve_code/draft_fix_not_run/`.
+- **Measure before choosing.** A benchmark of noise-sized fake planets (Transit Trials `tools/snr_fakes.py`) on
+  restless stars that no one has looked at: NASA leftovers pool rows never claimed by a batch, split once into a
+  design half and a sealed grading half, plus the quiet red-dwarf control. The 66 stars of leftovers batches 1-4
+  and the TTS-0057 blind-test stars are not used to design the change.
+- **Then one change, chosen on the design half.** The two candidates: (a) judge a dip against the noise measured
+  on its own time scale (hours), not the 15-minute scatter, in the search score; or (b) clean each star with a
+  window set by how fast its own light wanders. Only one goes into this release; the other waits.
+- **Same rules as every release.** Switched on through a new frozen cutoff file and config version; upside-down
+  data cleaned and scored exactly like the real data; deep scorecard with nothing worse; the young-star and
+  must-pass lines watched in particular; the grading half's found fraction reported with its 95% range.
+- **Success** (to be confirmed by Derek before grading): noise-sized fakes on the grading half found at a rate
+  whose 95% range overlaps the red-dwarf control's, with no rise in upside-down survivors. Then the leftovers
+  batches resume.
 
 ### 0.9: more light curves
 
 Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six Transit
 Trials cases currently come out "not measured: no data" because of this. It will change more results than any
-other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8 until 3 Dec.)
+other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8 until 3 Dec 2026.)
 
 ### 0.10: Kepler and K2
 
-Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9 until 3 Dec.)
+Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9 until 3 Dec 2026.)
 
 ## Patches alongside (no result may move)
 
@@ -167,7 +174,6 @@ Each line says what would put it on the plan. "Seen again" means on a different 
 | Weakness | Seen on | What would schedule it |
 | --- | --- | --- |
 | Pulsations fail the flatness check and LEO-Vetter on a real signal | Tremor, TOI-4505.01 | Seen again, or 0.6 grading shows the mirror test leaves pulsators costing planted planets. Then the parked pre-whitening becomes its own release. |
-| The cleaning erases part of a long dip (about 8 hours) | Limbo, TOI-173.01 | Seen again, or a planted-planet check shows long dips lost. |
 | Dips that arrive early or late (TTVs) break the tests that stack all dips together | Stutter, TOI-1434.01 | Seen again. Then a per-dip timing step, so stacked tests use each dip's own time. |
 | The spin test reads a giant planet's period as the star's spin | HAT-P-18 b | Seen again. Then a new `rot_min_power` cutoff file. |
 | Flatness rejects small planted fakes on young stars; one upside-down flatness false alarm | Young-star search; TIC 30270183 | A second sign that traces to a measuring fault (0.3 found none). |
