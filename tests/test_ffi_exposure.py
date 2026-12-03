@@ -7,6 +7,7 @@ northern sky (sectors 14-26). The corrected times are switched on only by a deep
 """
 import glob
 import os
+import re
 
 import numpy as np
 import pytest
@@ -47,8 +48,10 @@ def test_bad_tables_refused(rows):
 
 
 def test_shipped_cutoff_files_keep_legacy_times():
-    # No released deep_tests file lists exposure times, so none of them moves a result.
+    # Every deep_tests file before v11 lists no exposure times, so none of them moves a result.
     for path in glob.glob(os.path.join(CAL_DIR, 'deep_tests_v*.yaml')):
+        if int(re.search(r'_v(\d+)\.yaml$', path).group(1)) >= 11:
+            continue
         with open(path) as fh:
             cal = yaml.safe_load(fh)
         assert fit.exposure_table(cal) == fit.LEGACY_FFI_EXPOSURE, os.path.basename(path)
@@ -64,3 +67,13 @@ def test_model_integrates_sector_20_over_30_minutes():
     a = legacy(0.5, 3.0, 0.1, 0.3, 0.0, 0.4, 0.3)
     b = fixed(0.5, 3.0, 0.1, 0.3, 0.0, 0.4, 0.3)
     assert a.min() < b.min()      # a longer exposure smears the dip: shallower bottom
+
+
+def test_v11_switches_the_corrected_times_on():
+    with open(os.path.join(CAL_DIR, 'deep_tests_v11.yaml')) as fh:
+        cal = yaml.safe_load(fh)
+    assert fit.exposure_table(cal) == fit.TESS_FFI_EXPOSURE
+    # the shipped 0.8 configs use it; the 0.7 ones still do not
+    from transit import config
+    assert config.load('quick@5').cutoff_files['deep'] == 'deep_tests_v11.yaml'
+    assert config.load('quick@4').cutoff_files['deep'] == 'deep_tests_v10.yaml'

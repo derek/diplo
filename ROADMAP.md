@@ -11,7 +11,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
 | 0.6 | The "mirror test" for pulsating stars | Built; being graded |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Built 3 Dec; pull request, released after 0.6 |
-| 0.8 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec) |
+| 0.8 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Built (diplo PR open, on hold until 0.7 releases) |
 | 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8) |
 | 0.10 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9) |
 | 0.11 | NASA 2-minute and QLP light curves | Planned |
@@ -128,6 +128,11 @@ sectors 1-26, 10 minutes for 27-55, 200 seconds after. Until now sectors 14-26 w
 skews the transit fit (star-density and shape tests) and TRICERATOPS for northern stars. A new deep_tests file
 (after v10) lists `ffi_exposure_seconds`, with new config versions; deep scorecard with nothing worse. Derek, 3 Dec
 2026: its own release, right after 0.7.
+
+**Built (3 Dec 2026):** `deep_tests_v11` carries the table (30 min up to sector 26, 10 min up to 55, 200 s after) and
+is named by `quick@5` / `full@5`; v10 and every older file keep the old times, so older results reproduce exactly.
+Only the transit fit (star-density and shape tests) and the exposure time handed to TRICERATOPS can move, and only
+for stars with data in sectors 14-26. No cutoff is changed.
 
 ### 0.9: small dips on restless stars (new, 3 Dec 2026; was 0.8)
 
