@@ -10,9 +10,12 @@ switch-over.
 ## Never
 - **Never change how a signal is found, measured or judged without the deep scorecard.** Science changes are
   built here, one per release ([ROADMAP.md](ROADMAP.md)), switched on only through a new frozen cutoff file and
-  a new shipped config version, so the older configs give exactly the older results. Before release, the deep
-  scorecard is run in Transit Trials against this branch (`python3 tools/scorecard.py --deep`, with the new
-  cutoff file), and nothing may get worse. A change that must not move a result (wording, install, speed) is
+  a new shipped config version, so the older configs give exactly the older results. The release bot runs the
+  Transit Trials deep scorecard on every pull request that touches `tools/`, `calibration/` or `pyproject.toml`
+  (workflow `deep scorecard`, with this branch's new cutoff files), and it merges only if nothing got worse. A
+  second science change waits until the first has been released. If a new cutoff file has `motivated_by:`, add
+  its row to Transit Trials' docs/MOTIVATED_BY.md (a docs PR there) before this one merges. Otherwise the pin
+  bump is held for it. A change that must not move a result (wording, install, speed) is
   checked with Transit Trials' DIPLO upgrade check (workflow `DIPLO case re-runs`: pinned DIPLO vs this
   branch, case by case). Never tune a setting to one star.
 - **Never edit a frozen cutoff file** in `calibration/` or a registry row; a change is a new version file,
@@ -21,10 +24,12 @@ switch-over.
 - **Never count an outage, timeout, empty input or missing value as a pass.** It is *not measured*.
 - **Never call a candidate a planet** or anything "validated". Tiers: Strong candidate, Vetted, Weak candidate,
   Unconfirmed signal, Ruled out.
-- **Never publish a release, push a tag, or switch on Zenodo** without Derek. Release candidates (x.y.z-rcN)
-  release themselves when every check on release-please's pull request passes (Derek, 28 Nov 2026); official
-  versions are merged by Derek only, after the "Before 1.0" checklist in docs/STANDALONE.md, which includes
-  testing outside CI. Zenodo is switched on for derek/diplo only, just before 1.0.
+- **Never merge, release or push a tag by hand, and never switch on Zenodo**, without Derek. Since 2 Dec 2026 the
+  release bot does merging and releasing ([docs/RELEASING.md](docs/RELEASING.md); Derek: "Yes, all of it"). Pull
+  requests merge when their checks pass. Code, cutoff and dependency changes also need the deep scorecard with
+  nothing worse. Release candidates become official versions after a passing nightly run. 1.0 and later are
+  Derek's, after the "Before 1.0" checklist in docs/STANDALONE.md. A draft or the `hold` label stops the bot. Zenodo
+  is switched on for derek/diplo only, just before 1.0.
 - Never commit secrets or files over 5 MB; never force-push main.
 
 ## Always
@@ -33,8 +38,8 @@ switch-over.
 - Write commit messages as conventional commits (`feat:`, `fix:`, `docs:`, `deps:`, `ci:`, `chore:`, `test:`),
   in plain words: release-please turns `feat:`, `fix:`, `docs:` and `deps:` lines into CHANGELOG.md. Never edit
   the version (`tools/transit/__init__.py`, `CITATION.cff`, `.release-please-manifest.json`) or the generated
-  CHANGELOG sections by hand: release-please's release pull request does that, and merging it is the
-  release.
+  CHANGELOG sections by hand: release-please's release pull request does that, and merging it (the release
+  bot's job below 1.0) is the release.
 - Add each new install or run problem and its fix to [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 - Write for someone who is not an astronomer; open replies with the result. Ideas go to GitHub Discussions,
   problems to Issues; no Contributing section.

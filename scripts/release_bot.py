@@ -1,0 +1,448 @@
+"""The release bot: merges green pull requests and moves releases along by itself (Derek, 2 Dec 2026).
+
+Think of Lighthouse CI with a performance budget: a build that stays inside the budget ships without anyone
+clicking deploy, and a build that breaks it waits for a person. Here the budget is the Transit Trials deep
+scorecard's "never get worse" rule (docs/RELEASING.md).
+
+    python3 scripts/release_bot.py sweep          # what .github/workflows/release-bot.yml runs
+    python3 scripts/release_bot.py sweep --dry-run
+
+One sweep does, in order:
+1. Release train. When release-please proposes an official version that has had no release candidate yet, it pushes
+   the "start the release candidates" commit (Release-As: X.Y.Z-rc1). When the newest release is a candidate that is
+   on PyPI, nothing new is waiting, and a nightly run on main that includes it passed, it pushes the "official
+   release" commit (Release-As: X.Y.Z). Never for 1.0 or later: those stay Derek's.
+2. Each open pull request from this repository that is not a draft and has no `hold` label:
+   - ordinary pull request: the tests workflow passed on its newest commit; if it touches code, cutoffs or
+     dependencies, the deep scorecard passed on that commit too (the bot starts it once the tests are green);
+     if it is a science change (a new calibration file or a shipped config), no other science change has merged
+     since the last official release ("one science change per release");
+   - release-please's pull request: the "release checks" passed; a release candidate also needs the latest nightly
+     run on main not to have failed; an official version needs a release candidate of it, the deep scorecard on the
+     release commit, and a version below 1.0.
+   Then it squash-merges exactly the commit that was checked and starts release-please on main.
+
+Nothing is counted as a pass that was not measured: a missing check, a check still running or a scorecard that could
+not finish all mean "wait". The repository variable RELEASE_BOT=off stops the bot entirely.
+"""
+import argparse
+import base64
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+
+REPO = os.environ.get('GITHUB_REPOSITORY', 'derek/diplo')
+RELEASE_BRANCH = 'release-please--'
+SCORECARD_STATUS = 'deep scorecard'
+SCIENCE_STATUS = 'one science change per release'
+RELEASE_STATUS = 'release checks'
+
+# A change to any of these can move a result, so it needs the deep scorecard before it merges.
+SCORECARD_PATHS = ('tools/', 'calibration/', 'pyproject.toml')
+# These switch on new science (AGENTS.md: "switched on only through a new frozen cutoff file and a new shipped
+# config version"), so only one of them may land per release.
+CONFIG_DIR = 'tools/transit/configs/'
+
+
+# ---------------------------------------------------------------- pure rules (tested in tests/test_release_bot.py)
+
+def parse_version(v):
+    """'0.5.0-rc1' or 'v0.5.0rc1' -> (0, 5, 0, 1); an official version sorts after its candidates (rc = inf)."""
+    m = re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)(?:-?rc(\d+))?', v.strip())
+    if not m:
+        return None
+    a, b, c, rc = m.groups()
+    return int(a), int(b), int(c), (int(rc) if rc else float('inf'))
+
+
+def is_rc(v):
+    p = parse_version(v)
+    return bool(p) and p[3] != float('inf')
+
+
+def base_version(v):
+    a, b, c, _ = parse_version(v)
+    return f'{a}.{b}.{c}'
+
+
+def pypi_name(v):
+    """release-please's '0.5.0-rc1' is '0.5.0rc1' on PyPI."""
+    return v.replace('-rc', 'rc')
+
+
+def needs_scorecard(files):
+    return any(f['filename'].startswith(SCORECARD_PATHS) for f in files)
+
+
+def science_files(files):
+    """The files in a change that switch on new science: a new cutoff file or a changed shipped config."""
+    out = []
+    for f in files:
+        name, status = f['filename'], f.get('status', 'modified')
+        if name.startswith('calibration/') and name.endswith('.yaml') and status == 'added':
+            out.append(name)
+        elif name.startswith(CONFIG_DIR):
+            out.append(name)
+    return out
+
+
+def train_step(tags, proposed, pending_release_as, nightly_includes_rc, rc_on_pypi):
+    """What the release train should push next, or None.
+
+    tags: every release tag (v0.5.0-rc1, v0.5.0, ...); proposed: the version on release-please's open pull request,
+    or None; pending_release_as: a Release-As commit is already on main since the last release (wait for
+    release-please); nightly_includes_rc: the latest nightly run on main passed and ran on a commit that includes
+    the newest release; rc_on_pypi: the newest release candidate can be installed from PyPI.
+    Returns ('start-rc', '0.6.0-rc1') or ('promote', '0.5.0') or None.
+    """
+    if pending_release_as:
+        return None
+    versions = sorted((t for t in tags if parse_version(t)), key=parse_version)
+    if proposed and not is_rc(proposed):
+        x = base_version(proposed)
+        if parse_version(x)[0] >= 1:
+            return None                                     # 1.0 and later: Derek
+        if not any(is_rc(t) and base_version(t) == x for t in versions):
+            return ('start-rc', f'{x}-rc1')
+        return None                                         # already promoted: the release PR handles it
+    if proposed:                                            # a newer candidate is still waiting to be released
+        return None
+    if not versions or not is_rc(versions[-1]):
+        return None
+    x = base_version(versions[-1])
+    if parse_version(x)[0] >= 1 or not nightly_includes_rc or not rc_on_pypi:
+        return None
+    return ('promote', x)
+
+
+def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_since_release):
+    """('merge' | 'wait' | 'start-scorecard', why) for a pull request that is not release-please's."""
+    if pr.get('draft'):
+        return 'wait', 'draft'
+    if any(lb['name'] == 'hold' for lb in pr.get('labels', [])):
+        return 'wait', 'labelled hold'
+    if pr['head']['repo'] is None or pr['head']['repo']['full_name'] != REPO:
+        return 'wait', 'from a fork: a person merges it'
+    if pr['head']['ref'].startswith(RELEASE_BRANCH):
+        return 'wait', 'release pull request'
+    if tests_ok is None:
+        return 'wait', 'tests not finished (or not run) on the newest commit'
+    if not tests_ok:
+        return 'wait', 'tests failed'
+    sci = science_files(files)
+    if sci and other_science_since_release:
+        return 'wait', (f'science change ({", ".join(sci)}) but {other_science_since_release} already merged since '
+                        'the last official release: one science change per release')
+    if needs_scorecard(files):
+        if scorecard_state is None:
+            return 'start-scorecard', 'touches code, cutoffs or dependencies: deep scorecard needed'
+        if scorecard_state != 'success':
+            return 'wait', f'deep scorecard {scorecard_state}'
+    return 'merge', 'every check passed'
+
+
+def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tags):
+    """('merge' | 'wait' | 'start-scorecard', why) for release-please's pull request."""
+    if pr.get('draft'):
+        return 'wait', 'draft'
+    if any(lb['name'] == 'hold' for lb in pr.get('labels', [])):
+        return 'wait', 'labelled hold'
+    if parse_version(version) is None:
+        return 'wait', f'cannot read the version {version!r}'
+    if parse_version(version)[0] >= 1:
+        return 'wait', f'{version} is 1.0 or later: Derek merges it after professional review'
+    if release_state != 'success':
+        return 'wait', f'release checks {release_state or "not started"}'
+    if is_rc(version):
+        if nightly not in ('success', 'none'):
+            return 'wait', f"the latest nightly run on main ended '{nightly}': fix it before a release candidate merges"
+        return 'merge', 'release candidate: every release check passed'
+    if not any(is_rc(t) and base_version(t) == version for t in tags):
+        return 'wait', f'no release candidate of {version} yet'
+    if scorecard_state is None:
+        return 'start-scorecard', 'official release: deep scorecard on the release commit needed'
+    if scorecard_state != 'success':
+        return 'wait', f'deep scorecard {scorecard_state}'
+    return 'merge', 'official release: release checks and deep scorecard passed'
+
+
+# ---------------------------------------------------------------- GitHub
+
+def gh(path, method='GET', fields=None, raw=False):
+    cmd = ['gh', 'api', '-X', method, path]
+    for k, v in (fields or {}).items():
+        cmd += ['-F' if isinstance(v, bool) else '-f', f'{k}={str(v).lower() if isinstance(v, bool) else v}']
+    out = subprocess.run(cmd, capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(f'gh api {method} {path}: {out.stderr.strip() or out.stdout.strip()}')
+    return out.stdout if raw else (json.loads(out.stdout) if out.stdout.strip() else None)
+
+
+def gh_pages(path):
+    out, page = [], 1
+    sep = '&' if '?' in path else '?'
+    while True:
+        chunk = gh(f'{path}{sep}per_page=100&page={page}')
+        items = chunk if isinstance(chunk, list) else next(v for v in chunk.values() if isinstance(v, list))
+        out += items
+        if len(items) < 100:
+            return out
+        page += 1
+
+
+def status_of(sha, context):
+    """The newest commit status with this name on the commit: 'success', 'pending', 'failure', 'error' or None."""
+    for s in gh(f'repos/{REPO}/commits/{sha}/statuses?per_page=100') or []:   # newest first
+        if s['context'] == context:
+            return s['state']
+    return None
+
+
+def scorecard_stalled(sha, minutes=15):
+    """The "deep scorecard" status on this commit says pending, but no scorecard run for it is queued or running and
+    the status is older than `minutes` (a start that failed, or a run that died before reporting): start it again."""
+    for s in gh(f'repos/{REPO}/commits/{sha}/statuses?per_page=100') or []:
+        if s['context'] == SCORECARD_STATUS:
+            if s['state'] != 'pending':
+                return False
+            age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(
+                s['updated_at'].replace('Z', '+00:00'))
+            if age < datetime.timedelta(minutes=minutes):
+                return False
+            break
+    else:
+        return False
+    runs = gh(f'repos/{REPO}/actions/workflows/scorecard.yml/runs?per_page=50')['workflow_runs']
+    return not any(r['display_title'] == f'deep scorecard {sha}' and r['status'] != 'completed' for r in runs)
+
+
+def set_status(sha, context, state, text, url=None, dry=False):
+    print(f'  status {context!r} -> {state}: {text}')
+    if not dry:
+        f = dict(state=state, context=context, description=text[:139])
+        if url:
+            f['target_url'] = url
+        gh(f'repos/{REPO}/statuses/{sha}', 'POST', f)
+
+
+REQUIRED_JOBS = ('install (', 'old-python-refused')   # the tests workflow's blocking jobs (archives only reports)
+
+
+def tests_ok(sha):
+    """True / False from the tests workflow's blocking jobs on this commit; None while any is missing or running.
+
+    Read job by job (check runs), not from the run's overall result, because the run is still going (its last job
+    wakes this bot) when the bot first looks."""
+    runs = gh(f'repos/{REPO}/commits/{sha}/check-runs?per_page=100')['check_runs']
+    req = [r for r in runs if r['name'].startswith(REQUIRED_JOBS)]
+    newest = {}
+    for r in sorted(req, key=lambda r: r['started_at'] or ''):
+        newest[r['name']] = r                               # a re-run replaces the older result
+    if len([n for n in newest if n.startswith('install (')]) < 3 or 'old-python-refused' not in newest:
+        return None
+    if any(r['status'] != 'completed' for r in newest.values()):
+        return None
+    return all(r['conclusion'] == 'success' for r in newest.values())
+
+
+def nightly_state():
+    """(result, commit) of the newest nightly run on main whose checks have finished; ('none', None) if there is none.
+
+    The run's last job wakes this bot, so the newest run may still show as running: its result is then read from its
+    finished jobs."""
+    runs = gh(f'repos/{REPO}/actions/workflows/nightly.yml/runs?branch=main&per_page=5')['workflow_runs']
+    for run in runs:
+        if run['status'] == 'completed':
+            return run['conclusion'], run['head_sha']
+        jobs = [j for j in gh(f"repos/{REPO}/actions/runs/{run['id']}/jobs?per_page=100")['jobs']
+                if j['name'] != 'wake-release-bot']
+        if jobs and all(j['status'] == 'completed' for j in jobs):
+            ok = all(j['conclusion'] in ('success', 'skipped') for j in jobs if not j['name'].endswith('/ archives'))
+            return ('success' if ok else 'failure'), run['head_sha']
+    return 'none', None
+
+
+def includes(base_sha, head_sha):
+    if not base_sha or not head_sha:
+        return False
+    return gh(f'repos/{REPO}/compare/{base_sha}...{head_sha}')['status'] in ('ahead', 'identical')
+
+
+def tags():
+    return [t['name'] for t in gh_pages(f'repos/{REPO}/tags')]
+
+
+def last_official_tag(all_tags):
+    off = sorted((t for t in all_tags if parse_version(t) and not is_rc(t)), key=parse_version)
+    return off[-1] if off else None
+
+
+def science_since(tag):
+    """The first science file merged on main since this tag, or None."""
+    if not tag:
+        return None
+    cmp = gh(f'repos/{REPO}/compare/{tag}...main')
+    for c in cmp.get('commits', []):
+        files = gh(f"repos/{REPO}/commits/{c['sha']}").get('files', [])
+        sci = science_files(files)
+        if sci:
+            return f"{sci[0]} ({c['sha'][:7]})"
+    return None
+
+
+def release_as_pending(all_tags):
+    """A Release-As commit is on main since the newest release: release-please has not caught up yet."""
+    vs = sorted((t for t in all_tags if parse_version(t)), key=parse_version)
+    if not vs:
+        return False
+    cmp = gh(f'repos/{REPO}/compare/{vs[-1]}...main')
+    return any('Release-As:' in c['commit']['message'] for c in cmp.get('commits', []))
+
+
+def on_pypi(version):
+    try:
+        with urllib.request.urlopen(f'https://pypi.org/pypi/diplo/{pypi_name(version)}/json', timeout=30) as r:
+            return r.status == 200
+    except Exception:
+        return False                                        # unreachable is not measured: do not promote
+
+
+def manifest_version(ref):
+    c = gh(f'repos/{REPO}/contents/.release-please-manifest.json?ref={ref}')
+    return json.loads(base64.b64decode(c['content']))['.']
+
+
+def dispatch(workflow, git_ref, dry=False, **inputs):
+    """Start a workflow on git_ref (a branch). inputs are the workflow's own inputs, and may include one named "ref"
+    (scorecard.yml's), which is why this argument is not called ref (bot crash, 3 Dec 2026)."""
+    fields = dict(ref=git_ref, **{f'inputs[{k}]': v for k, v in inputs.items()})
+    print(f'  start {workflow} on {git_ref} {inputs or ""}')
+    if not dry:
+        gh(f'repos/{REPO}/actions/workflows/{workflow}/dispatches', 'POST', fields)
+    return fields
+
+
+def merge(pr, why, dry=False):
+    print(f"  MERGE #{pr['number']} ({why})")
+    if dry:
+        return
+    gh(f"repos/{REPO}/pulls/{pr['number']}/merge", 'PUT',
+       dict(merge_method='squash', sha=pr['head']['sha']))   # only the exact commit that was checked
+    dispatch('release-please.yml', 'main')                    # a merge by the built-in token starts nothing itself
+
+
+def push_release_as(kind, version, dry=False):
+    """Commit the release-please setting and the Release-As footer straight to main (one commit, so it keeps the
+    footer), the same commit a person made by hand before (#38, #47, #48)."""
+    prerelease = kind == 'start-rc'
+    if kind == 'start-rc':
+        title = f'chore: start the {base_version(version)} release candidates ({version})'
+        body = ('Opened by the release bot (docs/RELEASING.md): release-please proposed an official version that '
+                'has had no release candidate yet.')
+    else:
+        title = f'chore: release {version} (official, not a release candidate)'
+        body = ('Pushed by the release bot (docs/RELEASING.md): the newest release candidate is on PyPI, nothing '
+                'new is waiting, and a nightly run on main that includes it passed.')
+    print(f'  push to main: {title} / Release-As: {version}')
+    if dry:
+        return
+    cfg = json.load(open('release-please-config.json'))
+    cfg['packages']['.']['prerelease'] = prerelease
+    with open('release-please-config.json', 'w') as f:
+        json.dump(cfg, f, indent=2)
+        f.write('\n')
+    run = lambda *a: subprocess.run(a, check=True)
+    run('git', 'add', 'release-please-config.json')
+    run('git', '-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
+        'commit', '--allow-empty', '-m', title, '-m', body, '-m', f'Release-As: {version}')
+    run('git', 'push', 'origin', 'HEAD:main')
+    dispatch('release-please.yml', 'main')
+
+
+# ---------------------------------------------------------------- the sweep
+
+def sweep(dry=False):
+    all_tags = tags()
+    prs = gh_pages(f'repos/{REPO}/pulls?state=open')
+    release_prs = [p for p in prs if p['head']['ref'].startswith(RELEASE_BRANCH)]
+    proposed = manifest_version(release_prs[0]['head']['ref']) if release_prs else None
+    nightly, nightly_sha = nightly_state()
+
+    # 1. release train
+    newest = sorted((t for t in all_tags if parse_version(t)), key=parse_version)
+    newest = newest[-1] if newest else None
+    nightly_ok = False
+    rc_pypi = False
+    if newest and is_rc(newest) and not proposed:
+        tag_sha = gh(f'repos/{REPO}/commits/{newest}')['sha']
+        nightly_ok = nightly == 'success' and includes(tag_sha, nightly_sha)
+        rc_pypi = on_pypi(newest.lstrip('v'))
+    step = train_step(all_tags, proposed, release_as_pending(all_tags), nightly_ok, rc_pypi)
+    print(f'release train: newest {newest}, proposed {proposed}, nightly {nightly} -> {step or "nothing to do"}')
+    if step:
+        push_release_as(*step, dry=dry)
+        return                                              # release-please rewrites its PR; next sweep goes on
+
+    # 2. pull requests
+    official = last_official_tag(all_tags)
+    other_science = None
+    science_checked = False
+    for pr in sorted(prs, key=lambda p: p['number']):
+        sha = pr['head']['sha']
+        print(f"#{pr['number']} {pr['title']} ({pr['head']['ref']} @ {sha[:7]})")
+        if pr['head']['ref'].startswith(RELEASE_BRANCH):
+            version = manifest_version(pr['head']['ref'])
+            verdict, why = release_pr_verdict(pr, version, status_of(sha, RELEASE_STATUS),
+                                              status_of(sha, SCORECARD_STATUS), nightly, all_tags)
+        else:
+            files = gh_pages(f"repos/{REPO}/pulls/{pr['number']}/files")
+            if science_files(files) and not science_checked:
+                other_science, science_checked = science_since(official), True
+            verdict, why = ordinary_pr_verdict(pr, files, tests_ok(sha), status_of(sha, SCORECARD_STATUS),
+                                               other_science if science_files(files) else None)
+            if science_files(files) and not pr.get('draft'):
+                state = 'pending' if 'one science change' in why else 'success'
+                if status_of(sha, SCIENCE_STATUS) != state:
+                    set_status(sha, SCIENCE_STATUS, state,
+                               why if state == 'pending' else 'the only science change since the last official release',
+                               dry=dry)
+        print(f'  -> {verdict}: {why}')
+        if verdict == 'wait' and why == 'deep scorecard pending' and scorecard_stalled(sha):
+            verdict, why = 'start-scorecard', 'deep scorecard marked running, but no run is going: starting it again'
+            print(f'  -> {verdict}: {why}')
+        if verdict == 'start-scorecard':
+            # always started on main with the commit to score: a branch made before scorecard.yml existed has no
+            # such workflow, and GitHub refuses to start it there (#51, 3 Dec 2026)
+            try:
+                dispatch('scorecard.yml', 'main', dry=dry, sha=sha, ref=pr['head']['ref'])
+            except Exception as e:                          # never let one pull request stop the sweep
+                print(f'  could not start the deep scorecard: {e}')
+                continue
+            set_status(sha, SCORECARD_STATUS, 'pending', 'queued (about 3 hours)', dry=dry)
+        elif verdict == 'merge':
+            try:
+                merge(pr, why, dry=dry)
+            except RuntimeError as e:                       # a conflict, or the branch moved: try again next sweep
+                print(f'  could not merge: {e}')
+                continue
+            return                                          # one merge per sweep: the others re-check against new main
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('command', choices=['sweep'])
+    ap.add_argument('--dry-run', action='store_true', help='print what it would do, change nothing')
+    a = ap.parse_args(argv)
+    if os.environ.get('RELEASE_BOT', '').lower() == 'off':
+        print('RELEASE_BOT=off: the release bot is switched off (repository variable)')
+        return 0
+    sweep(dry=a.dry_run)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

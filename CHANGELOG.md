@@ -6,6 +6,30 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.5.0](https://github.com/derek/diplo/compare/v0.5.0-rc1...v0.5.0) (2026-12-02)
+
+
+### Other
+
+* release 0.5.0 (official, not a release candidate) ([#48](https://github.com/derek/diplo/issues/48)) ([cb873e7](https://github.com/derek/diplo/commit/cb873e7ee9229a0cd9b3f07e0533526e4a23d0f4))
+
+## [0.5.0-rc1](https://github.com/derek/diplo/compare/v0.4.0...v0.5.0-rc1) (2026-12-02)
+
+
+### New
+
+* second noise test for single dips (empty-sky control, gate S1) ([#45](https://github.com/derek/diplo/issues/45)) ([bc18e39](https://github.com/derek/diplo/commit/bc18e3974b5418676d30ae41d5f25a9f2fd8b9d9))
+
+
+### Documentation
+
+* review the roadmap (0.4 released; TRICERATOPS guard as 0.7; one-off issues on watch) ([#44](https://github.com/derek/diplo/issues/44)) ([273aeb1](https://github.com/derek/diplo/commit/273aeb1a6a8a7d3cf5e910debc5aaeb6bbe70b62))
+
+
+### Other
+
+* start the 0.5 release candidates (0.5.0-rc1): a second noise test for single dips (empty-sky control, gate S1) ([#47](https://github.com/derek/diplo/issues/47)) ([e1425ea](https://github.com/derek/diplo/commit/e1425eae6984af06a3b41af041e7a5ac8a4391d4))
+
 ## [0.4.0](https://github.com/derek/diplo/compare/v0.4.0-rc2...v0.4.0) (2026-12-02)
 
 

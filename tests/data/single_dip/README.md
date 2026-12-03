@@ -27,3 +27,17 @@ python3 tests/data/single_dip/scripts/build_replay.py      # writes tests/data/s
 
 (`calibration/single_transit_gates_v3.yaml` names the file by its first path, `tests/data/single_dip_replay.csv.gz`; it
 moved here before the pull request merged.)
+
+## Empty-sky control rows (DIPLO 0.5)
+
+Rows with `sign` 0 are dips found in the empty-sky control (`tools/transit/skyctl.py`) of the four K-dwarf slices,
+measured 1-2 Dec 2026 with `scripts/control.py measure` (settings: `control:` block of
+`calibration/single_transit_gates_v5.yaml`) and added with `scripts/control.py add`. `control_coverage.csv` gives the
+stars whose control was measured per sample (400 of 400 each; none for TTS-0013 and TTS-0042). Rebuild (about 6.5
+hours, mostly TESScut downloads; use a scratch cut-out folder, not the shared cache):
+
+```bash
+export LCCACHE_BULK=/tmp/scratch-bulk CONTROL_DELETE_CUTOUTS=1 NUMBA_NUM_THREADS=1
+for s in TTS-0072 TTS-0081 TTS-0084 TTS-0089; do python3 tests/data/single_dip/scripts/control.py measure <transit-trials>/searches/$s $SD_WORK/ctl/$s; done
+python3 tests/data/single_dip/scripts/control.py add $SD_WORK/ctl/TTS-0072 $SD_WORK/ctl/TTS-0081 $SD_WORK/ctl/TTS-0084 $SD_WORK/ctl/TTS-0089
+```

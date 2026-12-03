@@ -1,7 +1,8 @@
 # Testing a DIPLO release on your own Mac
 
-Every official DIPLO version (0.1.0, 0.2.0, ...) is tried on a real Mac before it is released, outside the
-automatic checks. This page is that test, one step at a time. It takes about 20 minutes plus waiting, needs
+DIPLO 1.0 is tried on a real Mac before it is released, outside the automatic checks (0.x versions until 0.5.0
+were too; since 2 Dec 2026 they rely on the CI installs on Linux, Intel Mac and Apple-silicon Mac and release
+themselves: [RELEASING.md](RELEASING.md)). Anyone can also run it on any version. This page is that test, one step at a time. It takes about 20 minutes plus waiting, needs
 no Python knowledge, and doesn't touch anything else on your computer: everything goes in one folder that you
 delete at the end.
 

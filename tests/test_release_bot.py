@@ -1,0 +1,102 @@
+"""The release bot's rules (scripts/release_bot.py, docs/RELEASING.md): what merges by itself and what waits."""
+import importlib.util
+import os
+
+HERE = os.path.dirname(__file__)
+SPEC = importlib.util.spec_from_file_location('release_bot', os.path.join(HERE, '..', 'scripts', 'release_bot.py'))
+rb = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(rb)
+
+
+def pr(ref='claude/x', draft=False, labels=(), fork=False):
+    return dict(number=1, title='t', draft=draft, labels=[dict(name=n) for n in labels],
+                head=dict(ref=ref, sha='abc', repo=dict(full_name='someone/diplo' if fork else rb.REPO)))
+
+
+DOCS = [dict(filename='docs/GUIDE.md', status='modified')]
+CODE = [dict(filename='tools/transit/periodic.py', status='modified')]
+SCIENCE = [dict(filename='calibration/periodic_gates_v9.yaml', status='added'),
+           dict(filename='tools/transit/configs/default.yaml', status='modified')]
+
+
+def test_versions_sort_candidates_before_the_official_release():
+    assert rb.parse_version('v0.5.0-rc2') < rb.parse_version('v0.5.0') < rb.parse_version('0.5.1-rc1')
+    assert rb.is_rc('0.5.0-rc1') and not rb.is_rc('v0.5.0')
+    assert rb.pypi_name('0.5.0-rc1') == '0.5.0rc1'
+    assert rb.parse_version('not-a-version') is None
+
+
+def test_science_means_a_new_cutoff_file_or_a_shipped_config():
+    assert rb.science_files(SCIENCE) == ['calibration/periodic_gates_v9.yaml', 'tools/transit/configs/default.yaml']
+    assert rb.science_files([dict(filename='calibration/REGISTRY.csv', status='modified')]) == []
+    assert rb.science_files(CODE) == [] and rb.needs_scorecard(CODE) and not rb.needs_scorecard(DOCS)
+    assert rb.needs_scorecard([dict(filename='pyproject.toml', status='modified')])   # dependencies can move results
+
+
+def test_ordinary_pull_requests():
+    v = rb.ordinary_pr_verdict
+    assert v(pr(), DOCS, True, None, None)[0] == 'merge'
+    assert v(pr(draft=True), DOCS, True, None, None)[0] == 'wait'
+    assert v(pr(labels=['hold']), DOCS, True, None, None)[0] == 'wait'
+    assert v(pr(fork=True), DOCS, True, None, None)[0] == 'wait'
+    assert v(pr(), DOCS, None, None, None)[0] == 'wait'           # tests not finished: not measured, never a pass
+    assert v(pr(), DOCS, False, None, None)[0] == 'wait'
+    # code: the scorecard starts only after the tests passed, and only its success lets it through
+    assert v(pr(), CODE, True, None, None)[0] == 'start-scorecard'
+    assert v(pr(), CODE, False, None, None)[0] == 'wait'
+    assert v(pr(), CODE, True, 'pending', None)[0] == 'wait'
+    assert v(pr(), CODE, True, 'failure', None)[0] == 'wait'
+    assert v(pr(), CODE, True, 'error', None)[0] == 'wait'
+    assert v(pr(), CODE, True, 'success', None)[0] == 'merge'
+    # one science change per release
+    assert v(pr(), SCIENCE, True, 'success', None)[0] == 'merge'
+    verdict, why = v(pr(), SCIENCE, True, 'success', 'calibration/single_transit_gates_v5.yaml (e1425ea)')
+    assert verdict == 'wait' and 'one science change per release' in why
+
+
+def test_release_pull_requests():
+    v = rb.release_pr_verdict
+    rel = pr(ref='release-please--branches--main--components--diplo')
+    tags = ['v0.4.0', 'v0.5.0-rc1']
+    assert v(rel, '0.5.0-rc2', 'success', None, 'success', tags)[0] == 'merge'
+    assert v(rel, '0.5.0-rc2', 'success', None, 'none', tags)[0] == 'merge'
+    assert v(rel, '0.5.0-rc2', 'success', None, 'failure', tags)[0] == 'wait'     # nightly failed
+    assert v(rel, '0.5.0-rc2', 'pending', None, 'success', tags)[0] == 'wait'
+    assert v(rel, '0.5.0-rc2', None, None, 'success', tags)[0] == 'wait'
+    # official: needs a release candidate and the deep scorecard on the release commit
+    assert v(rel, '0.5.0', 'success', None, 'success', tags)[0] == 'start-scorecard'
+    assert v(rel, '0.5.0', 'success', 'pending', 'success', tags)[0] == 'wait'
+    assert v(rel, '0.5.0', 'success', 'failure', 'success', tags)[0] == 'wait'
+    assert v(rel, '0.5.0', 'success', 'success', 'success', tags)[0] == 'merge'
+    assert v(rel, '0.6.0', 'success', 'success', 'success', tags)[0] == 'wait'    # never released as a candidate
+    # 1.0 waits for professional review and Derek, whatever the checks say
+    assert v(rel, '1.0.0', 'success', 'success', 'success', tags + ['v1.0.0-rc1'])[0] == 'wait'
+    assert v(rel, '1.0.0-rc1', 'success', None, 'success', tags)[0] == 'wait'
+    assert v(pr(ref=rel['head']['ref'], labels=['hold']), '0.5.0-rc2', 'success', None, 'success', tags)[0] == 'wait'
+
+
+def test_release_train():
+    t = rb.train_step
+    tags = ['v0.4.0', 'v0.5.0-rc1', 'v0.5.0']
+    # a new official version proposed with no candidate yet: start the candidates
+    assert t(tags, '0.5.1', False, False, False) == ('start-rc', '0.5.1-rc1')
+    assert t(tags, '0.6.0', False, False, False) == ('start-rc', '0.6.0-rc1')
+    assert t(tags, '0.6.0', True, False, False) is None                   # release-please has not caught up yet
+    assert t(tags, '1.0.0', False, False, False) is None                  # never 1.0
+    assert t(tags, '0.6.0-rc1', False, False, False) is None              # already a candidate
+    # newest release is a candidate, nothing waiting: promote once a nightly that includes it passed and PyPI has it
+    rc = tags + ['v0.6.0-rc1', 'v0.6.0-rc2']
+    assert t(rc, None, False, True, True) == ('promote', '0.6.0')
+    assert t(rc, None, False, False, True) is None                        # no passing nightly on it yet
+    assert t(rc, None, False, True, False) is None                        # not on PyPI (or PyPI unreachable)
+    assert t(rc, '0.6.0-rc3', False, True, True) is None                  # a newer candidate is on its way
+    assert t(rc, '0.6.0', False, True, True) is None                      # already promoted: release PR's turn
+    assert t(rc, None, True, True, True) is None
+    assert t(tags, None, False, True, True) is None                       # newest is official: nothing to do
+    assert t(['v1.0.0-rc1'], None, False, True, True) is None
+
+
+def test_scorecard_start_passes_the_commit_and_its_branch():
+    # scorecard.yml has an input called "ref"; it must not clash with the branch the workflow runs on (3 Dec 2026)
+    f = rb.dispatch('scorecard.yml', 'main', dry=True, sha='abc', ref='claude/x')
+    assert f == {'ref': 'main', 'inputs[sha]': 'abc', 'inputs[ref]': 'claude/x'}

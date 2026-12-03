@@ -1,8 +1,9 @@
 # Keeps one open "Release x.y.z" pull request with the CHANGELOG written from conventional commits
 # (feat:, fix:, docs:, ...) and the version bumped, and starts the full checks on it (installs on three kinds
 # of computer and a real star; an official version also gets Ember with all 20 TRICERATOPS runs and the ten
-# known answers, which for release candidates run nightly on main instead, nightly.yml). A release candidate (x.y.z-rcN)
-# merges itself when they all pass (Derek, 28 Nov 2026); an official version waits for Derek to merge it.
+# known answers, which for release candidates run nightly on main instead, nightly.yml). The release bot
+# (scripts/release_bot.py, docs/RELEASING.md) merges it when they pass: a release candidate (x.y.z-rcN) straight away,
+# an official version below 1.0 after the deep scorecard too (Derek, 2 Dec 2026). 1.0 waits for Derek.
 # Merging the PR is the release:
 # release-please then tags it and publishes the GitHub release, and starts workflow.yml on the new tag,
 # which re-runs every check (incl. the real star) before uploading to PyPI.
@@ -13,7 +14,7 @@ name: release-please
 on:
   push:
     branches: [main]
-  workflow_dispatch:     # started by tests.yml after it merges a release-candidate PR
+  workflow_dispatch:     # started by the release bot after it merges or pushes to main
 
 permissions:
   contents: write
@@ -39,6 +40,12 @@ jobs:
             # answers run nightly (nightly.yml, since 30 Nov 2026); an official version gets everything
             v=$(gh api "repos/${{ github.repository }}/contents/.release-please-manifest.json?ref=$b" --jq '.content' | base64 -d | python3 -c "import json,sys; print(json.load(sys.stdin)['.'])")
             case "$v" in *-rc*) full=false ;; *) full=true ;; esac
+            # an official version that has had no release candidate yet: the release bot first turns it into
+            # X.Y.Z-rc1 (docs/RELEASING.md), so its checks would be thrown away; wake the bot instead
+            if [ "$full" = true ] && [ "$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/v$v-rc" --jq length)" = 0 ]; then
+              gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main
+              continue
+            fi
             gh workflow run tests.yml --repo "${{ github.repository }}" --ref "$b" -f real_star=true -f full_star=$full
             # Trackway, the release benchmark (docs/TRACKWAY.md): report only, it never holds the release
             gh workflow run trackway.yml --repo "${{ github.repository }}" --ref "$b" || echo "Trackway could not start (report only)"

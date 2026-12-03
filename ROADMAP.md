@@ -1,137 +1,227 @@
 # Roadmap
 
-What is planned for DIPLO, release by release (proposed 30 Nov 2026; Derek decides the order from 0.3 on).
+What is planned for DIPLO, release by release (first proposed 30 Nov 2026; order approved by Derek 1 Dec 2026;
+reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026). Derek decides the order.
 
-Two rules apply to every release after 0.1.0:
+## At a glance
 
-- **One science change per release.** If a number moves, there is only one change that could have moved it.
+| Release | What it changes | State (2 Dec 2026) |
+| --- | --- | --- |
+| 0.1 to 0.4 | Same results as the old toolkit; configs and rule files; flatness and clipping fixes; hold-out fix | Released (0.4.0 on 2 Dec; Transit Trials pins it) |
+| 0.5 | A sky check for single dips | Built; deep scorecard running |
+| 0.6 | The "mirror test" for pulsating stars | Built; being graded |
+| 0.7 | TRICERATOPS: a broken answer counts as not measured | Planned (new, 2 Dec) |
+| 0.8 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec) |
+| 0.9 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec) |
+| 0.10 | NASA 2-minute and QLP light curves | Planned |
+| 0.11 | Kepler and K2 | Planned |
+| Patches alongside | Faster TRICERATOPS (step A), clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
+| 1.0 | After review by professional astronomers | Waiting |
+
+## The rules for every release
+
+- **One science change per minor release.** If a number moves, there is only one change that could have moved it.
 - **Every science change runs the deep scorecard, with nothing worse** (the Transit Trials "never get worse"
-  rule). The scorecard is run in Transit Trials against the new DIPLO version.
+  rule). The scorecard is run in Transit Trials against the new DIPLO version, with the new frozen cutoff file.
+- **A patch (x.y.Z) can never move a result.** Wording, install, speed and outage messages only, checked with
+  Transit Trials' DIPLO case re-runs (pinned DIPLO against the new one, case by case).
+- **Fix what recurs, watch what doesn't.** A weakness seen on one star goes under [On watch](#on-watch) with what
+  would bring it onto the plan. It is scheduled when it shows up a second time, or sooner if it clearly costs
+  real planets. Nothing is tuned to one star.
 
-Release candidates (x.y.z-rcN) release themselves when their checks pass. Every official version is tested on
-Derek's Mac ([docs/RELEASE_TEST.md](docs/RELEASE_TEST.md)) and merged by Derek.
+Every 0.x version, release candidate or official, releases itself when its checks pass (release bot, since 2 Dec
+2026: [docs/RELEASING.md](docs/RELEASING.md)). An official version also needs the deep scorecard with nothing
+worse and a passing nightly run on its release candidate. 1.0 is tested on Derek's Mac
+([docs/RELEASE_TEST.md](docs/RELEASE_TEST.md)) and merged by Derek. Every release pull request runs Trackway, the
+release benchmark ([docs/TRACKWAY.md](docs/TRACKWAY.md)); report only for now.
 
-## 0.1.0: the same results as the Transit Trials toolkit
+## Released
 
-The version Transit Trials switches to ([checklist](https://github.com/derek/transit-trials/blob/main/docs/SWITCH_TO_DIPLO.md)).
+### 0.1.0: the same results as the Transit Trials toolkit
 
-- Copy the last two Transit Trials fixes (the dip-shape test with its fit-crash fix, and the single-dip cutoff).
-- The deep scorecard on DIPLO matches the toolkit's, star for star.
-- The case re-runs give the same verdict on 16 of 16 cases.
-- Derek's Mac test, then Derek merges the release pull request. Transit Trials then pins `diplo==0.1.0`.
+The version Transit Trials switched to
+([checklist](https://github.com/derek/transit-trials/blob/main/docs/SWITCH_TO_DIPLO.md)): the deep scorecard
+matched the old toolkit star for star, and the case re-runs gave the same verdict on 16 of 16 cases.
 
-## 0.2: configs, rule files and neutral reports (no science change)
+### 0.2: configs, rule files and neutral reports (no science change)
 
 - **Neutral reports by default.** A report says what was measured and against which frozen cutoff: within the
   cutoff, outside it, or not measured. It gives no verdict.
 - **Configs** (`--config`, [docs/CONFIG.md](docs/CONFIG.md)). One file describes a whole run: which steps run,
   which frozen cutoff files they use (by name, never numbers), which rules give a tier and which reports are
-  written. DIPLO ships `quick` and `full`; configs are versioned and every result records the config's
-  fingerprint. `--quick` and `--rules` are gone.
-- **Rule files.** A config's `rules:` names a rule file that anyone can write. DIPLO ships no rules
-  of its own. The Transit Trials tier ladder (Strong candidate, Vetted, Weak candidate, Unconfirmed signal,
-  Ruled out) becomes Transit Trials' own file, `rules/gauntlet.yaml`, frozen there like a cutoff file, so a
-  change to it needs no new DIPLO version but still gets the deep scorecard. Rules only read the measurements,
-  and something not measured never counts as a pass, whatever a rule file says. No measurement changes, so
-  Transit Trials keeps identical results with its own config, which names `rules/gauntlet.yaml`.
-- **Pulsating-star fix: parked** (30 Nov 2026, Derek). Built and checked on 96 A/F stars, it did not lower the
-  upside-down cutoff (the v7 flatness rule already holds those stars back) and found no more planted planets
-  that pass every gate, so 0.2 ships without it. Code on branch `park/pulsation-prewhiten`, results in
-  [docs/PULSATION.md](docs/PULSATION.md); revisit after the 0.3 flatness work.
+  written. Configs are versioned and every result records the config's fingerprint.
+- **Rule files.** A config's `rules:` names a rule file that anyone can write. DIPLO ships no rules of its own;
+  the Transit Trials tier ladder is Transit Trials' own frozen file, `rules/gauntlet.yaml`. Something not
+  measured never counts as a pass, whatever a rule file says.
+- 0.2.1 made the vetting tests faster without changing a result.
 
-Before 0.3, the false alarms on upside-down light curves are recounted with the 0.2 code, so the next three
-fixes are measured against a fresh starting point.
+### 0.3: flatness and clipping (1 Dec 2026)
 
-## 0.3: flatness measurement review
-
-How "Flat outside the dips" is measured. Two signs of trouble so far: an upside-down false alarm on
-TIC 30270183, and a young-star search where it rejected 7 of 8 small planted fake planets that the search had
-found. First in this list because it is the change most likely to be costing real planets.
-
-The same release brings the giant-planet gate set (`giant_gates`) up to the v7 flatness rule, which it still
-lacks: in the blind test TTS-0057, 6 of the 8 real planets the flatness check dropped were giant-sized (Transit
-Trials PR #225; Derek agreed, 30 Nov 2026). `giant_gates_v1` still has the old `G1_oot`; the v7 rule (Transit
-Trials PR #250) is ported as `giant_gates_v2` and scored on the deep scorecard and the giant-gate study (TTS-0054).
-The 40 TTS-0057 stars are spent: they are not used to design or check it. After 0.3, a fresh blind test on new
-stars, following the TTS-0057 pre-registered design, with a longer TRICERATOPS limit per star (2 stars took over
-4 hours there) or a look at why it is that slow.
-
-What 0.3 shipped (1 Dec 2026), each change scored on its own:
+Each change scored on its own:
 - `periodic_gates_v8`: the cleaning no longer deletes the middle of dips deeper than 20 times the scatter (it
   measured WASP-18 b at a third of its depth). Deep scorecard: 28 of 28 lines the same.
-- `giant_gates_v2`: giant planets get the v7 flatness rule, unchanged. Held-back halves: Exoplanet Watch giants
-  passing 10 -> 12 of 20, settled giant planets kept 13 -> 14 of 28, false positives let through 7 -> 7 of 34.
-  Deep scorecard: 28 of 28 lines the same. The season test was checked and kept (as information only it would
-  let 5 more false positives through for 1 planet).
-- Not in 0.3: the two first signs above (TIC 30270183, the young-star fakes) were not traced to a measuring fault;
-  the spin test fails some planets whose stars flicker weakly at the orbital period (HAT-P-18 b), which is a
-  cutoff question (`rot_min_power`) for a later release; and DIPLO's own runs still judge every signal with
-  `periodic_gates` (only Transit Trials routes giant-sized signals to `giant_gates`).
-- Release: 0.3.0-rc1 passed every release check (1 Dec 2026); Derek released 0.3.0 without the Mac test.
+- `giant_gates_v2`: giant planets get the v7 flatness rule. Held-back halves: Exoplanet Watch giants passing
+  10 -> 12 of 20, settled giant planets kept 13 -> 14 of 28, false positives let through 7 -> 7 of 34. Deep
+  scorecard: 28 of 28 lines the same.
+- Not traced to a measuring fault, so not changed: an upside-down false alarm on TIC 30270183, and a young-star
+  search where flatness rejected 7 of 8 small planted fakes (both now [on watch](#on-watch)).
 
-## 0.4: hold-out "missing" fix
+### 0.4: hold-out "missing" fix (2 Dec 2026)
 
-The hold-out test (refit with part of the data left out) called 20 of 135 real signals "missing"
-(Transit Trials PR #272). The fix is already designed.
+The hold-out test (refit with part of the data left out) called real signals "missing" when it could not know
+where their dips should fall. It now calls a dip missing only when the predicted dip time is known well enough
+(`deep_tests_v9`). On the locked half (122 stars) real signals called missing went from 19 to 5, with the same
+81 passes and no extra noise passes. Deep scorecard: 28 of 28 lines the same. Released 2 Dec 2026; Transit
+Trials pins `diplo[leo]==0.4.0` (Transit Trials PR #355).
 
-## 0.5: a second noise test for single dips
+Release tooling fixed on the way (#39): release-please needs squash merges, and the nightly needed permission to
+post its status.
 
-A second, independent check of whether a single dip stands out from the star's noise (design written).
+## Next
 
-## 0.6: more light curves
+### 0.5: a sky check for single dips
 
-Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six
-Transit Trials cases currently come out "not measured: no data" because of this. It will change more results
-than any other item here, so it goes in a release of its own.
+A second, independent check of whether a single dip stands out from the star's noise: search a patch of empty
+sky next to each star as well, and set the cutoff at least as high as the highest dip found there. Derek chose
+to run the sky check (gate S1) only for dips that pass every other check, which keeps it cheap. Design:
+`docs/SINGLE_DIP_CONTROL.md` on the 0.5 branch; draft `single_transit_gates_v5`. Built 1 Dec 2026; deep
+scorecard running, pull request after it.
 
-## 0.7: Kepler and K2
+### 0.6: pulsating stars, the "mirror test"
 
-Search Kepler and K2 data as well as TESS. Exomoon searches wait on this.
+Stars that pulse in smooth waves push the detection cutoffs up (four Transit Trials hunts, plus TTS-0096 with
+the current flatness rule). A smooth wave looks just as strong when the light curve is turned upside down, and a
+real dip does not, so the new gate `G1_mirror` rejects a signal that is about as strong upside down. It is applied
+to real and upside-down data alike. Design: `docs/MIRROR.md` on the 0.6 branch; draft `periodic_gates_v9`. Built
+2 Dec 2026, being graded on seven earlier searches; adopted only if no planted fake is lost to it, false alarms
+do not rise and the deep scorecard is not worse. Builds on 0.5, so it is released after 0.5.
 
-## Later: an optional GPU search (number given when it is scheduled)
+What 0.6 does not fix: on a pulsating star the waves can also fail the "flat outside the dips" check and
+LEO-Vetter (Tremor, TOI-4505.01). That needs the waves removed first (pre-whitening, parked on branch
+`park/pulsation-prewhiten`, [docs/PULSATION.md](docs/PULSATION.md)); it is [on watch](#on-watch).
 
-The dip search tries every period, start time and dip length independently, which is the kind of work a graphics
-card (GPU) does well; GPU versions of the same box search (such as cuvarbase) are often 10 to 100 times faster.
-It would make very large runs practical, such as every star in a TESS full-frame sector. It would not speed up
-the hourly hunts much: their time goes mostly to the vetting tests (0.2.1 sped those up), and at full-frame scale
-getting the light curves becomes the next limit.
+### 0.7: TRICERATOPS, a broken answer counts as not measured (new, 2 Dec 2026)
 
-- Optional: an extra (`pip install diplo[gpu]`) plus a config setting that picks it; without a GPU, DIPLO uses
-  today's search. Where the GPU comes from (for example Modal) stays outside DIPLO.
-- A science change: it must find the same dips at the same strength, so it gets its own minor release, a check
-  that it detects the same signals as the CPU search on a known sample, and the deep scorecard.
-- Order (Derek, 1 Dec 2026): after 0.3 and not before the machine-learning second-opinion trial; first a match on a
-  known sample, then one full-frame sector as a trial. A GPU costs roughly $1 to $3 an hour, so it is for a few big
-  runs, not a permanent all-sky search.
+When TRICERATOPS is missing an input it needs (seen when the star's mass was missing), it does not stop: it gives
+the same false-positive score in every run, with every scenario equally likely (FPP 0.857, NFPP 0.286 on Mimic,
+TOI-2265.01; also on Sidecar, TOI-2670.01). DIPLO currently reports that as a real score. That breaks the rule
+that a missing value is never a measurement, and it has happened twice, so it is scheduled.
 
-## Later: a faster TRICERATOPS (number given when it is scheduled)
+- The change: TRICERATOPS is *not measured* when its inputs are incomplete (star mass or radius missing) or its
+  answer is degenerate (every run identical, or every scenario equally likely). The same rule for every star; no
+  cutoff is tuned.
+- Why its own minor release: it can move a result (a candidate whose score was a broken one loses that score),
+  so by the rules it is a science change, even though it only enforces an old rule. It is small, so it goes
+  before the much larger data release.
+- Checks: a test that fails on the Mimic-style answer first, the deep scorecard, and every Transit Trials case's
+  FPP compared old against new.
 
-One TRICERATOPS score takes 45 to 90 minutes per candidate on 4 cores (measured 1 Dec 2026: Ember 166 s a run,
-20 to 25 runs; three quarters of each run is drawing fake transit curves). The aim is a few minutes, so Transit
-Trials can score every candidate that survives the quick checks, not only the last few. Plan and measurements:
-[docs/FAST_TRICERATOPS.md](docs/FAST_TRICERATOPS.md).
+### 0.8: small dips on restless stars (new, 3 Dec 2026)
 
-- Step A, no result change: run the 25 runs side by side on separate machines (Modal, in Transit Trials), cache
-  each star's setup, keep the compiled model. About 70 minutes down to about 5 of waiting; same cost.
-- Step B, a science change in its own minor release: the slow part rewritten in JAX for a GPU, same one million
-  draws and same 20 runs, first proven to match TRICERATOPS draw for draw on the processor, then on a GPU; deep
-  scorecard and every case's FPP old vs new. Estimate 1 to 3 minutes and a few cents per candidate. Optional extra
-  (`diplo[gpu]`); without a GPU, today's TRICERATOPS.
-- Order: after 0.3. GPU trials within the Modal budget; anything beyond a few dollars is asked first.
+On stars whose light wanders by itself (spots, pulsations, eclipses) the search misses small dips that would be
+easy on a quiet star. Seen three times in Transit Trials: young stars (TTS-0077, TTS-0087: small fakes 0 of 60),
+Limbo (TOI-173.01: the cleaning erased half of an 8-hour dip; it was on watch) and the NASA leftovers batches
+(fakes sized to be clearly visible, 7-30 times the noise, found 17 of 42 on leftover stars against 19 of 20 on
+quiet red dwarfs; Transit Trials `docs/nasa_leftovers_fakes/README.md`). Most misses never reach the peak list,
+and the missed stars carry more slow wander on the hours scale of a transit than the found ones. Derek chose on
+3 Dec to keep the leftovers batches paused until this is fixed.
 
-## Later: ExoMiner++ as an optional extra
+- **Measure before choosing.** A benchmark of noise-sized fake planets (Transit Trials `tools/snr_fakes.py`) on
+  restless stars that no one has looked at: NASA leftovers pool rows never claimed by a batch, split once into a
+  design half and a sealed grading half, plus the quiet red-dwarf control. The 66 stars of leftovers batches 1-4
+  and the TTS-0057 blind-test stars are not used to design the change.
+- **Then one change, chosen on the design half.** The two candidates: (a) judge a dip against the noise measured
+  on its own time scale (hours), not the 15-minute scatter, in the search score; or (b) clean each star with a
+  window set by how fast its own light wanders. Only one goes into this release; the other waits.
+- **Same rules as every release.** Switched on through a new frozen cutoff file and config version; upside-down
+  data cleaned and scored exactly like the real data; deep scorecard with nothing worse; the young-star and
+  must-pass lines watched in particular; the grading half's found fraction reported with its 95% range.
+- **Success** (to be confirmed by Derek before grading): noise-sized fakes on the grading half found at a rate
+  whose 95% range overlaps the red-dwarf control's, with no rise in upside-down survivors. Then the leftovers
+  batches resume.
 
-ExoMiner++ as an optional DIPLO extra (needs Docker; information only, a peer to TRICERATOPS; code currently in
-Transit Trials PR #318; moves over in a later release).
+### 0.9: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026)
+
+Derek, 3 Dec 2026: high priority, after the restless-star fix (0.8). Blind test BH-DR4 (Transit Trials, 3 Dec)
+showed that the Gaia DR4 black-hole search (Search 4; code today in Transit Trials, `discovery-gaia-dr4/dayone/`,
+not in DIPLO) gets a Gaia orbit's size error wrong. DR4 publishes about 98% of orbits with the size
+(`semi_major_axis`) and its own error; the search converts them to Thiele-Innes numbers as if their errors were
+independent and rebuilds the size error from those. For near-circular orbits it comes out 10 to 25 times too big,
+so real short-period candidates fail the precision and mass-floor gates. The error only makes the search miss
+things; no published result is wrong because of it. The companion ("wobble") search already uses Gaia's own error
+and is not affected.
+
+- The change: use the published size and its error. On its own this would also let some impostors past, so it
+  ships with the speed check (Gaia's radial velocities agree with the wobble) replacing the blunt
+  parallax-precision cut where speeds exist, as a new pre-registration (v2); the frozen v1 stays as it is.
+- Checks: a test that fails on the old error first; the known-answer test (Gaia BH1-BH3 pass, known impostors
+  fail); v1 and v2 both scored on a fresh sealed set drawn by a separate thread, which the person tuning never
+  sees (Transit Trials docs/BLIND_TESTS.md); new survivors are leads until that test backs the fix.
+- It brings the Gaia search into DIPLO, so it is its own minor release. Plan, trade-offs and an untested draft:
+  project files `blind-test/BH-DR4-results/IMPROVE.md`, `improve_code/draft_fix_not_run/`.
+
+### 0.10: more light curves
+
+Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six Transit
+Trials cases currently come out "not measured: no data" because of this. It will change more results than any
+other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8 and then 0.9 on 3 Dec 2026.)
+
+### 0.11: Kepler and K2
+
+Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9 and then 0.10 on 3 Dec 2026.)
+
+## Patches alongside (no result may move)
+
+These go out as x.y.Z patches between the minor releases, each checked with the DIPLO case re-runs.
+
+- **Faster TRICERATOPS, step A.** One TRICERATOPS score takes 45 to 90 minutes per candidate on 4 cores. Step A
+  runs the 20 to 25 runs side by side (Modal, in Transit Trials), caches each star's setup and keeps the compiled
+  model: about 70 minutes of waiting down to about 5, same cost, same answers. Plan:
+  [docs/FAST_TRICERATOPS.md](docs/FAST_TRICERATOPS.md). Not started yet.
+- **Say "archive down" when an archive is down.** The nightly and the TRICERATOPS step have reported a bare
+  `IndexError: list index out of range` when the Gaia archive did not answer. The result was already *not
+  measured*; the message should name the outage so nobody chases a bug. Add it to
+  [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+- **More published lists in the "already known" check** (`known.py`, information only). The check missed the
+  DTARPS-S candidate tables (Melton et al. 2024, AJ 167, 202 and 203), which SIMBAD, ADS, VizieR and VSX do not
+  index by star, and three Transit Trials cases are in them (Goliath, Carousel, Mask). Ship a copy of those
+  tables, with their source, as an extra known list. It never changes a tier, so it is a patch. Transit Trials'
+  literature look-up needs the same fix on its side.
+
+## On watch (seen once; not scheduled)
+
+Each line says what would put it on the plan. "Seen again" means on a different star.
+
+| Weakness | Seen on | What would schedule it |
+| --- | --- | --- |
+| Pulsations fail the flatness check and LEO-Vetter on a real signal | Tremor, TOI-4505.01 | Seen again, or 0.6 grading shows the mirror test leaves pulsators costing planted planets. Then the parked pre-whitening becomes its own release. |
+| Dips that arrive early or late (TTVs) break the tests that stack all dips together | Stutter, TOI-1434.01 | Seen again. Then a per-dip timing step, so stacked tests use each dip's own time. |
+| The spin test reads a giant planet's period as the star's spin | HAT-P-18 b | Seen again. Then a new `rot_min_power` cutoff file. |
+| Flatness rejects small planted fakes on young stars; one upside-down flatness false alarm | Young-star search; TIC 30270183 | A second sign that traces to a measuring fault (0.3 found none). |
+
+## Later (no number until scheduled)
+
+- **Faster TRICERATOPS, step B.** The slow part rewritten in JAX for a GPU, proven to match TRICERATOPS draw for
+  draw first; 1 to 3 minutes and a few cents a candidate. A science change in its own minor release, optional
+  extra (`diplo[gpu]`). GPU trials stay within the Modal budget; anything beyond a few dollars is asked first.
+- **An optional GPU search.** The dip search on a graphics card, often 10 to 100 times faster, for very large
+  runs such as a whole TESS sector; it would not speed up the hourly hunts much. Optional extra plus a config
+  setting; a science change with its own minor release. Derek's order (1 Dec): after the machine-learning
+  second-opinion trial, which is parked, so this waits too.
+- **ExoMiner++ as an optional extra** (needs Docker; information only, beside TRICERATOPS). Parked.
+- **A fresh blind test on new stars**, following the TTS-0057 design (the 40 TTS-0057 stars are spent). Due since
+  0.3; run in Transit Trials, best after 0.6 so it tests the current gates.
 
 ## 1.0: after professional review
 
-1.0 waits until DIPLO has been reviewed by professional astronomers, not only until its checks pass. Zenodo
-is switched on for derek/diplo just before 1.0.
+1.0 waits until DIPLO has been reviewed by professional astronomers, not only until its checks pass. Zenodo is
+switched on for derek/diplo just before 1.0.
 
 ## Separate from the releases
 
-- **Cloud runs and a report cache** (no science change): stars run on Modal by a separate project (Modal is
-  not part of DIPLO), finished reports kept in a cache on `diplodic.us` (a Cloudflare Worker and R2) so the same star, version,
-  config and data are never analysed twice ([docs/REPORT_CACHE.md](docs/REPORT_CACHE.md)). Cloudflare free tier, Modal credit plus up to $15 a month
-  (Derek, 1 Dec 2026); nothing public without Derek's go-ahead.
+- **Cloud runs and a report cache** (no science change): stars run on Modal by a separate project (Modal is not
+  part of DIPLO), finished reports kept in a cache on `diplodic.us` (a Cloudflare Worker and R2) so the same star,
+  version, config and data are never analysed twice ([docs/REPORT_CACHE.md](docs/REPORT_CACHE.md)). Cloudflare
+  free tier, Modal credit plus up to $15 a month (Derek, 1 Dec 2026); nothing public without Derek's go-ahead.
+- **Trackway and Strata**: the release benchmark and its history page
+  ([docs/TRACKWAY.md](docs/TRACKWAY.md)); report only until Derek decides it may block a release.
