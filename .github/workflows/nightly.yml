@@ -25,7 +25,7 @@ jobs:
     with:
       real_star: true
       full_star: true
-      live_data: true          # the real star runs against the live archives and saves their answers for release checks
+      live_data: true          # the real star, Ember and the known answers run against the live archives and save their data for the (offline) release checks
 
   wake-release-bot:
     # a passing nightly run can let the newest release candidate become the official version; the bot reads this

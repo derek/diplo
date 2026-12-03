@@ -1,5 +1,6 @@
 """Release checks must not depend on outside archives (Derek, 1 Dec 2026): the archive check never blocks a
-release, the real star replays the nightly run's saved archive answers, and only the nightly run saves them."""
+release, the real star, Ember and the known answers replay the nightly run's saved archive data with the network
+off, and only the nightly run saves it."""
 import os
 
 import pytest
@@ -16,21 +17,26 @@ def _load(name):
 def test_the_archive_check_never_blocks_a_release():
     jobs = _load('tests.yml')['jobs']
     assert jobs['archives'].get('continue-on-error') is True
-    # the auto-release job was replaced by the release bot (#50), which reads the release-status job's result
-    assert 'auto-release' not in jobs
-    assert 'archives' not in jobs['release-status']['needs']
+    for name, job in jobs.items():
+        assert 'archives' not in (job.get('needs') or []), name
     install = ' '.join(s.get('run', '') for s in jobs['install']['steps'])
     assert 'diplo check --local' in install and 'diplo check\n' not in install
 
 
-def test_the_real_star_replays_saved_answers_and_falls_back_to_live():
-    steps = _load('tests.yml')['jobs']['real-star']['steps']
-    restore = next(s for s in steps if str(s.get('uses', '')).startswith('actions/cache/restore'))
-    save = next(s for s in steps if str(s.get('uses', '')).startswith('actions/cache/save'))
-    assert restore['if'] == '${{ !inputs.live_data }}' and 'live_data' in save['if']
-    run = next(s for s in steps if 'SAVED' in (s.get('env') or {}))['run']
-    assert 'HTTPS_PROXY=http://127.0.0.1:9' in run          # the replay really has no network
-    assert run.rstrip().endswith('check')                  # anything short of the expected answer runs it live
+def test_release_checks_replay_saved_data_with_the_network_off_and_never_go_live():
+    # Derek, 3 Dec 2026: "Can we not have dependencies on external services in CI?" (diplo #58)
+    jobs = _load('tests.yml')['jobs']
+    for name, artifact in (('real-star', 'archive-data-real-star'), ('full-star', 'archive-data-full-star'),
+                           ('known-answers', 'archive-data-known-answer-')):
+        steps = jobs[name]['steps']
+        get = next(s for s in steps if 'saved_archive_data.sh' in s.get('run', ''))
+        assert get['if'] == '${{ !inputs.live_data }}' and artifact in get['run']
+        check = next(s for s in steps if 'HTTPS_PROXY' in (s.get('env') or {}))
+        assert "!inputs.live_data && 'http://127.0.0.1:9'" in check['env']['HTTPS_PROXY']   # network off
+        save = next(s for s in steps if str(s.get('uses', '')).startswith('actions/upload-artifact')
+                    and artifact in str(s['with']['name']))
+        assert 'inputs.live_data' in save['if']                         # only the live (nightly) run saves
+        assert not any(str(s.get('uses', '')).startswith('actions/cache') for s in steps)
 
 
 def test_only_the_nightly_run_saves_archive_answers():

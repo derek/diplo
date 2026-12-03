@@ -85,12 +85,14 @@ release checks use it since 0.3 (1 Dec 2026, after two archive timeouts held up 
 archives are still checked in a separate job that reports but does not block. Run plain `diplo check` again
 later to see whether the archive is back.
 
-### (For maintainers) The release check's real star says "Running the star live"
-Release checks replay the archive answers saved by the latest nightly run on main, with the network off, so an
-archive outage cannot hold up a release candidate. That warning means no saved answers were found (the Actions
-cache keeps them about a week after last use) or they did not give the expected result; the check then runs the
-star live, which needs the archives. Run the nightly workflow (or `tests` with "real star" and "live data" ticked)
-on main to save fresh answers.
+### (For maintainers) A release check says "No saved archive data"
+Release checks (the real star, Ember and the ten known answers) run with the network off and replay the archive
+data the latest nightly run on main saved as artifacts (`archive-data-real-star`, `archive-data-full-star`,
+`archive-data-known-answer-N`, kept 14 days). That error means none of the last ten finished nightly runs saved
+it, for example because the nightly failed for two weeks. Run the nightly workflow on main (or `tests` with
+"real star", "full star" and "live data" ticked) to save fresh data. A check that fails offline but passes live
+means some step asks the network for something the nightly did not save: add it to what the nightly saves rather
+than letting the check go online.
 
 ### TRICERATOPS fails with `CERTIFICATE_VERIFY_FAILED` / SSL errors
 That is TRICERATOPS 1.0.x, which asks the TRILEGAL server (stev.oapd.inaf.it) for background stars; that
@@ -104,7 +106,7 @@ noise on the screen: the run goes on, and if the archive really was needed the s
 
 ### A test says "not measured: an archive the tool needs was down"
 An archive did not answer (ESA's Gaia archive has maintenance windows; NASA's archives are sometimes busy).
-DIPLO already uses the Heidelberg copy of Gaia and NASA's download service as fallbacks. Run `diplo check`,
+DIPLO already falls back by itself: Gaia questions go to ESA's Gaia archive when the Heidelberg copy does not answer (since 3 Dec 2026), and light curves come from NASA's download service when the bulk files do not. Run `diplo check`,
 then the same command again later: downloads are kept, so a second run is faster.
 
 ### "Not found" for a known signal

@@ -7,7 +7,13 @@
 # Started by the release bot, once per commit: on a pull request that touches tools/, calibration/ or
 # pyproject.toml after its tests passed, and on an official release pull request (that run is the version's record,
 # which Transit Trials' pin bump copies into its scorecards/ folder instead of running it again).
-# About 3 hours on GitHub's 4-core runner; free on a public repository.
+# About 3 hours on GitHub's 4-core runner when the archives answer quickly; free on a public repository.
+#
+# GitHub stops a job after 6 hours. On 3 Dec 2026 every scorecard ran into that limit (slow Gaia archive) and was
+# cancelled with nothing written, which blocked #60, #61 and #62. So each run now stops the scorecard itself before
+# the limit, keeps every finished part (tools/scorecard.py --resume-dir, uploaded as "deep-scorecard-resume") and
+# starts a continuation run (part 2, then 3) that picks up where it stopped. The status stays "pending" in between.
+# A scorecard still unfinished after part 3 is red ("could not be measured"): never a pass.
 name: deep scorecard
 
 # Always started on main with the commit to score (inputs), so a branch made before this file existed can be scored
@@ -22,6 +28,14 @@ on:
         description: 'its branch (to find the pull request to comment on)'
         required: false
         default: ''
+      part:
+        description: 'which part of a scorecard too long for one job (1 = a new scorecard)'
+        required: false
+        default: '1'
+      resume_from:
+        description: 'the run whose finished parts this one continues (set by the run itself)'
+        required: false
+        default: ''
 
 run-name: deep scorecard ${{ inputs.sha }}
 
@@ -32,7 +46,8 @@ permissions:
   actions: write
 
 concurrency:
-  group: scorecard-${{ inputs.ref || inputs.sha }}
+  # per part: the continuation (part 2, 3) starts while its parent is still saving, and must not cancel it
+  group: scorecard-${{ inputs.ref || inputs.sha }}-part${{ inputs.part }}
   cancel-in-progress: true
 
 jobs:
@@ -48,9 +63,10 @@ jobs:
     steps:
       - name: Show it running on the commit
         run: |
+          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
           gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state=pending -f context="deep scorecard" \
             -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -f description="Transit Trials deep scorecard against this commit: running (about 3 hours)"
+            -f description="Transit Trials deep scorecard against this commit: running (part ${{ inputs.part }}, about 3 hours in all)"
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.sha }}
@@ -89,19 +105,43 @@ jobs:
           path: ${{ runner.temp }}/lccache
           key: lccache-deep-scorecard-${{ github.run_id }}
           restore-keys: lccache-deep-scorecard-
-      - name: Deep scorecard (one retry if an archive was down)
+      - name: The parts the previous run finished
+        if: ${{ inputs.resume_from != '' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/resume"
+          art=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.resume_from }}/artifacts" \
+                  --jq '.artifacts[] | select(.name == "deep-scorecard-resume" and (.expired | not)) | .id' | head -1)
+          [ -n "$art" ] || { echo "::error::run ${{ inputs.resume_from }} left no finished parts"; exit 1; }
+          gh api "repos/${{ github.repository }}/actions/artifacts/$art/zip" > "$RUNNER_TEMP/resume.zip"
+          unzip -q -o "$RUNNER_TEMP/resume.zip" -d "$RUNNER_TEMP/resume"
+          echo "Continuing from run ${{ inputs.resume_from }}: $(ls "$RUNNER_TEMP/resume" | wc -l) parts already finished" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Deep scorecard (one retry if an archive was down; stops before GitHub's 6-hour limit)
         id: sc
         working-directory: tt
         run: |
           mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/resume"
-          run() { python3 -u tools/scorecard.py --deep --markdown --resume-dir "$RUNNER_TEMP/resume" \
+          # leave 25 minutes of the 355 for saving the finished parts, the cache and the status
+          left() { echo $(( (JOB_START + 330*60 - $(date +%s)) / 60 )); }
+          run() { m=$(left); [ "$m" -gt 5 ] || return 124
+                  timeout "${m}m" python3 -u tools/scorecard.py --deep --markdown --resume-dir "$RUNNER_TEMP/resume" \
                     --out "$RUNNER_TEMP/out/scorecard.json" > "$RUNNER_TEMP/out/table.md"; }
           if run; then rc=0; else rc=$?; fi
+          pkill -f 'tools/scorecard.py' || true      # its worker processes, if the time limit stopped it
+          if [ $rc -eq 124 ]; then
+            echo "Out of time with $(ls "$RUNNER_TEMP/resume" | wc -l) parts finished: a new run continues from here" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "continue=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           cat "$RUNNER_TEMP/out/table.md"
-          if [ $rc -ne 0 ] && grep -q UNMEASURED "$RUNNER_TEMP/out/table.md"; then
+          if [ $rc -ne 0 ] && grep -q UNMEASURED "$RUNNER_TEMP/out/table.md" && [ "$(left)" -gt 40 ]; then
             echo "Some runs could not be measured; trying those again in 10 minutes (finished runs are kept)"
             sleep 600
             if run; then rc=0; else rc=$?; fi
+            pkill -f 'tools/scorecard.py' || true
+            if [ $rc -eq 124 ]; then
+              echo "continue=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             cat "$RUNNER_TEMP/out/table.md"
           fi
           cat "$RUNNER_TEMP/out/table.md" >> "$GITHUB_STEP_SUMMARY"
@@ -110,22 +150,43 @@ jobs:
           json.dump(dict(diplo_sha='${{ inputs.sha }}', diplo_ref='${{ inputs.ref }}', tt_sha=os.environ['TT_SHA'],
                          new_cutoff_files=os.environ['NEW_CAL'].split(), run_id='${{ github.run_id }}',
                          run_url='${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
-                         passed=$rc == 0), open(os.path.join(os.environ['RUNNER_TEMP'], 'out', 'meta.json'), 'w'), indent=1)
+                         part=${{ inputs.part }}, passed=$rc == 0), open(os.path.join(os.environ['RUNNER_TEMP'], 'out', 'meta.json'), 'w'), indent=1)
           PY
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          name: deep-scorecard-resume
+          path: ${{ runner.temp }}/resume
+          retention-days: 14
+      - uses: actions/cache/save@v4      # downloads so far, for the continuation (the post-job save comes too late)
+        if: ${{ steps.sc.outputs.continue == 'true' }}
+        with:
+          path: ${{ runner.temp }}/lccache
+          key: lccache-deep-scorecard-${{ github.run_id }}-part${{ inputs.part }}
+      - name: Continue in a new run
+        if: ${{ steps.sc.outputs.continue == 'true' && inputs.part < 3 }}
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state=pending -f context="deep scorecard" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f description="Transit Trials deep scorecard: part ${{ inputs.part }} ran out of time, part $(( ${{ inputs.part }} + 1 )) continues"
+          gh workflow run scorecard.yml --repo "${{ github.repository }}" --ref main -f sha="${{ inputs.sha }}" \
+            -f ref="${{ inputs.ref }}" -f part="$(( ${{ inputs.part }} + 1 ))" -f resume_from="${{ github.run_id }}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.sc.outputs.continue != 'true' }}
+        with:
           name: deep-scorecard
           path: ${{ runner.temp }}/out
           retention-days: 90
       - name: Status and pull request comment
-        if: always()
+        if: ${{ always() && (steps.sc.outputs.continue != 'true' || inputs.part >= 3) }}
         env:
           OUTCOME: ${{ steps.sc.outcome }}
+          CONTINUE: ${{ steps.sc.outputs.continue }}
           SHA: ${{ inputs.sha }}
         run: |
-          if [ "$OUTCOME" = "success" ]; then state=success; text="nothing worse than the Transit Trials baseline"
+          if [ "$CONTINUE" = "true" ]; then state=failure; text="could not be measured: still unfinished after 3 parts (about 16 hours)"
+          elif [ "$OUTCOME" = "success" ]; then state=success; text="nothing worse than the Transit Trials baseline"
           else state=failure; text="a number is worse, or could not be measured: open the run"; fi
           gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state="$state" -f context="deep scorecard" \
             -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
@@ -138,5 +199,5 @@ jobs:
             gh api "repos/${{ github.repository }}/issues/$n/comments" -F body=@comment.md > /dev/null
           fi
       - name: Wake the release bot
-        if: always()
+        if: ${{ always() && (steps.sc.outputs.continue != 'true' || inputs.part >= 3) }}
         run: gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main || true
