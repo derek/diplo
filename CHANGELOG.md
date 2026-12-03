@@ -6,6 +6,24 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.5.1-rc1](https://github.com/derek/diplo/compare/v0.5.0...v0.5.1-rc1) (2026-12-03)
+
+
+### Fixed
+
+* **ci:** release bot crashed starting the deep scorecard (argument clash on 'ref') ([#57](https://github.com/derek/diplo/issues/57)) ([55cf266](https://github.com/derek/diplo/commit/55cf266fd2136d8b3a587e86a61ce182b9733e9d))
+
+
+### Documentation
+
+* plan 0.8 for small dips on restless stars; light curves move to 0.9, Kepler/K2 to 0.10 ([#52](https://github.com/derek/diplo/issues/52)) ([bc50e48](https://github.com/derek/diplo/commit/bc50e48fc2c9ae2172b303c6adb13c59c06392fa))
+* schedule the Gaia black-hole search fix as 0.9 ([#53](https://github.com/derek/diplo/issues/53)) ([3894438](https://github.com/derek/diplo/commit/38944383b99f67e547bdcfa245e4509e5635ed6c))
+
+
+### Other
+
+* start the 0.5.1 release candidates (0.5.1-rc1) ([103eb95](https://github.com/derek/diplo/commit/103eb95cb5c8fbb70eddd346b3b772651eeeb9f1))
+
 ## [0.5.0](https://github.com/derek/diplo/compare/v0.5.0-rc1...v0.5.0) (2026-12-02)
 
 
