@@ -106,7 +106,7 @@ noise on the screen: the run goes on, and if the archive really was needed the s
 
 ### A test says "not measured: an archive the tool needs was down"
 An archive did not answer (ESA's Gaia archive has maintenance windows; NASA's archives are sometimes busy).
-DIPLO already uses the Heidelberg copy of Gaia and NASA's download service as fallbacks. Run `diplo check`,
+DIPLO already falls back by itself: Gaia questions go to ESA's Gaia archive when the Heidelberg copy does not answer (since 3 Dec 2026), and light curves come from NASA's download service when the bulk files do not. Run `diplo check`,
 then the same command again later: downloads are kept, so a second run is faster.
 
 ### "Not found" for a known signal
