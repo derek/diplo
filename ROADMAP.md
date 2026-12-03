@@ -11,8 +11,9 @@ reviewed 2 Dec 2026). Derek decides the order.
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
 | 0.6 | The "mirror test" for pulsating stars | Built; being graded |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Planned (new, 2 Dec) |
-| 0.8 | NASA 2-minute and QLP light curves | Planned |
-| 0.9 | Kepler and K2 | Planned |
+| 0.8 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec) |
+| 0.9 | NASA 2-minute and QLP light curves | Planned |
+| 0.10 | Kepler and K2 | Planned |
 | Patches alongside | Faster TRICERATOPS (step A), clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
 | 1.0 | After review by professional astronomers | Waiting |
 
@@ -112,15 +113,34 @@ that a missing value is never a measurement, and it has happened twice, so it is
 - Checks: a test that fails on the Mimic-style answer first, the deep scorecard, and every Transit Trials case's
   FPP compared old against new.
 
-### 0.8: more light curves
+### 0.8: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026; Derek: high priority)
+
+Blind test BH-DR4 (Transit Trials, 3 Dec) showed that the Gaia DR4 black-hole search (Search 4; code today in
+Transit Trials, `discovery-gaia-dr4/dayone/`, not in DIPLO) gets a Gaia orbit's size error wrong. DR4 publishes
+about 98% of orbits with the size (`semi_major_axis`) and its own error; the search converts them to Thiele-Innes
+numbers as if their errors were independent and rebuilds the size error from those. For near-circular orbits it
+comes out 10 to 25 times too big, so real short-period candidates fail the precision and mass-floor gates. The
+error only makes the search miss things; no published result is wrong because of it. The companion ("wobble")
+search already uses Gaia's own error and is not affected.
+
+- The change: use the published size and its error. On its own this would also let some impostors past, so it
+  ships with the speed check (Gaia's radial velocities agree with the wobble) replacing the blunt
+  parallax-precision cut where speeds exist, as a new pre-registration (v2); the frozen v1 stays as it is.
+- Checks: a test that fails on the old error first; the known-answer test (Gaia BH1-BH3 pass, known impostors
+  fail); v1 and v2 both scored on a fresh sealed set drawn by a separate thread, which the person tuning never
+  sees (Transit Trials docs/BLIND_TESTS.md); new survivors are leads until that test backs the fix.
+- It brings the Gaia search into DIPLO, so it is its own minor release. Plan, trade-offs and an untested draft:
+  project files `blind-test/BH-DR4-results/IMPROVE.md`, `improve_code/draft_fix_not_run/`.
+
+### 0.9: more light curves
 
 Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six Transit
 Trials cases currently come out "not measured: no data" because of this. It will change more results than any
-other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026.)
+other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8 until 3 Dec.)
 
-### 0.9: Kepler and K2
+### 0.10: Kepler and K2
 
-Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026.)
+Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9 until 3 Dec.)
 
 ## Patches alongside (no result may move)
 
@@ -162,17 +182,6 @@ Each line says what would put it on the plan. "Seen again" means on a different 
   setting; a science change with its own minor release. Derek's order (1 Dec): after the machine-learning
   second-opinion trial, which is parked, so this waits too.
 - **ExoMiner++ as an optional extra** (needs Docker; information only, beside TRICERATOPS). Parked.
-- **Gaia DR4 black-hole search: orbit-size error fix, then a fresh sealed test** (Derek, 3 Dec 2026: backlog, not
-  now). Blind test BH-DR4 (Transit Trials, 3 Dec) showed the search code (today in Transit Trials,
-  `discovery-gaia-dr4/dayone/`, not in DIPLO) works out a Gaia orbit's size error from converted Thiele-Innes
-  numbers as if their errors were independent. DR4 publishes about 98% of orbits with the size (`semi_major_axis`)
-  and its own error, and for near-circular orbits the converted error comes out 10 to 25 times too big, so real
-  short-period candidates fail the precision and mass-floor gates. Fix: use the published size and error. It is a
-  science change, and on its own it would also let some impostors past, so it ships together with the speed check
-  replacing the blunt parallax-precision cut, as a new pre-registration (v2), judged on a fresh sealed set the
-  person tuning never sees (Transit Trials docs/BLIND_TESTS.md). Plan, trade-offs and an untested draft:
-  project files `blind-test/BH-DR4-results/IMPROVE.md`, `improve_code/draft_fix_not_run/`. Would bring the
-  Gaia search into DIPLO, so it needs its own release.
 - **A fresh blind test on new stars**, following the TTS-0057 design (the 40 TTS-0057 stars are spent). Due since
   0.3; run in Transit Trials, best after 0.6 so it tests the current gates.
 
