@@ -1,6 +1,6 @@
 """Transit fit with the star's density left free, and the shape test.
 
-fit_periodic: batman model, exposure-integrated per sector (30 min to S13, 10 min to S55, 200 s after),
+fit_periodic: batman model, exposure-integrated per sector (see texp_of_sector for the exposure times),
 free T0, P, Rp/R* (k), impact parameter b, log density, limb darkening (q1, q2), jitter. No density
 prior, so the fitted density can be compared with the measured star (star.density_check). A short
 emcee run gives the errors.
@@ -17,15 +17,41 @@ G_CGS = 6.674e-8
 RHO_SUN = 1.408
 
 
-def texp_of_sector(s):
+# TESS full-frame exposure times, as (last sector of the span, seconds); None = every later sector.
+# LEGACY is what DIPLO has always used. It is wrong for sectors 14-26 (the 2019-20 northern sky): those
+# full-frame images were 30-minute exposures, and 10-minute ones only began with sector 27 (July 2020). It stays
+# the default so every existing cutoff file and config gives exactly the results it always gave. A deep_tests
+# cutoff file with an `ffi_exposure_seconds` table switches the corrected times on (TESS_FFI below).
+LEGACY_FFI_EXPOSURE = ((13, 1800), (55, 600), (None, 200))
+TESS_FFI_EXPOSURE = ((26, 1800), (55, 600), (None, 200))
+
+
+def exposure_table(cal_deep=None):
+    """The (last sector, seconds) spans a deep_tests cutoff file asks for: its `ffi_exposure_seconds` list of
+    {last_sector, seconds} rows (last row's last_sector null), or LEGACY_FFI_EXPOSURE when it has none."""
+    rows = (cal_deep or {}).get('ffi_exposure_seconds')
+    if not rows:
+        return LEGACY_FFI_EXPOSURE
+    out = tuple((None if r['last_sector'] is None else int(r['last_sector']), float(r['seconds'])) for r in rows)
+    lasts = [r[0] for r in out[:-1]]
+    if out[-1][0] is not None or None in lasts or lasts != sorted(set(lasts)):
+        raise ValueError('ffi_exposure_seconds must list spans in sector order and end with last_sector: null')
+    return out
+
+
+def texp_of_sector(s, table=LEGACY_FFI_EXPOSURE):
+    """Exposure time in days of each sector's full-frame data (`table` from exposure_table)."""
     s = np.asarray(s)
-    return np.where(s <= 13, 30 / 1440., np.where(s <= 55, 10 / 1440., 200 / 86400.))
+    out = np.full(s.shape, table[-1][1] / 86400.)
+    for last, sec in reversed(table[:-1]):
+        out = np.where(s <= last, sec / 86400., out)
+    return out
 
 
 class Model:
-    def __init__(self, t, sectors, P, t0):
+    def __init__(self, t, sectors, P, t0, exposure=LEGACY_FFI_EXPOSURE):
         self.t = t
-        te = texp_of_sector(sectors)
+        te = texp_of_sector(sectors, exposure)
         self.groups = []
         pm = batman.TransitParams()
         pm.per, pm.t0, pm.rp, pm.a, pm.inc, pm.ecc, pm.w, pm.u, pm.limb_dark = P, t0, 0.1, 20, 89.9, 0., 90., [0.3, 0.2], 'quadratic'
@@ -55,12 +81,13 @@ def _window(t, f, s, P, t0, dur, width=3.0):
     return t[m], f[m], s[m]
 
 
-def fit_periodic(t, f, sectors, sd, P, t0, dur, steps=1500, walkers=24, seed=3):
-    """Returns dict with k, b, rho (solar) +- errors, T14, grazing fraction, chi2, n; or None."""
+def fit_periodic(t, f, sectors, sd, P, t0, dur, steps=1500, walkers=24, seed=3, exposure=LEGACY_FFI_EXPOSURE):
+    """Returns dict with k, b, rho (solar) +- errors, T14, grazing fraction, chi2, n; or None.
+    exposure: the (last sector, seconds) spans from exposure_table (default: the legacy times)."""
     t, f, s = _window(t, f, sectors, P, t0, dur)
     if len(t) < 30:
         return None
-    M = Model(t, s, P, t0)
+    M = Model(t, s, P, t0, exposure)
     depth0 = max(1 - np.median(f[np.abs((((t - t0) / P + 0.5) % 1 - 0.5) * P) < dur / 3]), 1e-5)
 
     def lnl(p):
