@@ -1,0 +1,10 @@
+# DIPLO's full run: everything in quick, plus TRICERATOPS's false-positive score (up to an hour per star).
+# Version 6 (DIPLO 0.8): extends quick@6 (deep_tests_v11): sectors 14-26 are integrated over their real 30-minute
+# exposures in the transit fit and in TRICERATOPS; nothing else changes from full@5.
+# Frozen: never edit a released config. A change is a new file, full_v7.yaml. Format: docs/CONFIG.md.
+format: 1
+name: full
+version: 6
+extends: quick@6
+description: Every test, including TRICERATOPS. Up to an hour per star.
+steps: [search, quick_tests, deep_tests, triceratops]

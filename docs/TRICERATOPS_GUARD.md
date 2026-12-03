@@ -1,7 +1,7 @@
 # TRICERATOPS: a placeholder answer is not measured (DIPLO 0.7)
 
 **In short:** when TRICERATOPS is missing the star's own numbers it does not stop; it hands back a placeholder
-false-positive score. From `deep_tests_v10` (configs `quick@4` and `full@4`) DIPLO reports that as *not measured*,
+false-positive score. From `deep_tests_v10` (configs `quick@5` and `full@5`) DIPLO reports that as *not measured*,
 never as a score. Re-judged on every TRICERATOPS score stored in Transit Trials (60), it changes exactly the three
 placeholder answers (Mimic and Sidecar), which had already been set aside by hand, and nothing else.
 
@@ -38,8 +38,8 @@ The score is *not measured* when any of these holds. The same rule for every sta
    so identical runs prove nothing there and the score is kept.
 
 Nothing else changes: `validate_below`, `nfpp_below`, `n_runs` and the pixel-exclusion rule are v9's. The guard can
-only turn a score into *not measured*; it can never create a pass. `deep_tests_v9` and older (configs `quick@3`,
-`full@3` and earlier) give exactly their old results.
+only turn a score into *not measured*; it can never create a pass. `deep_tests_v9` and older (configs `quick@4`,
+`full@4` and earlier) give exactly their old results.
 
 ## Checks
 

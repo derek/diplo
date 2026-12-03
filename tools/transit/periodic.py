@@ -390,6 +390,43 @@ def _bls(t, y, P, KD, DB0, tref):
     return best, bt0, bk, bdep
 
 
+@njit(cache=True, fastmath=True, parallel=True)
+def _bls_ex(t, y, P, KD, DB0, tref, tex, hw):
+    """_bls, except that boxes centred within hw days of tex (folded at each trial period) are not tried. Used by
+    the mirror test to leave out the mirror light curve's dips that sit on the signal's own dips."""
+    nP = len(P)
+    best = np.zeros(nP)
+    for ip in prange(nP):
+        p = P[ip]
+        DB = DB0 * (p / 10.0) ** (1 / 3.)
+        nb = int(p / DB) + 1
+        S = np.zeros(nb); C = np.zeros(nb)
+        ip_ = 1.0 / p
+        for i in range(len(t)):
+            x = (t[i] - tref) * ip_
+            b = int((x - np.floor(x)) * nb)
+            if b >= nb:
+                b = nb - 1
+            S[b] += y[i]; C[b] += 1
+        for kk in range(len(KD)):
+            k = KD[kk]
+            s = 0.0; c = 0.0
+            for j in range(k):
+                s += S[j % nb]; c += C[j % nb]
+            for j in range(nb):
+                if c >= 3 and s > 0:
+                    cen = tref + (j + k / 2.0) / nb * p
+                    dph = (cen - tex) * ip_ + 0.5
+                    dph = (dph - np.floor(dph) - 0.5) * p
+                    if abs(dph) >= hw:
+                        v = s * s / c
+                        if v > best[ip]:
+                            best[ip] = v
+                jj = (j + k) % nb
+                s += S[jj] - S[j]; c += C[jj] - C[j]
+    return best
+
+
 def grid(baseline, D0, pmin, pmax, os_=1.5):
     """Trial periods: step so the phase drifts by < 1/os of a duration over the baseline."""
     P = [pmin]
@@ -481,6 +518,79 @@ def _spectra(t, f, sd, D0, pmin, pmax):
         b, bt, bk, bd = _bls(t, y, P, KD, DB0, t[0])
         out.append(('coherent', P, b / sd ** 2, bt, bk, bd))
     return out
+
+
+def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX, span_limit=True, exclude=None):
+    """Search strength (SDE) of one score `mode` ('semi' or 'coherent') at period P0, for the light curve (t, f, sd)
+    as prepared by prep(). Used by the mirror test (gate G1_mirror, periodic_gates v9): (t, f, sd) is then the
+    OTHER way up from the signal being judged. A smooth wave (pulsation, a turning spot) is about as strong both
+    ways up; a dip is not.
+
+    Same trial periods and the same arithmetic as _spectra and sde, but the box search is run only over the
+    window of trial periods that sde() uses to judge the point at P0 (its running-median window), so the value
+    equals the full spectrum's SDE there without searching every period. Near either end of the period range the
+    full spectrum is computed instead (sde pads the ends). Returns the highest strength within `steps` trial
+    periods either side of P0, or NaN when it can't be measured (no such score for this light curve, P0 outside
+    its periods, too few trial periods). A period up to 1% past either end of the range counts as the end (a refined
+    period can step just outside the search's last trial period). `span_limit=False` lets the range go past what
+    the data span allows a search to try (for signals measured at a catalogue period, not found by a search).
+    `exclude=(t0, hw)`: boxes centred within hw days of t0 (folded at each trial period) are not tried: the signal's
+    own dips, so that cleaning bumps right beside a real dip don't count as a wave (docs/MIRROR.md, refinement)."""
+    y = 1.0 - f
+    DB0 = D0 / 6.0
+    pmax = max_period(t, pmax) if span_limit else float(pmax)
+    if mode == 'semi':
+        idx = [i for i in seasons(t) if len(i) > 200]
+        if not idx:
+            return math.nan
+        Bs = max(t[i[-1]] - t[i[0]] for i in idx)
+        P = grid(max(Bs, 27.0), D0, pmin, min(pmax, SEMI_PMAX))
+    elif mode == 'coherent':
+        Pc = coherent_pmin(t, pmin)
+        if not (Pc < pmax and len(seasons(t)) > 1):
+            return math.nan
+        idx = None
+        P = grid(t[-1] - t[0], D0, Pc, pmax)
+    else:
+        return math.nan
+    n = len(P)
+    if n < 200 or not (P[0] / 1.01 <= P0 <= P[-1] * 1.01):
+        return math.nan
+    j = int(np.argmin(np.abs(P - P0)))
+    w = int(min(2001, max(51, 0.02 * n))) | 1        # sde()'s window (frac 0.02, wmax 2001), kept in step with it
+    h = w // 2
+    lo, hi = j - steps - 2 * h, j + steps + 2 * h + 1
+    if lo < 0 or hi > n:                             # near an end: the full spectrum, as the search has it
+        lo, hi = 0, n
+    Pw = P[lo:hi]
+
+    def bls(tt, yy, Pg):
+        if exclude is None:
+            return _bls(tt, yy, Pg, KD, DB0, t[0])[0]
+        return _bls_ex(tt, yy, Pg, KD, DB0, t[0], float(exclude[0]), float(exclude[1]))
+
+    def power(Pg):
+        if idx is None:
+            return bls(t, y, Pg) / sd ** 2
+        tot = np.zeros(len(Pg))
+        for i in idx:
+            tot += bls(t[i], y[i], Pg) / sd ** 2
+        return tot
+
+    pw = power(Pw)
+    if lo == 0 and hi == n:
+        z = sde(pw)
+    else:                                            # the running median/MAD at the middle points need only the window
+        m = median_filter(pw, size=w, mode='nearest')
+        r = pw - m
+        s = 1.4826 * median_filter(np.abs(r), size=w, mode='nearest')
+        # sde() floors the scale at half the median scale over the WHOLE spectrum; that needs the whole spectrum,
+        # so it is approximated by the window's own (the floor only matters on a locally flat spectrum)
+        floor = 0.5 * np.median(s[s > 0]) if (s > 0).any() else 1.0
+        z = np.nan_to_num(r / np.maximum(s, floor))
+    k = j - lo
+    a, b = max(k - steps, 0), min(k + steps + 1, len(z))
+    return float(np.max(z[a:b])) if b > a else math.nan
 
 
 def _is_harmonic(P, Q, tol=0.002):

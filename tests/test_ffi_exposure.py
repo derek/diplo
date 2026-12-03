@@ -75,5 +75,5 @@ def test_v11_switches_the_corrected_times_on():
     assert fit.exposure_table(cal) == fit.TESS_FFI_EXPOSURE
     # the shipped 0.8 configs use it; the 0.7 ones still do not
     from transit import config
-    assert config.load('quick@5').cutoff_files['deep'] == 'deep_tests_v11.yaml'
-    assert config.load('quick@4').cutoff_files['deep'] == 'deep_tests_v10.yaml'
+    assert config.load('quick@6').cutoff_files['deep'] == 'deep_tests_v11.yaml'
+    assert config.load('quick@5').cutoff_files['deep'] == 'deep_tests_v10.yaml'
