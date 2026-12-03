@@ -9,7 +9,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | --- | --- | --- |
 | 0.1 to 0.4 | Same results as the old toolkit; configs and rule files; flatness and clipping fixes; hold-out fix | Released (0.4.0 on 2 Dec; Transit Trials pins it) |
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
-| 0.6 | The "mirror test" for pulsating stars | Built; being graded |
+| 0.6 | The "mirror test" for pulsating stars | Graded; deep scorecard 28 of 28 the same; pull request open |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Built 3 Dec; pull request, released after 0.6 |
 | 0.8 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec) |
 | 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8) |
@@ -93,9 +93,11 @@ scorecard running, pull request after it.
 Stars that pulse in smooth waves push the detection cutoffs up (four Transit Trials hunts, plus TTS-0096 with
 the current flatness rule). A smooth wave looks just as strong when the light curve is turned upside down, and a
 real dip does not, so the new gate `G1_mirror` rejects a signal that is about as strong upside down. It is applied
-to real and upside-down data alike. Design: `docs/MIRROR.md` on the 0.6 branch; draft `periodic_gates_v9`. Built
-2 Dec 2026, being graded on seven earlier searches; adopted only if no planted fake is lost to it, false alarms
-do not rise and the deep scorecard is not worse. Builds on 0.5, so it is released after 0.5.
+to real and upside-down data alike. Design and results: [docs/MIRROR.md](docs/MIRROR.md); `periodic_gates_v9`,
+configs `quick@4` and `full@4`. The first deep scorecard lost one young-star planet (TOI-451 c) to cleaning bumps
+beside its dips; on young-star (notch-cleaned) light curves the test now skips the signal's own dips. Graded on
+seven earlier searches (no planted planet lost, false alarms down in all three eclipsing-pair searches) and the deep
+scorecard is 28 of 28 the same as 0.5 (3 Dec 2026).
 
 What 0.6 does not fix: on a pulsating star the waves can also fail the "flat outside the dips" check and
 LEO-Vetter (Tremor, TOI-4505.01). That needs the waves removed first (pre-whitening, parked on branch
@@ -116,7 +118,7 @@ that a missing value is never a measurement, and it has happened twice, so it is
   before the much larger data release.
 - Checks: a test that fails on the Mimic-style answer first, the deep scorecard, and every Transit Trials case's
   FPP compared old against new.
-- Built 3 Dec 2026 (`deep_tests_v10`, configs `quick@4`/`full@4`, [docs/TRICERATOPS_GUARD.md](docs/TRICERATOPS_GUARD.md)).
+- Built 3 Dec 2026 (`deep_tests_v10`, configs `quick@5`/`full@5`, [docs/TRICERATOPS_GUARD.md](docs/TRICERATOPS_GUARD.md)).
   The tool's own message ("Insufficient information to validate") was the missing piece: DIPLO's log check did
   not know it. Every stored Transit Trials score re-judged: 3 of 60 change, exactly the Mimic and Sidecar
   placeholders; nothing else moves.
