@@ -245,3 +245,16 @@ Files: project folder `diplo-0-6/tts-0096-v2/` and `grade-v2/`.
   lost to `G1_mirror`, false alarms not up against v8, cutoffs fall in the same searches. The cost of the refinement is
   those two signals: on a notch-cleaned star, the skipped reach (`NOTCH_WIN x D0`, 15.0 h and 11.6 h on these two stars) covers much
   of a short cycle, the known limit above.
+
+### Deep scorecard on the refined code (Transit Trials run 47017775280, 3 Dec 2026)
+
+28 of 28 lines the same as 0.5 (run 46835812544), with `periodic_gates_v9` and the re-measured mirror values in the
+stored rows. Young-star planets passing every gate: 4, the same as 0.5 (TOI-451 c passes again: its all-data row's
+mirror value is now below the limit). Not measured: 0. Fast tier with v9: all 14 lines the same.
+
+TOI-451 c under both rules (it prompted the refinement, so its pass is not evidence for the change): first rule
+mirror 12.8 against a limit of 9.2, fails `G1_mirror`; refined rule about 0 (the bumps beside its dips are skipped),
+passes.
+
+**Adopted** as `periodic_gates_v9` (registered 3 Dec 2026) with configs `quick@4` / `full@4`; `quick@3` / `full@3`
+keep v8 and give exactly the 0.4/0.5 results.

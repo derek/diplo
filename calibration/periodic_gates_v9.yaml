@@ -1,8 +1,8 @@
-# Periodic-transit triage gates, version 9: v8 plus the mirror test G1_mirror (a wave, not a dip). DRAFT.
+# Periodic-transit triage gates, version 9: v8 plus the mirror test G1_mirror (a wave, not a dip).
 # FROZEN once registered. Never edit; add v10 instead.
 name: periodic_gates
 version: 9
-status: "DRAFT (2 Dec 2026), not registered: design and settings in docs/MIRROR.md, fixed before any result. Registered only after the locked grade and the deep scorecard pass."
+status: "current from DIPLO 0.6 (registered 3 Dec 2026 after the deep scorecard: 28 of 28 metrics the same as 0.5, Transit Trials run 47017775280). v8 stays the record for searches run before."
 motivated_by:
   - "TIC 55293484 (Transit Trials searches/TTS-0096): a 0.692-day smooth wave scored 37.3 right way up and 33.3 upside down; the upside-down copy raised the sample's coherent cutoff from 14.86 to 33.3 and 3 of 20 planted fakes were lost below it."
   - "TOI-451 c (TIC 257605131, Transit Trials deep scorecard run 46906294183, 2 Dec 2026): a young-star planet at 1.859 d failed only G1_mirror (18.4 own, 12.8 other way up): the notch cleaner leaves small bumps beside its dips, which turned over are dips at its period. Refinement: on notch-cleaned light curves, mirror boxes within the cleaner's reach of the signal's own dips are skipped (skip_notch_reach). Decided after seeing that result; reported under both rules (docs/MIRROR.md)."
