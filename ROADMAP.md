@@ -1,7 +1,7 @@
 # Roadmap
 
 What is planned for DIPLO, release by release (first proposed 30 Nov 2026; order approved by Derek 1 Dec 2026;
-reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure times added and later releases moved down one, 3 Dec 2026). Derek decides the order.
+reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure times added and later releases moved down one, 3 Dec 2026; speed work added 4 Dec 2026). Derek decides the order.
 
 ## At a glance
 
@@ -16,7 +16,8 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.10 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9) |
 | 0.11 | NASA 2-minute and QLP light curves | Planned |
 | 0.12 | Kepler and K2 | Planned |
-| Patches alongside | Faster TRICERATOPS (step A), clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
+| Speed patches (new, 4 Dec) | Speed on the scorecard, mirror-test reuse, faster TRICERATOPS (step A) with shared saved archive answers, cheap-tests-first as an opt-in config | Planned in [four batches](#speed-work-new-4-dec-2026); none may move a result |
+| Other patches alongside | Clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
 | 1.0 | After review by professional astronomers | Waiting |
 
 ## The rules for every release
@@ -189,10 +190,7 @@ Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0
 
 These go out as x.y.Z patches between the minor releases, each checked with the DIPLO case re-runs.
 
-- **Faster TRICERATOPS, step A.** One TRICERATOPS score takes 45 to 90 minutes per candidate on 4 cores. Step A
-  runs the 20 to 25 runs side by side (Modal, in Transit Trials), caches each star's setup and keeps the compiled
-  model: about 70 minutes of waiting down to about 5, same cost, same answers. Plan:
-  [docs/FAST_TRICERATOPS.md](docs/FAST_TRICERATOPS.md). Not started yet.
+- **Faster TRICERATOPS, step A:** now part of [speed batch 2](#speed-work-new-4-dec-2026) below.
 - **Say "archive down" when an archive is down.** The nightly and the TRICERATOPS step have reported a bare
   `IndexError: list index out of range` when the Gaia archive did not answer. The result was already *not
   measured*; the message should name the outage so nobody chases a bug. Add it to
@@ -210,6 +208,34 @@ These go out as x.y.Z patches between the minor releases, each checked with the 
   tables, with their source, as an extra known list. It never changes a tier, so it is a patch. Transit Trials'
   literature look-up needs the same fix on its side.
 
+## Speed work (new, 4 Dec 2026)
+
+Derek, 4 Dec 2026: science comes first, but DIPLO should keep getting faster, and the aim is a very efficient
+pipeline. Six ideas, folded into the plan above. **No speed change may move a result**: each is a patch (x.y.Z)
+checked with the DIPLO case re-runs, or, where it touches the scorecard itself, with the deep scorecard showing
+every line the same. The science releases (0.8 to 0.12) stay one change each; speed rides beside them as patches,
+batched so each batch is one pull request series and one check.
+
+Order, and why:
+
+| Batch | Ships as | What goes in | Why here |
+| --- | --- | --- | --- |
+| 1. Measure and parallelise | CI work, no release | **Speed on the scorecard** (idea 6): seconds per star and per step recorded beside the science numbers on every deep scorecard, on top of Trackway; a slowdown past a set size is flagged, report only at first (Derek decides when it may block). **More parallel scorecard pieces** (idea 5): the deep scorecard split into more jobs on GitHub Actions (free for public repositories), so the 3-hour wait before each release shrinks | First, because every later speed-up is then measured and every later release waits less |
+| 2. TRICERATOPS | First patch after 0.7 (0.7.1) | **Faster TRICERATOPS, step A** (idea 1): the 20 to 25 runs side by side, star setup cached, compiled model kept; about 70 minutes down to about 5. **TRICERATOPS offline fix** (idea 4): its own archive calls go through the saved data, so release checks stop needing the network and Ember's full-star exception ([#70](https://github.com/derek/diplo/pull/70)) can go. **Mirror-test reuse** (idea 2): the upside-down copy of each light curve is built once and reused, taking back the 38% per-star slowdown 0.6 added | The biggest win, and the three touch the same TRICERATOPS and light-curve code, so one batch. Goes out right after 0.7 so 0.8 and later are already fast to check |
+| 3. Cache and cheap-first | The patch after 0.8 (0.8.1) | **Shared saved archive answers** (idea 4, rest): star setups and archive answers saved once and shared by hunts, release checks and scorecards. **Cheap tests first** (idea 3): the quick tests run first and a star that fails one never reaches the slow tests. This is an *opt-in* config (`stop_early`), not the default, because a stopped star has no result for the later tests; the default keeps every test so the verdicts table stays complete. It is checked that the final tier for every scorecard star is the same either way | Needs batch 1's numbers to show what is worth caching. Waits for 0.8 so its deep scorecard is not run on two changes at once |
+| 4. Later | After batch 3, as the numbers say | The GPU step B stays under [Later](#later-no-number-until-scheduled); scheduled only if batch 2's measured times show TRICERATOPS is still the slowest step | A science change, so its own minor release |
+
+How this sits with the releases:
+
+- 0.8 (exposure times), 0.9 (restless stars), 0.10 (Gaia black holes), 0.11 and 0.12 are unchanged and stay one
+  science change each. Their pull requests do not carry speed changes.
+- 0.9's benchmark of noise-sized fakes and 0.11's much larger data set are exactly the runs that gain from batches
+  1 to 3, which is why those come first.
+- Because TRICERATOPS now runs side by side in GitHub Actions (Modal never worked here), the old Modal plan in
+  [docs/FAST_TRICERATOPS.md](docs/FAST_TRICERATOPS.md) is replaced by GitHub Actions jobs; the numbers there
+  still hold.
+- Every patch records its before-and-after seconds per star in Trackway, so each claim of "faster" has a number.
+
 ## On watch (seen once; not scheduled)
 
 Each line says what would put it on the plan. "Seen again" means on a different star.
@@ -223,7 +249,7 @@ Each line says what would put it on the plan. "Seen again" means on a different 
 
 ## Later (no number until scheduled)
 
-- **Faster TRICERATOPS, step B.** The slow part rewritten in JAX for a GPU, proven to match TRICERATOPS draw for
+- **Faster TRICERATOPS, step B** (only if batch 2 leaves it the slowest step). The slow part rewritten in JAX for a GPU, proven to match TRICERATOPS draw for
   draw first; 1 to 3 minutes and a few cents a candidate. A science change in its own minor release, optional
   extra (`diplo[gpu]`). GPU trials stay within the Modal budget; anything beyond a few dollars is asked first.
 - **An optional GPU search.** The dip search on a graphics card, often 10 to 100 times faster, for very large
