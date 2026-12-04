@@ -90,7 +90,8 @@ TRICERATOPS_DEGRADED = ('TRILEGAL unavailable', 'No field-star population', 'Cou
 
 
 def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, ra=None, dec=None, validate_below=0.015,
-                n_runs=1, nfpp_below=None, exptime=None, nsamples=None, parallel=False, inputs=None, pixel_exclusion=None):
+                n_runs=1, nfpp_below=None, exptime=None, nsamples=None, parallel=False, inputs=None, pixel_exclusion=None,
+                guard=None):
     """phase: time from mid-transit (days), flux near transit. Returns Check('fpp.triceratops').
 
     n_runs: calc_probs is repeated this many times on one target and the mean FPP and NFPP are judged
@@ -103,7 +104,10 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
     max_dmag=..., raw_runs=...) from deep_tests_v7. Neighbours our pixel test excluded are taken out of the tool's
     nearby-star scenarios (their required depth is set to 0 after calc_depths, so their light still dilutes the
     target) and the judged FPP/NFPP are the mean of n_runs with them out; raw_runs more runs with every
-    neighbour in are recorded beside it. See pixel_drops() for when a star is dropped."""
+    neighbour in are recorded beside it. See pixel_drops() for when a star is dropped.
+    guard: the `degenerate:` block of deep_tests_v10 (DIPLO 0.7; docs/TRICERATOPS_GUARD.md), None = off (older
+    cutoff files give exactly their old results). With it on, the score is *not measured* when the tool's inputs
+    were incomplete or its answer is the placeholder it gives then: see degenerate_answer()."""
     lab = f'FPP < {validate_below} validates (failing does not rule out)'
     if nfpp_below is not None:
         lab = f'FPP < {validate_below} and NFPP < {nfpp_below} validate (failing does not rule out)'
@@ -134,12 +138,21 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
                     cx, cy = int(np.floor(tx + 0.5)), int(np.floor(ty + 0.5))
                     apertures.append(np.array([[cx + dx, cy + dy] for dx in range(-2, 3) for dy in range(-2, 3)
                                                if np.hypot(cx + dx - tx, cy + dy - ty) < 1.5]))
+            if guard and guard.get('require_star'):     # deep_tests_v10 on: no score without the star's own numbers
+                missing = missing_star_inputs(T.stars, guard['require_star'])
+                if missing:
+                    return Check('fpp.triceratops', UNMEASURED, None, lab,
+                                 'not measured: TRICERATOPS has no ' + ', '.join(missing) + ' for the star (the TESS '
+                                 'catalogue leaves it blank), and without it the tool only returns a placeholder answer '
+                                 'with every scenario equally likely', extra=dict(inputs=rec, missing_star_inputs=missing))
             note('measuring how much light each nearby star adds', step='triceratops')
             T.calc_depths(tdepth=float(depth), all_ap_pixels=apertures)
+            probs = []
 
             def calc():
                 T.calc_probs(time=np.asarray(phase), flux_0=np.asarray(flux), flux_err_0=float(flux_err), P_orb=float(P),
                              parallel=bool(parallel), **kw)
+                probs.append(np.asarray(T.probs['prob'], float).copy())
                 return float(T.FPP), float(T.NFPP)
             more = {}
             if pixel_exclusion is not None:
@@ -148,6 +161,7 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
                                                             px.get('match_arcsec', 2.0), px.get('max_dmag', 0.5))
                 if drop:
                     raw = [calc() for _ in range(int(px.get('raw_runs', 0)))]
+                    del probs[:]                        # only the judged runs are checked for a placeholder answer
                     more['pixel_exclusion']['raw_runs'] = raw
                     T.stars.loc[T.stars['ID'].astype(str).isin(drop), 'tdepth'] = 0.0
             for k in range(int(n_runs)):
@@ -158,7 +172,7 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
             lab += '; neighbours the pixel test excluded are left out'
         return _triceratops_result(runs, log.getvalue(), validate_below, nfpp_below, lab, rec,
                                    T.probs.sort_values('prob', ascending=False).head(5)[['ID', 'scenario', 'prob']].values.tolist(),
-                                   more=more)
+                                   more=more, guard=guard, probs=probs)
     except Exception as ex:
         from .outcome import outage_in
         bad = outage_in(log.getvalue())     # e.g. ESA's Gaia archive answering "Archive down for maintenance"
@@ -166,9 +180,57 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
         return Check('fpp.triceratops', UNMEASURED, None, lab, (why + f'{type(ex).__name__}: {ex}')[:300], extra=dict(inputs=rec))
 
 
-def _triceratops_result(runs, log, validate_below, nfpp_below, lab, rec, top, more=None):
+def missing_star_inputs(stars, need):
+    """Which of the target's own numbers (row 0 of the tool's star table) TRICERATOPS lacks. Without them its
+    calc_probs prints "Insufficient information to validate", skips every scenario and leaves them all equally likely
+    (Mimic TOI-2265.01, Sidecar TOI-2670.01). Mass and radius must be positive; every column must be finite."""
+    out = []
+    for col in need:
+        try:
+            v = float(stars[col].values[0])
+        except (KeyError, IndexError, TypeError, ValueError):
+            v = float('nan')
+        if not np.isfinite(v) or (col in ('mass', 'rad') and v <= 0):
+            out.append({'mass': 'stellar mass', 'rad': 'stellar radius', 'Teff': 'temperature', 'plx': 'parallax'}.get(col, col))
+    return out
+
+
+# What TRICERATOPS prints when the target's own mass, radius, temperature or parallax is missing; it then returns
+# a placeholder answer instead of stopping.
+TRICERATOPS_NO_INPUT = ('Insufficient information to validate',)
+
+
+def degenerate_answer(log, runs, probs, guard):
+    """Why the tool's answer is a placeholder rather than a measurement, or None. guard: deep_tests_v10 `degenerate:`.
+      - the log says the target's inputs were missing (the tool skips every scenario and carries on);
+      - uniform_scenarios: every scenario came out equally likely (all spread below rel_tol of their mean);
+      - identical_runs: two or more runs gave exactly the same scenario probabilities. Each run draws fresh random
+        samples, so real runs always differ (every multi-run score stored in Transit Trials did, 3 Dec 2026), except
+        when one scenario takes all the probability and the rest round to exactly 0."""
+    for phrase in TRICERATOPS_NO_INPUT:
+        if phrase.lower() in (log or '').lower():
+            return f'the tool\'s log says the star\'s own numbers were missing ("{phrase}")'
+    tol = float(guard.get('rel_tol', 1e-9))
+    if guard.get('uniform_scenarios') and probs:
+        p = np.asarray(probs[-1], float)
+        if len(p) > 1 and np.all(np.isfinite(p)) and np.ptp(p) <= tol * max(abs(float(np.mean(p))), 1e-300):
+            return f'every one of its {len(p)} scenarios came out equally likely (1 in {len(p)}), the answer it gives with no real input'
+    if guard.get('identical_runs') and len(runs) > 1:
+        same = all(r == runs[0] for r in runs)
+        if same and probs and len(probs) == len(runs):      # and, when kept, the same probability for every scenario
+            same = all(len(q) == len(probs[0]) and np.array_equal(q, probs[0]) for q in probs)
+        # Exception: when one scenario takes all of the probability (every other one rounds to exactly 0), random
+        # sampling cannot show in the answer, so identical runs prove nothing there.
+        certain = (float(np.max(probs[-1])) == 1.0) if probs else (runs[0][0] in (0.0, 1.0))
+        if same and not certain:
+            return f'all {len(runs)} runs gave exactly the same answer, which random sampling never does'
+    return None
+
+
+def _triceratops_result(runs, log, validate_below, nfpp_below, lab, rec, top, more=None, guard=None, probs=None):
     """Turn the per-run (FPP, NFPP) pairs and the captured log into one Check. Split out so tests can reach it.
-    more: extra fields to keep (the pixel_exclusion record), whatever the outcome."""
+    more: extra fields to keep (the pixel_exclusion record), whatever the outcome. guard/probs: deep_tests_v10's
+    placeholder-answer check and each judged run's scenario probabilities (None = off, the old behaviour)."""
     from .outcome import outage_in
     more = dict(more or {})
     bad = outage_in(log, extra=TRICERATOPS_DEGRADED)
@@ -179,6 +241,12 @@ def _triceratops_result(runs, log, validate_below, nfpp_below, lab, rec, top, mo
     a = np.array(runs, float).reshape(-1, 2)
     if not len(a) or not np.all(np.isfinite(a)):
         return Check('fpp.triceratops', UNMEASURED, None, lab, 'FPP or NFPP not finite', extra=dict(inputs=rec, runs=runs, **more))
+    if guard:
+        deg = degenerate_answer(log, runs, probs or [], guard)
+        if deg:
+            return Check('fpp.triceratops', UNMEASURED, None, lab,
+                         f'not measured: {deg} (FPP {a[:, 0].mean():.3g}, NFPP {a[:, 1].mean():.2g} is not a score)',
+                         extra=dict(inputs=rec, runs=runs, top=top, degenerate=deg, log_tail=log[-400:], **more))
     fpp, nfpp = float(a[:, 0].mean()), float(a[:, 1].mean())
     sd = lambda v: float(np.std(v, ddof=1)) if len(v) > 1 else None
     good = fpp < validate_below and (nfpp_below is None or nfpp < nfpp_below)

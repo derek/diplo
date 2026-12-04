@@ -10,7 +10,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.1 to 0.4 | Same results as the old toolkit; configs and rule files; flatness and clipping fixes; hold-out fix | Released (0.4.0 on 2 Dec; Transit Trials pins it) |
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
 | 0.6 | The "mirror test" for pulsating stars | Graded; deep scorecard 28 of 28 the same; pull request open |
-| 0.7 | TRICERATOPS: a broken answer counts as not measured | Planned (new, 2 Dec) |
+| 0.7 | TRICERATOPS: a broken answer counts as not measured | Built 3 Dec; pull request, released after 0.6 |
 | 0.8 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec) |
 | 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8) |
 | 0.10 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9) |
@@ -118,6 +118,10 @@ that a missing value is never a measurement, and it has happened twice, so it is
   before the much larger data release.
 - Checks: a test that fails on the Mimic-style answer first, the deep scorecard, and every Transit Trials case's
   FPP compared old against new.
+- Built 3 Dec 2026 (`deep_tests_v10`, configs `quick@5`/`full@5`, [docs/TRICERATOPS_GUARD.md](docs/TRICERATOPS_GUARD.md)).
+  The tool's own message ("Insufficient information to validate") was the missing piece: DIPLO's log check did
+  not know it. Every stored Transit Trials score re-judged: 3 of 60 change, exactly the Mimic and Sidecar
+  placeholders; nothing else moves.
 
 ### 0.8: correct exposure times for the 2019-20 northern sky (new, 3 Dec 2026)
 
