@@ -44,3 +44,12 @@ def test_only_the_nightly_run_saves_archive_answers():
     assert nightly.get('live_data') is True
     release = _load('workflow.yml')['jobs']['tests'].get('with') or {}
     assert not release.get('live_data')
+
+
+def test_real_star_compares_the_project_config_with_the_quick_version_it_extends():
+    # 0.6.0-rc1 (4 Dec 2026): the project config extends quick@1, the newest quick (@4) adds G1_mirror, and the check
+    # compared the two as if they were the same version. Like is compared with like; the newest only may add tests.
+    steps = _load('tests.yml')['jobs']['real-star']['steps']
+    run = next(s['run'] for s in steps if 'TIC278139343' in s.get('run', ''))
+    assert "['extends']" in run and '--config "$base"' in run and '--config quick --out newest' in run
+    assert 'dropped' in run
