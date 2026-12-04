@@ -245,11 +245,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/saved_archive_data.sh "archive-data-full-star" /home/runner/archive-data "${{ inputs.archive_run }}"
       - name: Ember in full must come out Weak candidate with TRICERATOPS measured
-        env:
-          NO_PROXY: ""
-          # network off unless this is the nightly live run: release checks use only the saved data (GitHub env names ignore case, so these also cover https_proxy etc.; Python reads either)
-          HTTPS_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
-          HTTP_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
+        # Network on (Derek, 4 Dec 2026, until TRICERATOPS can replay saved data): Ember's catalogue answers and light
+        # curves still come from the nightly's saved copy, but TRICERATOPS makes its own MAST, TESScut and star-list
+        # calls that the saved copy does not cover, so with the network off it was never measured (0.6.0, 4 Dec 2026).
         run: |
           diplo TIC38699429 --quiet --config tests/data/tt-full.yaml --out ember
           python - <<'PY'
