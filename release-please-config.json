@@ -5,7 +5,7 @@
       "release-type": "python",
       "package-name": "diplo",
       "versioning": "prerelease",
-      "prerelease": false,
+      "prerelease": true,
       "prerelease-type": "rc",
       "include-v-in-tag": true,
       "changelog-path": "CHANGELOG.md",
