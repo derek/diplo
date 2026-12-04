@@ -6,7 +6,7 @@ the science, and moved to a graphics card (GPU) later as a science change. The a
 it can run on every candidate that survives the quick checks instead of only a few at the end. The quick checks
 stay: they catch things TRICERATOPS does not look at.
 
-Nothing here is built yet. Building starts after 0.3 is released.
+Update 4 Dec 2026: step A is now speed batch 2 in [ROADMAP.md](../ROADMAP.md#speed-work-new-4-dec-2026), and runs side by side on GitHub Actions instead of Modal (Modal never worked). Nothing here is built yet.
 
 ## What TRICERATOPS does, in short
 
