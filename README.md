@@ -4,7 +4,7 @@ Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO 
 
 | Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 0.6.0 | 2/2 | 0/2 | 0/0 | 0 | 4/8 | 4/8 | 202.6 | 3089 | 8 | 2026-12-04 |
+| 0.6.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 215.5 | 5769 | 0 | 2026-12-04 |
 | 0.6.0rc1 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 164.4 | 5154 | 0 | 2026-12-04 |
 | 0.5.1rc2 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 153.4 | 5277 | 0 | 2026-12-03 |
 | 0.5.1rc1 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 147.4 | 5376 | 0 | 2026-12-03 |
@@ -25,7 +25,7 @@ Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO 
 xychart-beta
   x-axis ["0.1.0", "0.2.0", "0.2.1", "0.3.0", "0.3.1", "0.4.0rc1", "0.4.0rc2", "0.4.0", "0.5.0rc1", "0.5.0", "0.5.1rc1", "0.5.1rc2", "0.6.0rc1", "0.6.0"]
   y-axis "passing every test"
-  bar [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 4]
+  bar [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]
 ```
 
 ## Speed: median seconds per star, without archive lookups (less is better)
@@ -34,7 +34,7 @@ xychart-beta
 xychart-beta
   x-axis ["0.1.0", "0.2.0", "0.2.1", "0.3.0", "0.3.1", "0.4.0rc1", "0.4.0rc2", "0.4.0", "0.5.0rc1", "0.5.0", "0.5.1rc1", "0.5.1rc2", "0.6.0rc1", "0.6.0"]
   y-axis "seconds"
-  bar [154.2, 155.2, 152.3, 145.7, 145.6, 156.9, 160.1, 141.1, 168.7, 158.5, 147.4, 153.4, 164.4, 202.6]
+  bar [154.2, 155.2, 152.3, 145.7, 145.6, 156.9, 160.1, 141.1, 168.7, 158.5, 147.4, 153.4, 164.4, 215.5]
 ```
 
 ## Older benchmark: Trackway 3
