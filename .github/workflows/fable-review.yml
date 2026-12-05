@@ -1,5 +1,6 @@
-# Claude Fable's review of a science change (docs/FABLE_REVIEW.md). Started by the release bot beside the deep scorecard,
-# once per commit of a pull request that adds a cutoff file or changes a shipped config. It reads the diff, the design
+# Claude Fable's review of a science change, the Science Officer's Go/No-Go (docs/FABLE_REVIEW.md). Started by the
+# release bot once the tests and the deep scorecard have passed on the commit (once per release, not once per push),
+# for a pull request that adds a cutoff file or changes a shipped config. It reads the diff, the design
 # note and the project rules, comments with what could quietly make results worse, and sets the "fable review" status:
 # success (nothing blocking), failure (a blocking concern: a fix or Derek's `review-answered` label), error (not
 # measured: no key, API outage, refusal). Needs the repository secret ANTHROPIC_API_KEY (Platform credit).
