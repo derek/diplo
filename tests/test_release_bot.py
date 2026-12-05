@@ -137,3 +137,20 @@ def test_a_science_change_also_needs_the_fable_review():
     # docs and plain code never wait for the review
     assert v(pr(), DOCS, True, None, None, 'error')[0] == 'merge'
     assert v(pr(), CODE, True, 'success', None, 'error')[0] == 'merge'
+
+
+def test_go_red_saved_archive_data_is_found_by_name_not_among_the_newest(monkeypatch):
+    """5 Dec 2026: the poll read only the 100 newest artifacts (of 749), all scorecard and Trackway outputs, and said
+    "no saved archive data found" while the nightly's data was 18 hours old."""
+    import datetime
+
+    fresh = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=18)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    noise = [dict(name=f'scorecard-slice-{i}', created_at=fresh, expired=False) for i in range(100)]
+
+    def fake_gh(path, *a, **k):
+        if 'name=archive-data-' in path:
+            return dict(artifacts=[dict(name=path.split('name=')[1].split('&')[0], created_at=fresh, expired=False)])
+        return dict(artifacts=noise)
+    monkeypatch.setattr(rb, 'gh', fake_gh)
+    age = rb.saved_data_age_days()
+    assert age is not None and 0.7 < age < 0.8
