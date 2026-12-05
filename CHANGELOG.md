@@ -6,6 +6,18 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.1](https://github.com/derek/diplo/compare/v0.7.1-rc1...v0.7.1) (2026-12-05)
+
+
+### Fixed
+
+* the Quartermaster no longer counts its own card as Fable spend ([#113](https://github.com/derek/diplo/issues/113)) ([d1654bd](https://github.com/derek/diplo/commit/d1654bd0a8165ccfece0e07517ce889260c6f41c))
+
+
+### Other
+
+* release 0.7.1 (official, not a release candidate) ([ad6239d](https://github.com/derek/diplo/commit/ad6239da62556cd215557e9a32252f03736e4f09))
+
 ## [0.7.1-rc1](https://github.com/derek/diplo/compare/v0.7.0...v0.7.1-rc1) (2026-12-05)
 
 
