@@ -104,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]   # 16 + the fast tier stay under GitHub's 20 parallel jobs
     env:
       LCCACHE_DIR: /nonexistent
       MPLBACKEND: Agg
@@ -141,19 +141,19 @@ jobs:
           path: ${{ runner.temp }}/lccache
           key: lccache-deep-scorecard-shard${{ matrix.shard }}-${{ github.run_id }}
           restore-keys: lccache-deep-scorecard-
-      - name: Real-star searches, slice ${{ matrix.shard }} of 12 (stops before GitHub's 6-hour limit)
+      - name: Real-star searches, slice ${{ matrix.shard }} of 16 (stops before GitHub's 6-hour limit)
         working-directory: tt
         run: |
           mkdir -p "$RUNNER_TEMP/shard"
           # a slice that fails or runs out of time is not an error here: the scorecard job runs whatever is missing
-          timeout 330m python3 -u tools/scorecard.py --deep --procs 4 --shard ${{ matrix.shard }}/12 \
+          timeout 330m python3 -u tools/scorecard.py --deep --procs 4 --shard ${{ matrix.shard }}/16 \
             --resume-dir "$RUNNER_TEMP/shard" || echo "::warning::slice ${{ matrix.shard }} did not finish; the scorecard job runs the rest"
           pkill -f 'tools/scorecard.py' || true
           echo "Slice ${{ matrix.shard }}: $(ls "$RUNNER_TEMP/shard" | wc -l) results saved" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scorecard-shard-${{ matrix.shard }}
+          name: scorecard-shard-${{ matrix.shard }}-attempt${{ github.run_attempt }}   # a re-run of a lost slice must not collide with its first upload
           path: ${{ runner.temp }}/shard
           retention-days: 3
           if-no-files-found: ignore
@@ -284,6 +284,14 @@ jobs:
         with:
           name: scorecard-fast
           path: ${{ runner.temp }}/fast
+      - name: A slice whose runner was lost left nothing (retry it, at most twice more)
+        if: ${{ inputs.part == '1' && github.run_attempt < 3 }}
+        run: |
+          have=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" --jq '[.artifacts[].name|select(startswith("scorecard-shard-"))|capture("scorecard-shard-(?<k>[0-9]+)-").k]|unique|length')
+          if [ "$have" -lt 16 ]; then
+            echo "Only $have of 16 slices saved anything: failing on purpose so that 'retry lost runners' re-runs the failed slices (attempt ${{ github.run_attempt }} of 3)" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - name: Count the slices' results
         if: ${{ inputs.part == '1' }}
         run: echo "Collected $(ls "$RUNNER_TEMP/resume" 2>/dev/null | wc -l) finished real-star results from the parallel slices" | tee -a "$GITHUB_STEP_SUMMARY"
