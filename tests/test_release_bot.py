@@ -68,7 +68,7 @@ def test_release_pull_requests():
     assert v(rel, '0.5.0', 'success', 'pending', 'success', tags)[0] == 'wait'
     assert v(rel, '0.5.0', 'success', 'failure', 'success', tags)[0] == 'wait'
     assert v(rel, '0.5.0', 'success', 'success', 'success', tags)[0] == 'merge'
-    assert v(rel, '0.6.0', 'success', 'success', 'success', tags)[0] == 'wait'    # never released as a candidate
+    assert v(rel, '0.6.0', 'success', 'success', 'success', tags)[0] == 'merge'   # no candidates below 1.0 (5 Dec 2026)
     # Trackway (the release benchmark) gates every 0.x release: its science numbers must not be worse
     assert v(rel, '0.5.0-rc2', 'success', None, 'success', tags, None)[0] == 'start-trackway'
     assert v(rel, '0.5.0-rc2', 'success', None, 'success', tags, 'pending')[0] == 'wait'
@@ -84,8 +84,8 @@ def test_release_train():
     t = rb.train_step
     tags = ['v0.4.0', 'v0.5.0-rc1', 'v0.5.0']
     # a new official version proposed with no candidate yet: start the candidates
-    assert t(tags, '0.5.1', False, False) == ('start-rc', '0.5.1-rc1')
-    assert t(tags, '0.6.0', False, False) == ('start-rc', '0.6.0-rc1')
+    assert t(tags, '0.5.1', False, False) is None                         # a patch: no candidates, its PR goes ahead
+    assert t(tags, '0.6.0', False, False) is None                         # below 1.0: its official PR goes ahead
     assert t(tags, '0.6.0', True, False) is None                          # release-please has not caught up yet
     assert t(tags, '1.0.0', False, False) is None                         # never 1.0
     assert t(tags, '0.6.0-rc1', False, False) is None                     # already a candidate
@@ -107,7 +107,7 @@ def test_long_checks_on_a_release_pr_start_beside_the_release_checks():
     assert s(pr(), '0.7.0-rc2', None, None, tags) == ['trackway']          # a candidate has no scorecard
     assert s(pr(), '0.7.0', None, None, tags) == ['trackway', 'scorecard']
     assert s(pr(), '0.7.0', 'pending', 'pending', tags) == []              # already running
-    assert s(pr(), '0.8.0', None, 'success', tags) == []                   # no candidate of it yet: the bot makes one first
+    assert s(pr(), '0.8.0', None, 'success', tags) == ['scorecard']        # no candidates below 1.0: score it now
     assert s(pr(draft=True), '0.7.0', None, None, tags) == []
     assert s(pr(labels=['hold']), '0.7.0', None, None, tags) == []
     assert s(pr(), '1.0.0', None, None, tags + ['v1.0.0-rc1']) == []       # 1.0 is Derek's
@@ -143,8 +143,10 @@ def test_merge_freeze_while_a_release_is_in_flight():
     f = rb.freeze_reason
     off = ['v0.6.0', 'v0.7.0-rc1']
     assert f(off, '0.7.0-rc2') and f(off, None) and f(off, '0.7.0')             # candidate being checked / promoted / official PR
-    assert f(['v0.6.0'], None) is None and f(['v0.6.0'], '0.7.0') is None       # nothing in flight
-    assert f(['v0.6.0', 'v0.7.0-rc1', 'v0.7.0'], '0.7.1') is None               # the official one is out: unfrozen
+    assert f(['v0.6.0'], None) is None                                          # nothing in flight
+    assert f(['v0.6.0'], '0.7.0')                                               # its official PR is a release in flight
+    assert f(['v0.6.0', 'v0.7.0-rc1', 'v0.7.0'], None) is None                  # the official one is out: unfrozen
+    assert f(['v0.6.0', 'v0.7.0-rc1', 'v0.7.0'], '0.7.1')                       # ...until the next release PR exists
     assert f(off, '0.7.0-rc2', release_pr_held=True) is None                    # a person took over
     assert f(off, '0.7.0-rc2', freeze_on=False) is None                         # RELEASE_FREEZE=off
     assert f(['v1.0.0-rc1'], None) is None                                      # 1.0 is Derek's, not the bot's
@@ -182,3 +184,125 @@ def test_go_red_saved_archive_data_is_found_by_name_not_among_the_newest(monkeyp
     monkeypatch.setattr(rb, 'gh', fake_gh)
     age = rb.saved_data_age_days()
     assert age is not None and 0.7 < age < 0.8
+
+
+def test_version_follows_the_roadmap_rule_not_commit_types():
+    # 5 Dec 2026: release-please proposed 0.8.0 for a speed-up plus tooling (a feat: commit); the roadmap says 0.7.1
+    p = rb.planned_version
+    tags = ['v0.6.0', 'v0.7.0-rc1', 'v0.7.0']
+    assert p(tags, '0.8.0', None) == '0.7.1'                             # no science change since 0.7.0: a patch
+    assert p(tags, '0.7.1', 'calibration/x_v2.yaml (abc)') == '0.8.0'    # a science change: the next minor
+    assert p(tags + ['v0.7.1-rc1'], '0.8.0', None) == '0.7.1'            # a candidate of the plan exists: still the plan
+    assert p(tags + ['v0.7.1'], '0.7.2', None) == '0.7.2'                # the plan is already out: never go backwards
+    assert p(tags + ['v0.8.0-rc1'], '0.8.0', None) == '0.8.0'            # a later version was started: keep it
+    assert p([], '0.1.0', None) == '0.1.0'                               # no official release yet: release-please's
+    assert p(tags, None, None) is None
+    t = rb.train_step
+    assert t(tags, '0.8.0', False, False, '0.7.1') == ('official', '0.7.1')     # the roadmap's number, no candidates
+    assert t(tags, '0.7.1', False, False, '0.8.0') == ('official', '0.8.0')     # a science change: the next minor
+    assert t(tags, '0.8.0', False, False) is None                         # no plan: release-please's number stands
+    assert t(tags, '1.0.0', False, False, '0.7.1') is None                # 1.0 stays Derek's, whatever the plan says
+
+
+def test_merge_freeze_shows_on_every_waiting_pull_request():
+    s = rb.freeze_status
+    assert s(pr(), None)[0] == 'success'
+    assert s(pr(), 'release candidate 0.7.1-rc1 is being checked')[0] == 'pending'
+    assert s(pr(labels=['release-fix']), 'rc')[0] == 'success'
+
+
+def _fake_github(monkeypatch, prs, all_tags, statuses=None):
+    """Stand-ins for every GitHub call the sweep makes; returns the list of actions it took."""
+    done = []
+    monkeypatch.setattr(rb, 'tags', lambda: list(all_tags))
+    monkeypatch.setattr(rb, 'gh_pages', lambda path: prs if path.endswith('pulls?state=open') else DOCS)
+    monkeypatch.setattr(rb, 'manifest_version', lambda ref: '0.7.1')
+    monkeypatch.setattr(rb, 'nightly_state', lambda: ('success', None))
+    monkeypatch.setattr(rb, 'publish_failed', lambda tag: False)
+    monkeypatch.setattr(rb, 'release_as_pending', lambda t: False)
+    monkeypatch.setattr(rb, 'tests_ok', lambda sha: True)
+    monkeypatch.setattr(rb, 'status_of', lambda sha, ctx: (statuses or {}).get(ctx))
+    monkeypatch.setattr(rb, 'set_status', lambda sha, ctx, state, text, url=None, dry=False: done.append(('status', ctx, state)))
+    monkeypatch.setattr(rb, 'merge', lambda p, why, dry=False: done.append(('merge', p['number'])))
+    monkeypatch.setattr(rb, 'dispatch', lambda wf, ref, dry=False, **kw: done.append(('dispatch', wf)))
+    monkeypatch.setattr(rb, 'science_since', lambda tag: None)
+    monkeypatch.setattr(rb, 'post_poll', lambda *a, **k: None)
+    monkeypatch.setattr(rb, 'push_release_as', lambda kind, v, dry=False: done.append(('push', kind, v)))
+    monkeypatch.setattr(rb, 'releasable_since_release', lambda t: True)
+    return done
+
+
+def _pr(n, ref='claude/x'):
+    p = pr(ref=ref)
+    p['number'], p['head']['sha'] = n, f'sha{n}'
+    return p
+
+
+def test_every_ready_pull_request_merges_in_one_sweep_and_release_please_runs_once(monkeypatch):
+    done = _fake_github(monkeypatch, [_pr(1), _pr(2), _pr(3)], ['v0.7.0-rc1', 'v0.7.0'])
+    rb.sweep()
+    assert [d for d in done if d[0] == 'merge'] == [('merge', 1), ('merge', 2), ('merge', 3)]
+    assert [d for d in done if d[0] == 'dispatch'] == [('dispatch', 'release-please.yml'), ('dispatch', 'pages.yml')]
+
+
+def test_go_red_frozen_pull_requests_do_not_merge_and_show_the_freeze(monkeypatch):
+    rel = _pr(3, ref=rb.RELEASE_BRANCH + 'main')                      # 0.7.1-rc2 being checked, nothing green yet
+    done = _fake_github(monkeypatch, [_pr(1), _pr(2), rel], ['v0.7.0', 'v0.7.1-rc1'])
+    monkeypatch.setattr(rb, 'manifest_version', lambda ref: '0.7.1-rc2')
+    rb.sweep()
+    assert not [d for d in done if d[0] in ('merge', 'push')]
+    assert done.count(('status', rb.FREEZE_STATUS, 'pending')) == 2
+
+
+def test_a_release_pull_request_never_merges_after_main_moved_in_the_same_sweep(monkeypatch):
+    fix = _pr(1)
+    fix['labels'] = [dict(name='release-fix')]
+    rel = _pr(2, ref=rb.RELEASE_BRANCH + 'main')
+    ok = {rb.RELEASE_STATUS: 'success', rb.TRACKWAY_STATUS: 'success', rb.SCORECARD_STATUS: 'success'}
+    done = _fake_github(monkeypatch, [fix, rel], ['v0.7.0', 'v0.7.1-rc1'], ok)
+    monkeypatch.setattr(rb, 'manifest_version', lambda ref: '0.7.1-rc2')
+    rb.sweep()
+    assert [d for d in done if d[0] == 'merge'] == [('merge', 1)]
+
+
+def test_no_release_candidates_below_1_0():
+    # Derek, 5 Dec 2026: patches first, then minor versions too; the official pull request runs every check
+    rel = pr(ref=rb.RELEASE_BRANCH + 'main')
+    tags = ['v0.7.0-rc1', 'v0.7.0']
+    v = rb.release_pr_verdict
+    for ver in ('0.7.1', '0.8.0'):
+        assert v(rel, ver, 'success', None, 'success', tags)[0] == 'start-scorecard'
+        assert v(rel, ver, 'success', 'success', 'success', tags)[0] == 'merge'
+        assert v(rel, ver, 'pending', 'success', 'success', tags)[0] == 'wait'
+        assert v(rel, ver, 'success', 'success', 'success', tags, 'failure')[0] == 'wait'   # Trackway still gates
+        assert rb.release_pr_starts(rel, ver, None, None, tags) == ['trackway', 'scorecard']
+        assert rb.freeze_reason(tags, ver)                                       # other merges wait for it
+    assert v(rel, '1.0.0', 'success', 'success', 'success', tags)[0] == 'wait'   # go-red: 1.0 stays Derek's
+    # a candidate already in flight under the old rule is still promoted
+    assert rb.train_step(tags + ['v0.7.1-rc1'], None, False, False) == ('promote', '0.7.1')
+    assert rb.no_candidates('0.8.0') and not rb.no_candidates('1.0.0')
+
+
+def test_docs_ci_chore_or_test_alone_are_not_worth_a_release():
+    r = rb.releasable
+    assert not r(['docs: renumber the roadmap (#111)', 'ci: skip installs on docs (#112)', 'chore: tidy', 'test: x'])
+    assert r(['docs: x', 'fix: TRICERATOPS retry (#100)'])
+    assert r(['perf: faster (#92)']) and r(['feat(bot)!: y']) and r(['deps: bump numpy'])
+    assert r(['chore: start the 0.8.0 release\n\nRelease-As: 0.8.0'])           # the bot's own number commit
+    assert not r([])
+    assert r(['Revert "feat: a bad gate (#120)"'])                               # GitHub's revert button
+    assert not r(['docs: Revert the roadmap order'])
+
+
+def test_a_release_pull_request_with_only_docs_waits_and_freezes_nothing(monkeypatch):
+    rel = _pr(2, ref=rb.RELEASE_BRANCH + 'main')
+    ok = {rb.RELEASE_STATUS: 'success', rb.TRACKWAY_STATUS: 'success', rb.SCORECARD_STATUS: 'success'}
+    done = _fake_github(monkeypatch, [_pr(1), rel], ['v0.7.0-rc1', 'v0.7.0'], ok)
+    monkeypatch.setattr(rb, 'releasable_since_release', lambda t: False)
+    rb.sweep()
+    assert [d for d in done if d[0] == 'merge'] == [('merge', 1)]               # the docs PR merges; no release
+    assert ('status', rb.FREEZE_STATUS, 'pending') not in done
+    monkeypatch.setattr(rb, 'releasable_since_release', lambda t: True)          # go-red: a real change releases
+    done.clear()
+    rb.sweep()
+    assert ('merge', 2) in done
