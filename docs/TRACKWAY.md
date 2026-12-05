@@ -9,7 +9,8 @@ same idea, with each release leaving its own set of tracks on the same ground.
 releases. It is on the DIPLO website at https://derek.github.io/diplo/strata/ (built by `.github/workflows/pages.yml`
 after every Trackway run). The data lives on the
 [`trackway-results`](https://github.com/derek/diplo/tree/trackway-results) branch: one `results/<version>.json` per
-release, plus `STRATA.md`, the same table readable on GitHub.
+release, plus `STRATA.md`, the same table readable on GitHub. Strata also shows the delivery (DORA) numbers: how fast a change
+reaches PyPI and how often a release is blocked ([DORA.md](DORA.md)).
 
 If you know Lighthouse CI, it works the same way:
 

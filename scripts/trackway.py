@@ -656,10 +656,10 @@ def _layer_rows(rs):
     return lines
 
 
-def strata_html(paths):
+def strata_html(paths, dora=None):
     """Strata as a web page (index.html, for GitHub Pages): the newest release's numbers on top, then a science
     chart and a speed chart across releases, then the layers table. The data is written into the page, so it
-    needs no server; the charts use Chart.js from cdnjs."""
+    needs no server; the charts use Chart.js from cdnjs. `dora` (scripts/dora.py metrics) adds the delivery section."""
     rs = [r for _, g in _by_trackway(paths) for r in g]
     data = [dict(label=r['label'], when=r['when_utc'][:10], trackway=trackway_of(r), metrics=r['metrics'], out_of=r['out_of'],
                  unmeasured=len(r['unmeasured']), median=adjusted_timing(r)[0], index=adjusted_timing(r)[2],
@@ -669,7 +669,7 @@ def strata_html(paths):
     words = {k: w for k, (_, w) in METRICS.items()}
     better = {k: d for k, (d, _) in METRICS.items()}
     changes = {str(k): v for k, v in TRACKWAY_CHANGES.items()}
-    return (STRATA_PAGE.replace('__DATA__', json.dumps(data)).replace('__WORDS__', json.dumps(words))
+    return (STRATA_PAGE.replace('__DORA__', json.dumps(dora)).replace('__DATA__', json.dumps(data)).replace('__WORDS__', json.dumps(words))
             .replace('__BETTER__', json.dumps(better)).replace('__CHANGES__', json.dumps(changes)))
 
 
@@ -721,6 +721,11 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   <div class="minis" id="scigrid"></div>
   <h2>Speed: one chart per step (seconds)</h2>
   <div class="minis" id="spdgrid"></div>
+  <h2>Delivery: how fast a change reaches users (DORA)</h2>
+  <p class="lead" id="doralead"></p>
+  <div class="cards" id="doracards"></div>
+  <div class="minis" id="doragrid" style="margin-top:12px"></div>
+  <p class="lead" id="doranote"></p>
   <h2>Compare two releases</h2>
   <div class="pick"><label>Before <select id="pa"></select></label><label>After <select id="pb"></select></label></div>
   <div class="tablewrap"><table id="cmp"></table></div>
@@ -734,6 +739,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
+const DORA = __DORA__;
 const ALL = __DATA__, W = __WORDS__, B = __BETTER__, CH = __CHANGES__;
 // only results measured with the same (newest) Trackway version are drawn side by side
 const TW = ALL.length ? Math.max(...ALL.map(d => d.trackway)) : 0;
@@ -794,7 +800,7 @@ function mini(grid, rows, title, values, better, top, whole) {
 }
 function drawMinis() {
   charts.forEach(c => c.destroy()); charts = [];
-  for (const g of ['scigrid', 'spdgrid']) document.getElementById(g).innerHTML = '';
+  for (const g of ['scigrid', 'spdgrid', 'doragrid']) document.getElementById(g).innerHTML = '';
   const rows = document.getElementById('rcs').checked ? D : D.filter(d => !isRC(d));
   for (const k of keys) {
     const top = Math.max(0, ...rows.map(d => d.out_of[k] || 0));
@@ -807,6 +813,39 @@ function drawMinis() {
   for (const st of stepNames) mini('spdgrid', rows, st + ' (all stars)', rows.map(d => d.steps[st] || 0), -1);
 }
 document.getElementById('rcs').onchange = drawMinis; drawMinis();
+// DORA: the four delivery numbers (scripts/dora.py, docs/DORA.md). "Deploy" = an official release on PyPI.
+function drawDora() {
+  const lead = document.getElementById('doralead'), cards = document.getElementById('doracards');
+  if (!DORA) { lead.textContent = 'Delivery numbers: not measured yet (the data has not been collected).'; return; }
+  const fmtH = h => h === null || h === undefined ? 'n/a' : (h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`);
+  lead.innerHTML = 'DORA is the standard way to ask how well a team ships. Here a "deploy" is an official DIPLO release reaching PyPI. ' +
+    `Counted from git, GitHub and PyPI, as of ${esc(DORA.as_of.slice(0, 16).replace('T', ' '))} UTC. ` +
+    '<a href="https://github.com/derek/diplo/blob/main/docs/DORA.md">What each number means</a>.';
+  const f = DORA.failure, pct = x => Math.round(100 * x) + '%';
+  const card = (n, w) => `<div class="card"><div class="n">${n}</div><div class="w">${w}</div></div>`;
+  cards.innerHTML =
+    card(DORA.deploy.per_week === null ? 'n/a' : DORA.deploy.per_week, `official releases per week (${DORA.deploy.official} so far, plus ${DORA.deploy.candidates} release candidates)`) +
+    card(fmtH(DORA.lead.median_h), `median lead time: a change merging to it being in an official release (${DORA.lead.changes} changes)`) +
+    card(f.rate === null ? 'n/a' : `${pct(f.rate)} <span class="w">(${f.blocked} of ${f.attempts})</span>`, `release attempts blocked by a failed check; 95% range ${f.range ? pct(f.range[0]) + ' to ' + pct(f.range[1]) : 'n/a'}. ${f.patched} of ${f.official} official releases needed a patch after`) +
+    card(fmtH(DORA.restore.median_h), `median time to restore (${DORA.restore.incidents.length} incidents)`) +
+    card(`${DORA.lead.waiting.changes}`, `changes merged but not yet in an official release (oldest ${fmtH(DORA.lead.waiting.oldest_h)}; ${DORA.lead.waiting.science} of them science)`);
+  const bar = (title, rows, vals, better, whole) => mini('doragrid', rows, title, vals, better, undefined, whole);
+  const g = DORA.deploy.gaps.map(x => ({ label: x.label }));
+  if (g.length) bar('days since the previous official release', g, DORA.deploy.gaps.map(x => x.days), -1);
+  const L = DORA.lead.per_release;
+  if (L.length) {
+    bar('lead time to the official release, median (hours)', L, L.map(x => x.median_h), -1);
+    bar('lead time to the first PyPI upload (a candidate), median (hours)', L, L.map(x => x.first_pypi_median_h), -1);
+    const S = L.filter(x => x.science_median_h !== null);
+    if (S.length) bar('science changes: lead time to the official release (hours)', S, S.map(x => x.science_median_h), -1);
+  }
+  const P = f.per_release;
+  if (P.length) bar('release attempts blocked by a failed check (count)', P, P.map(x => x.blocked), -1, true);
+  const I = DORA.restore.incidents;
+  if (I.length) bar('time to restore, per incident (hours)', I, I.map(x => x.hours), -1);
+  document.getElementById('doranote').innerHTML = '<b>Not measured, left out:</b> ' + DORA.left_out.map(esc).join('; ') + '.';
+}
+drawDora();
 let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
 for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
 document.getElementById('layers').innerHTML = t;
@@ -870,6 +909,7 @@ def main(argv=None):
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
     h.add_argument('results', nargs='+'); h.add_argument('--out', required=True)
     h.add_argument('--html', help='also write the web page version (index.html, for GitHub Pages)')
+    h.add_argument('--dora', help='delivery numbers (scripts/dora.py metrics output) to show on the web page')
     a = ap.parse_args(argv)
     if a.cmd == 'one':
         os.makedirs(a.work, exist_ok=True)
@@ -902,7 +942,8 @@ def main(argv=None):
         print('wrote', a.out)
         if a.html:
             with open(a.html, 'w') as fh:
-                fh.write(strata_html(paths))
+                dora = json.load(open(a.dora)) if a.dora and os.path.exists(a.dora) else None
+                fh.write(strata_html(paths, dora))
             print('wrote', a.html)
 
 
