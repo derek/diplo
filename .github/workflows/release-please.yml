@@ -50,7 +50,7 @@ jobs:
             # Trackway, the release benchmark (docs/TRACKWAY.md): its "trackway" status gates the release (release bot)
             gh workflow run trackway.yml --repo "${{ github.repository }}" --ref "$b" || echo "Trackway could not start: the release bot starts it before merging"
           done
-      - name: Wake the release bot (a release just merged: pull requests queued behind it can go)
+      - name: Wake the release bot (a release just merged, so pull requests queued behind it can go)
         if: ${{ steps.rp.outputs.release_created }}
         env:
           GH_TOKEN: ${{ github.token }}
