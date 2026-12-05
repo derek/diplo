@@ -31,7 +31,8 @@ import argparse, glob, inspect, json, os, platform, statistics, subprocess, sys,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DEFAULT_SET = os.path.join(ROOT, 'benchmarks', 'set_v1.yaml')
+DEFAULT_SET = os.path.join(ROOT, 'benchmarks', 'set_v2.yaml')
+SETS = {1: os.path.join(ROOT, 'benchmarks', 'set_v1.yaml'), 2: DEFAULT_SET}
 PERIOD_TOL = 0.003                  # a fake counts as found within 0.3% of its period (the deep scorecard's rule)
 EARTH_IN_SUN = 6371e3 / 6.957e8
 # Steps that mostly wait on outside archives (light curves, Gaia, Kepler, NASA's lists). They are cached after the
@@ -45,7 +46,7 @@ LOOKUP_STEPS = ('download', 'gaia_flags', 'kepler', 'ffi_tce')
 # versioning are 1), results are kept per Trackway version, Strata only puts results of the same Trackway version
 # side by side, and a comparison across versions is flagged. After a bump, past releases are measured again on
 # the new version (docs/TRACKWAY.md).
-TRACKWAY_VERSION = 4
+TRACKWAY_VERSION = 5
 TRACKWAY_CHANGES = {
     1: '1 Dec 2026: first version (benchmark set v1, 6 science numbers, seconds per DIPLO step).',
     2: '1 Dec 2026: checking the search signals ("vetting") is timed as its own step; before, it was counted '
@@ -57,11 +58,15 @@ TRACKWAY_CHANGES = {
        'its share of the stars, taking turns, so every star of every version is timed on the same machine. The speed '
        'index (Trackway 3) only narrowed a 40% machine gap to 14%; a release comparison now needs no index at all '
        '(the index stays for Strata, which compares runs made on other days).',
+    5: '5 Dec 2026: benchmark set v2, harder on purpose (Derek: "a benchmark shouldn\'t always be at its max"): 100 runs '
+       'with planets DIPLO misses today, planets around young spotted stars, long orbits, 8 false positives, 40 '
+       'upside-down stars and a 32-fake size ladder down to barely visible. The previous release repeats only a speed '
+       'subset; its science comes from its saved result. A science line only blocks when it moves beyond its 95% range.',
 }
 
 # Trackway 4: how heavy each kind of star is, to share the stars fairly between machines (a known planet runs the
 # deep tests: 200-1,000 s; a search-only star about 2 min)
-JOB_WEIGHT = dict(planet=5, upside_down=1, fake=1)
+JOB_WEIGHT = dict(planet=5, long=1, upside_down=1, fake=1)
 
 # The machine-speed index (Trackway 3). CALIBRATION_REFERENCE is how long calibrate() takes on the reference machine
 # (the 4-core cloud machine it was written on, 1 Dec 2026, numpy 2.5.3): fixed for this Trackway version, so every
@@ -83,6 +88,8 @@ METRICS = {
     'upside_down_false_alarms': (-1, 'upside-down signals that pass every quick test: false alarms'),
     'fakes_found':          (+1, 'planted fake planets found'),
     'fakes_within':         (+1, 'planted fakes found with every quick test within its cutoff'),
+    'long_found':           (+1, 'long-orbit planets (20-100 days) found by a blind search'),
+    'long_within':          (+1, 'long-orbit planets found with every quick test within its cutoff'),
 }
 
 
@@ -95,6 +102,7 @@ def _load_set(path):
 
 def jobs(bench):
     out = [dict(kind='planet', **p) for p in bench['planets']]
+    out += [dict(kind='long', **p) for p in bench.get('long_orbits') or []]
     out += [dict(kind='upside_down', tic=t) for t in bench['upside_down']]
     out += [dict(kind='fake', **f) for f in bench['fakes']]
     return out
@@ -188,12 +196,21 @@ def run_one(job, workdir):
 
         def truth_for(L):
             if 'v' not in cache:
-                rad = float(data.star(tic)['rad'])
-                depth = (job['rp_earth'] * EARTH_IN_SUN / rad) ** 2
+                if 'snr' in job:        # set v2: depth from the wanted signal strength and this light curve's noise
+                    import numpy as np
+                    f = np.asarray(L['f'], float); f = f[np.isfinite(f)]
+                    noise = 1.4826 * float(np.median(np.abs(f - np.median(f))))
+                    n_in = max(1.0, f.size * (2.0 / 24.0) / float(job['period']))
+                    depth = float(job['snr']) * noise / n_in ** 0.5
+                else:                   # set v1: depth from the planet size and the star's catalogue radius
+                    rad = float(data.star(tic)['rad'])
+                    depth = (job['rp_earth'] * EARTH_IN_SUN / rad) ** 2
                 cache['v'] = (float(job['period']), float(L['t'][0] + job['phase'] * job['period']), 2.0, depth)
             return cache['v']
         data.load = load
+    if kind in ('upside_down', 'fake', 'long'):
         # search and quick tests only: the deep tests read the TESS images, which hold no flipped or planted dip
+        # (long orbits: a blind search, judged like the fakes)
         pipeline.deep_periodic = lambda *a, **k: ([], {})
     watch = Stopwatch()
     params = inspect.signature(cli.run).parameters
@@ -231,7 +248,7 @@ def run_one(job, workdir):
         row['expect'] = job['expect']
     elif kind == 'upside_down':
         row['false_alarms'] = sum(_all_within(s) for s in sigs)
-    else:
+    else:                           # a fake, or a long-orbit planet: found at its period?
         hits = [s for s in sigs if abs(float(s['vet']['P']) / float(job['period']) - 1) < PERIOD_TOL]
         row['found'] = bool(hits)
         row['within'] = any(_all_within(s) for s in hits)
@@ -293,18 +310,25 @@ def summarize(rows, label, bench_version, calibration=None):
                 m['false_positives_caught'] += r['outside']
         elif r['kind'] == 'upside_down':
             m['upside_down_false_alarms'] += r['false_alarms']
+        elif r['kind'] == 'long':
+            m['long_found'] += r['found']; m['long_within'] += r['within']
         else:
             m['fakes_found'] += r['found']; m['fakes_within'] += r['within']
     out_of = dict(planets_found=sum(r['kind'] == 'planet' and r.get('expect') == 'within' for r in rows),
                   false_positives_caught=sum(r['kind'] == 'planet' and r.get('expect') == 'outside' for r in rows),
-                  fakes_found=sum(r['kind'] == 'fake' for r in rows))
+                  fakes_found=sum(r['kind'] == 'fake' for r in rows), long_found=sum(r['kind'] == 'long' for r in rows))
     out_of['planets_within'], out_of['fakes_within'] = out_of['planets_found'], out_of['fakes_found']
+    out_of['long_within'] = out_of['long_found']
+    if not out_of['long_found']:                 # set v1 has no long orbits: no line, not a zero
+        for k in ('long_found', 'long_within'):
+            m.pop(k, None); out_of.pop(k, None)
     steps = {}
     for r in rows:
         for k, v in r.get('seconds', {}).items():
             steps[k] = round(steps.get(k, 0.0) + v, 1)
     per_star = [r['seconds_total'] - sum(r['seconds'].get(k, 0) for k in LOOKUP_STEPS) for r in rows if r.get('measured')]
     return dict(label=label, version=rows[0]['version'] if rows else None, benchmark_set=bench_version,
+                upside_down_stars=sum(r['kind'] == 'upside_down' for r in rows),
                 trackway=TRACKWAY_VERSION,
                 metrics=m, out_of=out_of, unmeasured=unmeasured,
                 timing=dict(median_star_seconds=round(statistics.median(per_star), 1) if per_star else None,
@@ -316,10 +340,13 @@ def summarize(rows, label, bench_version, calibration=None):
                 when_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), stars=rows)
 
 
-def run_many(pythons, bench_path, out_dir, only=None, shard=None):
+def run_many(pythons, bench_path, out_dir, only=None, shard=None, subset=()):
     """pythons: [(label, python executable)]. Versions take turns star by star; each star in a fresh process.
-    shard: (i, n) runs only machine i's share of the stars (Trackway 4); `merge` puts the shares back together."""
+    shard: (i, n) runs only machine i's share of the stars (Trackway 4); `merge` puts the shares back together.
+    subset: labels that run only the set's `speed_subset` (Trackway 5: the previous release, whose science is reused
+    from its saved result)."""
     bench = _load_set(bench_path)
+    speed_ids = set(bench.get('speed_subset') or [])
     js = jobs(bench)
     if only:
         js = js[:only]
@@ -333,10 +360,14 @@ def run_many(pythons, bench_path, out_dir, only=None, shard=None):
     c0 = calibrate()
     for label in cal:
         cal[label].append(c0)
+    # which runs each version was meant to do on this machine, so `merge` can tell a machine that stopped early
+    planned = {label: [_job_id(j) for j in js if label not in subset or _job_id(j) in speed_ids] for label, _ in pythons}
     work = tempfile.mkdtemp(prefix='diplo-bench-')
     for i, job in enumerate(js):
         order = pythons if i % 2 == 0 else pythons[::-1]
         for label, py in order:
+            if label in subset and _job_id(job) not in speed_ids:
+                continue
             out = os.path.join(work, f'{label}-{_job_id(job)}.json')
             cmd = [py, os.path.abspath(__file__), 'one', '--job', json.dumps(job), '--work', os.path.join(work, label),
                    '--out', out]
@@ -355,12 +386,13 @@ def run_many(pythons, bench_path, out_dir, only=None, shard=None):
             # numbers so far (in partial/, which is never saved to Strata)
             os.makedirs(os.path.join(out_dir, 'partial'), exist_ok=True)
             with open(os.path.join(out_dir, 'partial', f'{label}.json'), 'w') as fh:
-                json.dump(_tag(summarize(rows[label], label, bench.get('version'), cal[label]), shard), fh, indent=1)
+                json.dump(_tag(summarize(rows[label], label, bench.get('version'), cal[label]), shard,
+                               planned[label]), fh, indent=1)
             print(f"[{i + 1}/{len(js)}] {label:>10} {row['id']:<28} {row['seconds_total']:7.1f} s  {row.get('result')}",
                   flush=True)
     paths = []
     for label, _ in pythons:
-        s = _tag(summarize(rows[label], label, bench.get('version'), cal[label]), shard)
+        s = _tag(summarize(rows[label], label, bench.get('version'), cal[label]), shard, planned[label])
         path = os.path.join(out_dir, f'{label}.json')
         with open(path, 'w') as fh:
             json.dump(s, fh, indent=1)
@@ -368,8 +400,10 @@ def run_many(pythons, bench_path, out_dir, only=None, shard=None):
     return paths
 
 
-def _tag(s, shard):
+def _tag(s, shard, planned=None):
     """Which run (all its versions ran on the same machines) and which share of the stars this is."""
+    if planned is not None:
+        s['planned'] = list(planned)
     s['run'] = os.environ.get('GITHUB_RUN_ID') or s['when_utc']
     s['shards'] = shard[1] if shard else 1
     s['machines'] = [dict(shard=shard[0] if shard else 0, speed_index=s['timing']['speed_index'],
@@ -388,9 +422,14 @@ def merge(parts):
         raise ValueError(f'merge: parts of different versions or runs ({sorted(labels)})')
     rows = [r for p in parts for r in p['stars']]
     try:
-        order = {_job_id(j): k for k, j in enumerate(jobs(_load_set(DEFAULT_SET)))}
+        order = {_job_id(j): k for k, j in enumerate(jobs(_load_set(SETS[first.get('benchmark_set') or 1])))}
         rows.sort(key=lambda r: order.get(r['id'], len(order)))
-        missing = [i for i in order if i not in {r['id'] for r in rows}] if first.get('benchmark_set') == 1 else []
+        if all('planned' in p for p in parts):  # since Trackway 5 each machine says what it meant to run
+            want = [i for p in parts for i in p['planned']]
+        else:
+            want = list(order) if first.get('benchmark_set') == 1 else []
+        have = {r['id'] for r in rows}
+        missing = [i for i in want if i not in have]
     except Exception:
         missing = []
     for i in missing:
@@ -424,8 +463,11 @@ def trackway_of(r):
     return int(r.get('trackway', 1))
 
 
-def compare(a, b):
-    """Before (a) / after (b): metric rows, timing rows, flags, and the stars whose results changed."""
+def compare(a, b, speed_a=None):
+    """Before (a) / after (b): metric rows, timing rows, flags, and the stars whose results changed.
+
+    speed_a (Trackway 5): the previous release's speed-subset runs from this same run. Then a is its saved full result
+    (science only), and the speed rows compare speed_a with the same runs of b, timed on the same machines."""
     rows, flags = [], []
     ta_, tb_ = trackway_of(a), trackway_of(b)
     if ta_ != tb_ or a.get('benchmark_set') != b.get('benchmark_set'):
@@ -439,17 +481,30 @@ def compare(a, b):
         rows.append(dict(metric=k, words=words, before=x, after=y, out_of=n,
                          change='worse' if worse else ('better' if x != y else 'same')))
         if worse:
-            flags.append(f'science: {words} went from {x} to {y}')
+            if _beyond_noise(k, x, y, n or b.get('upside_down_stars')):
+                flags.append(f'science: {words} went from {x} to {y}')
+            else:
+                flags.append(f'science within noise: {words} went from {x} to {y}, inside its 95% range (reported, not blocking)')
     changed = [r['id'] for r, s in zip(a['stars'], b['stars']) if r['id'] == s['id'] and _fingerprint(r) != _fingerprint(s)]
     unmeasured = sorted(set(a['unmeasured']) | set(b['unmeasured']))
     if unmeasured:
         flags.append(f'not measured: {len(unmeasured)} star run(s) ({", ".join(unmeasured)}); this comparison cannot approve a release')
-    ma, sa, ka = adjusted_timing(a)
-    mb, sb, kb = adjusted_timing(b)
-    same_machines = bool(a.get('run')) and a.get('run') == b.get('run')
+    ta0, tb0 = a, b
+    if speed_a is not None:             # time only the runs both versions made, side by side on the same machines
+        ids = {r['id'] for r in speed_a['stars']}
+        tb0 = summarize([r for r in b['stars'] if r['id'] in ids], b['label'], b.get('benchmark_set'),
+                        b['timing'].get('calibration_seconds'))
+        tb0['run'] = b.get('run')
+        ta0 = speed_a
+        missing = sorted(i for i in ids if i not in {r['id'] for r in b['stars']})
+        if missing or speed_a.get('unmeasured'):
+            flags.append(f"not measured: speed subset incomplete ({', '.join(missing + list(speed_a.get('unmeasured') or []))})")
+    ma, sa, ka = adjusted_timing(ta0)
+    mb, sb, kb = adjusted_timing(tb0)
+    same_machines = bool(ta0.get('run')) and ta0.get('run') == tb0.get('run')
     adjusted = bool(ka and kb) and not same_machines
     if not adjusted:                    # both raw, so the two are measured the same way
-        ma, sa, mb, sb = a['timing']['median_star_seconds'], a['timing']['steps'], b['timing']['median_star_seconds'], b['timing']['steps']
+        ma, sa, mb, sb = ta0['timing']['median_star_seconds'], ta0['timing']['steps'], tb0['timing']['median_star_seconds'], tb0['timing']['steps']
     ta, tb = dict(median_star_seconds=ma, steps=sa), dict(median_star_seconds=mb, steps=sb)
     trows = []
 
@@ -464,9 +519,9 @@ def compare(a, b):
     if same_machines:
         # every star of both versions ran on the same machine, taking turns: the change star by star is the
         # fairest single speed number (a few slow stars can't hide what happened to the rest)
-        sa_ = {r['id']: r for r in a['stars'] if r.get('measured')}
+        sa_ = {r['id']: r for r in ta0['stars'] if r.get('measured')}
         ch = []
-        for r in b['stars']:
+        for r in tb0['stars']:
             x = sa_.get(r['id'])
             if r.get('measured') and x:
                 bx = x['seconds_total'] - sum(x['seconds'].get(k, 0) for k in LOOKUP_STEPS)
@@ -485,6 +540,16 @@ def compare(a, b):
     return dict(before=a['label'], after=b['label'], trackway=(ta_, tb_), metrics=rows, timing=trows,
                 changed_stars=changed, flags=flags, speed_index=(ka, kb), adjusted=adjusted,
                 same_machines=same_machines)
+
+
+def _beyond_noise(k, x, y, n):
+    """Set v2's lines are not at their maximum, so one star moving is ordinary noise. A worse number blocks only when it
+    falls outside the 95% range of the previous one (approved by Derek, 5 Dec 2026). Lines with no count to judge by
+    (and set v1's small lines) keep the old rule: any worse number blocks."""
+    if not n or n < 10:
+        return True
+    lo, hi = wilson(x, n)
+    return not (lo <= y / n <= hi)
 
 
 def wilson(k, n, z=1.96):
@@ -745,8 +810,9 @@ const ALL = __DATA__, W = __WORDS__, B = __BETTER__, CH = __CHANGES__;
 const TW = ALL.length ? Math.max(...ALL.map(d => d.trackway)) : 0;
 const D = ALL.filter(d => d.trackway === TW), OLD = ALL.filter(d => d.trackway !== TW);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const keys = Object.keys(W);
-const SHORTS = { planets_found: 'planets found', planets_within: 'planets within', false_positives_caught: 'false positives caught', fakes_found: 'fakes found', fakes_within: 'fakes within' };
+// only the lines the newest benchmark has (set v1 had no long-orbit line)
+const keys = Object.keys(W).filter(k => !D.length || D.some(d => d.metrics[k] !== undefined));
+const SHORTS = { planets_found: 'planets found', planets_within: 'planets within', false_positives_caught: 'false positives caught', fakes_found: 'fakes found', fakes_within: 'fakes within', long_found: 'long orbits found', long_within: 'long orbits within' };
 const last = D[D.length - 1], prev = D[D.length - 2];
 const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function delta(k, a, b) {
@@ -770,14 +836,15 @@ if (last) {
     return `${esc(SHORTS[k] || k)} ${last.metrics[k]}/${last.out_of[k]}: ${Math.round(100 * lo)}% to ${Math.round(100 * hi)}%`; });
   document.getElementById('ranges').innerHTML = '<b>How sure is a score this small?</b> 95% ranges for the true rate: ' + rng.join('; ') +
     '. A change of one star is inside these ranges.' + (last.gaps && last.gaps.length ? '<br><b>Known gaps:</b> a "planets within 2/4" is not a score of half: ' +
-    last.gaps.map(esc).join('; ') + ' (not measured in any version since 0.1.0).' : '');
+    last.gaps.map(esc).join('; ') + ' (checks that could not be measured).' : '');
 }
 const labels = D.map(d => d.label), pal = ['--a','--b','--c','--d','--e','--f'].map(css);
 const grid = { color: css('--line') }, tick = { color: css('--muted') };
 Chart.defaults.color = css('--muted'); Chart.defaults.font.family = 'system-ui, sans-serif';
 const SHORT = { planets_found: 'planets found', planets_within: 'planets passing every test',
   false_positives_caught: 'false positives caught', upside_down_false_alarms: 'upside-down false alarms (fewer is better)',
-  fakes_found: 'fakes found', fakes_within: 'fakes passing every test' };
+  fakes_found: 'fakes found', fakes_within: 'fakes passing every test',
+  long_found: 'long-orbit planets found', long_within: 'long-orbit planets passing every test' };
 // one colour per release, oldest (light) to newest (dark), so the bars of a test read left to right in time
 const ramp = i => `hsl(215, 70%, ${80 - 50 * (D.length < 2 ? 1 : i / (D.length - 1))}%)`;
 const legend = { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } };
@@ -847,7 +914,7 @@ function drawDora() {
 }
 drawDora();
 let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
-for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
+for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k] === undefined ? '–' : d.metrics[k] + (d.out_of[k] ? '/' + d.out_of[k] : '')}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
 document.getElementById('layers').innerHTML = t;
 if (TW) document.getElementById('twv').textContent = `Every result below was measured with Trackway ${TW}.`;
 const olds = [...new Set(OLD.map(d => d.trackway))].sort((a, b) => b - a);
@@ -855,7 +922,7 @@ let o = '';
 for (const v of olds) {
   o += `<h2>Older benchmark: Trackway ${v}</h2><p class="lead">${esc(CH[v + 1] || 'The benchmark changed after this version.')} These results are kept as they were measured, but are not compared with the ones above.</p><div class="tablewrap"><table>`;
   o += '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
-  for (const d of OLD.filter(d => d.trackway === v).reverse()) o += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
+  for (const d of OLD.filter(d => d.trackway === v).reverse()) o += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k] === undefined ? '–' : d.metrics[k] + (d.out_of[k] ? '/' + d.out_of[k] : '')}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
   o += '</table></div>';
 }
 document.getElementById('older').innerHTML = o;
@@ -898,12 +965,15 @@ def main(argv=None):
     r.add_argument('--set', default=DEFAULT_SET); r.add_argument('--out', required=True)
     r.add_argument('--only', type=int, help='only the first N stars (a smoke test, never a result)')
     r.add_argument('--shard', help='I/N: only machine I of N\'s share of the stars (0-based; join them with merge)')
+    r.add_argument('--subset', action='append', default=[], metavar='LABEL',
+                   help='this version runs only the set\'s speed_subset (its science comes from its saved result)')
     g = sub.add_parser('merge', help='join one version\'s results from each machine into one result file')
     g.add_argument('parts', nargs='+'); g.add_argument('--out', required=True)
     c = sub.add_parser('compare', help='before/after table of two result files')
     c.add_argument('before'); c.add_argument('after'); c.add_argument('--markdown', action='store_true')
+    c.add_argument('--speed-before', help='the before version\'s speed-subset runs from this run (before = its saved result)')
     q = sub.add_parser('gate', help='release gate for two result files: prints "state|one line"; exit 1 if blocked')
-    q.add_argument('before'); q.add_argument('after')
+    q.add_argument('before'); q.add_argument('after'); q.add_argument('--speed-before')
     nz = sub.add_parser('noise', help='speed noise: the same version run twice in one run')
     nz.add_argument('first'); nz.add_argument('second')
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
@@ -919,7 +989,7 @@ def main(argv=None):
     elif a.cmd == 'run':
         pys = [tuple(x.split('=', 1)) for x in a.python]
         shard = tuple(int(x) for x in a.shard.split('/')) if a.shard else None
-        for p in run_many(pys, a.set, a.out, a.only, shard):
+        for p in run_many(pys, a.set, a.out, a.only, shard, set(a.subset)):
             print('wrote', p)
     elif a.cmd == 'merge':
         res = merge([json.load(open(p)) for p in a.parts])
@@ -927,12 +997,14 @@ def main(argv=None):
             json.dump(res, fh, indent=1)
         print('wrote', a.out)
     elif a.cmd == 'compare':
-        res = compare(json.load(open(a.before)), json.load(open(a.after)))
+        sp = json.load(open(a.speed_before)) if a.speed_before else None
+        res = compare(json.load(open(a.before)), json.load(open(a.after)), sp)
         print(markdown(res) if a.markdown else json.dumps(res, indent=1))
     elif a.cmd == 'noise':
         print(noise_markdown(noise(json.load(open(a.first)), json.load(open(a.second)))))
     elif a.cmd == 'gate':
-        state, text = gate(compare(json.load(open(a.before)), json.load(open(a.after))))
+        sp = json.load(open(a.speed_before)) if a.speed_before else None
+        state, text = gate(compare(json.load(open(a.before)), json.load(open(a.after)), sp))
         print(f'{state}|{text}')
         return 0 if state == 'success' else 1
     elif a.cmd == 'strata':

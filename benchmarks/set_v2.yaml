@@ -1,0 +1,111 @@
+# The release benchmark's star list, version 2 (Trackway 5; frozen 5 Dec 2026). Never edit this file: a change is a
+# new file, set_v3.yaml, and its first run starts a new history line. Set v1 stays as it was.
+#
+# Why (Derek, 5 Dec 2026: "a benchmark shouldn't always be at its max"): set v1 scored the maximum on every release
+# from 0.1.0 to 0.7.0, so it could only catch a big regression. Set v2 is harder on purpose and is expected to score
+# below the maximum: room for a release to show a real improvement. Plan:
+# https://claude.ai/artifact/KN8yGyvBwtJwW7A7XwDXjt (approved by Derek 5 Dec 2026).
+#
+# Where the stars come from: only lists the project has already used. DIPLO's tests/data/known_answers.csv, and
+# from Transit Trials: tests/data/hard_known_planets.csv, searches/TTS-0013/data/null500.csv, and the DESIGN half
+# ("dev") of the settled-TOI answer key, searches/TTS-0011/data/answer_key.csv. Never the answer key's hold-out half,
+# an active fresh-scorecard set, the 0.9 restless-star grading half, or the blind test's stars.
+#
+# Picked by rule, not by result: every draw below used random.Random(20261205) in the order C, D, E (fake periods
+# and phases: random.Random(20261206)), written before anyone ran DIPLO on these stars. Nobody chooses or drops a
+# star because of how a DIPLO version does on it, and nobody designs a fix by looking at these stars' results.
+version: 2
+frozen: '2026-12-05'
+
+# Known answers at their known period, every test except TRICERATOPS (the version's `quick` config). Groups:
+#   A  set v1's four confirmed planets (continuity)
+#   B  known_answers.csv "known_miss" rows: confirmed planets DIPLO does not keep today (the room to improve)
+#   C  6 of the 16 "young" rows of hard_known_planets.csv: planets around young, spotted, restless stars
+#   E  known false positives: set v1's two + 2 "on_target_or_eb", 2 "off_target", 2 "false_alarm" drawn from the
+#      answer key's design half (label 0, by subtype)
+planets:
+  - {tic: 259377017, period: 5.66051, name: "TOI-270 c", expect: "within", group: "A"}
+  - {tic: 307210830, period: 3.6906764, name: "L 98-59 c", expect: "within", group: "A"}
+  - {tic: 413248763, period: 3.9306, name: "GJ 357 b", expect: "within", group: "A"}
+  - {tic: 261136679, period: 6.267823, name: "pi Men c", expect: "within", group: "A"}
+  - {tic: 98796344, period: 5.3587635, name: "LTT 1445 A b", expect: "within", group: "B"}
+  - {tic: 257241363, period: 5.5870396, name: "TOI-1718 b", expect: "within", group: "B"}
+  - {tic: 410153553, period: 0.4629297, name: "LHS 3844 b", expect: "within", group: "B"}
+  - {tic: 150428135, period: 37.423457, name: "TOI-700 d", expect: "within", group: "B"}
+  - {tic: 410214986, period: 8.138223, name: "DS Tuc A b", expect: "within", group: "C"}
+  - {tic: 27491137, period: 35.1257472, name: "TOI-2076 d", expect: "within", group: "C"}
+  - {tic: 360156606, period: 27.3613778, name: "TOI-1227 b", expect: "within", group: "C"}
+  - {tic: 180695581, period: 0.54937, name: "TOI-1807 b", expect: "within", group: "C"}
+  - {tic: 166527623, period: 6.9593972, name: "HIP 67522 b", expect: "within", group: "C"}
+  - {tic: 464646604, period: 7.7121208, name: "HIP 94235 b", expect: "within", group: "C"}
+  - {tic: 278139343, period: 6.2016, name: "TIC 278139343 (hand-checked false positive)", expect: "outside", group: "E"}
+  - {tic: 100100827, period: 0.94145223, name: "WASP-18 b (giant with a secondary eclipse)", expect: "outside", group: "E"}
+  - {tic: 197650870, period: 2.1853174, name: "TOI-1481.01 (on target or eb)", expect: "outside", group: "E"}
+  - {tic: 275111900, period: 8.0428575, name: "TOI-1326.01 (on target or eb)", expect: "outside", group: "E"}
+  - {tic: 286696848, period: 8.9279009, name: "TOI-3742.01 (off target)", expect: "outside", group: "E"}
+  - {tic: 210337597, period: 0.5257499, name: "TOI-7324.01 (off target)", expect: "outside", group: "E"}
+  - {tic: 103604037, period: 19.5202386, name: "TOI-4583.01 (false alarm)", expect: "outside", group: "E"}
+  - {tic: 320417762, period: 1.03604, name: "TOI-692.01 (false alarm)", expect: "outside", group: "E"}
+
+# D  long orbits: 6 settled planets with periods of 20 to 100 days from the answer key's design half (label 1).
+#    A blind search (no period given) with search and quick tests: found at the period (within 0.3%), and passing?
+long_orbits:
+  - {tic: 27769688, period: 88.495683, name: "TOI-4579.01"}
+  - {tic: 53498154, period: 21.4904723, name: "TOI-5624.04"}
+  - {tic: 329148988, period: 27.2672016, name: "TOI-2285.01"}
+  - {tic: 91555165, period: 42.1289893, name: "TOI-2345.02"}
+  - {tic: 150151262, period: 51.6991905, name: "TOI-712.02"}
+  - {tic: 141186075, period: 32.696666, name: "TOI-4307.01"}
+
+# F  upside-down stars: set v1's 8 (null500.csv rows 1-100, every 12th) + rows 101-500, every 12th, first 32.
+upside_down: [7685737, 31743274, 31928970, 41231040, 51922591, 138471034, 141539151, 141750185, 154164602, 154570528, 154908251, 156199192, 158495916, 159540480, 160182675, 161723933, 166086554, 188600743, 198492127, 202300296, 207436905, 219166768, 219850225, 229552370, 230070810, 231805296, 233058575, 233506491, 235902488, 237205996, 238920833, 256927346, 259000087, 261235863, 264297424, 268332178, 272232315, 274486419, 278199738, 280098811]
+
+# G  fake planets in a size ladder: set v1's 8 quiet hosts x 4 strengths. The dip depth is set so the expected
+#    signal strength is `snr` times the light curve's noise (robust scatter x sqrt(points in the dips)): 6 is barely
+#    visible, 16 is clear. Flat-bottomed, 2 hours long, first dip at `phase` x period after the light curve starts.
+fakes:
+  - {tic: 7685737, period: 5.899, snr: 6, phase: 0.07}
+  - {tic: 7685737, period: 8.585, snr: 8, phase: 0.65}
+  - {tic: 7685737, period: 3.12, snr: 11, phase: 0.81}
+  - {tic: 7685737, period: 11.94, snr: 16, phase: 0.39}
+  - {tic: 31743274, period: 2.638, snr: 6, phase: 0.45}
+  - {tic: 31743274, period: 9.88, snr: 8, phase: 0.06}
+  - {tic: 31743274, period: 4.741, snr: 11, phase: 0.32}
+  - {tic: 31743274, period: 6.431, snr: 16, phase: 0.15}
+  - {tic: 31928970, period: 3.791, snr: 6, phase: 0.9}
+  - {tic: 31928970, period: 14.449, snr: 8, phase: 0.72}
+  - {tic: 31928970, period: 4.827, snr: 11, phase: 0.71}
+  - {tic: 31928970, period: 3.065, snr: 16, phase: 0.2}
+  - {tic: 41231040, period: 14.261, snr: 6, phase: 0.17}
+  - {tic: 41231040, period: 7.391, snr: 8, phase: 0.14}
+  - {tic: 41231040, period: 7.085, snr: 11, phase: 0.35}
+  - {tic: 41231040, period: 1.506, snr: 16, phase: 0.99}
+  - {tic: 51922591, period: 8.091, snr: 6, phase: 0.23}
+  - {tic: 51922591, period: 2.299, snr: 8, phase: 0.98}
+  - {tic: 51922591, period: 2.777, snr: 11, phase: 0.52}
+  - {tic: 51922591, period: 11.561, snr: 16, phase: 0.75}
+  - {tic: 138471034, period: 2.358, snr: 6, phase: 0.29}
+  - {tic: 138471034, period: 8.187, snr: 8, phase: 0.64}
+  - {tic: 138471034, period: 6.953, snr: 11, phase: 0.07}
+  - {tic: 138471034, period: 4.496, snr: 16, phase: 0.55}
+  - {tic: 141539151, period: 8.927, snr: 6, phase: 0.9}
+  - {tic: 141539151, period: 7.367, snr: 8, phase: 0.12}
+  - {tic: 141539151, period: 1.906, snr: 11, phase: 0.47}
+  - {tic: 141539151, period: 4.145, snr: 16, phase: 0.73}
+  - {tic: 141750185, period: 1.569, snr: 6, phase: 0.03}
+  - {tic: 141750185, period: 5.568, snr: 8, phase: 0.05}
+  - {tic: 141750185, period: 9.442, snr: 11, phase: 0.2}
+  - {tic: 141750185, period: 4.465, snr: 16, phase: 0.89}
+
+# The runs the previous release repeats side by side for the speed comparison: its science result is reused from its
+# saved result (results do not change for a version), so only this subset runs twice. Same-machine noise on such a
+# pairing was about 1% (run 47468974036, 5 Dec 2026).
+speed_subset:
+  - planet-259377017-5.66051
+  - planet-278139343-6.2016
+  - upside_down-7685737
+  - upside_down-51922591
+  - fake-7685737-5.899
+  - fake-31928970-14.449
+  - fake-51922591-2.777
+  - fake-141539151-4.145
