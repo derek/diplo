@@ -180,9 +180,15 @@ def triage_star(rec, cal, invert=False, sde_floor=None, kn=None):
     L = data.load(tic); st = data.star(tic)
     base = periodic.prep_base(L, invert=invert, star=st)     # cleaned once per star, reused for every signal
     prepped = periodic.prep(L, invert=invert, star=st, base=base)
+    mirror = None
+    if any(g['id'] == 'G1_mirror' for g in cal['gates']):   # v9: the same light curve the other way up, once per star
+        try:
+            mirror = periodic.prep(L, invert=not invert, star=st)
+        except data.Unavailable:
+            mirror = None                                    # mirror_sde missing: G1_mirror says not measured
     kn = kn if kn is not None else _known.for_star(tic)
     for p in pk:
-        V = _vet.measure(L, st, p, prepped=prepped, invert=invert, base=base)
+        V = _vet.measure(L, st, p, prepped=prepped, invert=invert, base=base, mirror=mirror)
         known_p = [] if invert else kn['known_periods']       # the null can't match real catalogues
         tce_p = [] if invert else kn['tce_periods']
         res = gates.evaluate(V, st, tce_p, known_p, cal)
@@ -312,7 +318,7 @@ def _kepler(tic, P, t0, dur, depth):
                       extra=dict(flag=None))]
 
 
-def _triceratops_inputs(t, f, s, sd, V, fr, depth):
+def _triceratops_inputs(t, f, s, sd, V, fr, depth, exposure=None):
     """(phase, flux, flux_err, P, depth, kwargs) for vetters.triceratops, tied to the final transit fit.
 
     Period, mid-time and depth come from the fit when there is one (depth = k^2), else from the vetting
@@ -326,7 +332,7 @@ def _triceratops_inputs(t, f, s, sd, V, fr, depth):
         P, t0, depth, src = float(fr['P']), float(fr['t0']), float(fr['k']) ** 2, 'final fit (depth = k^2)'
     ph = (((t - t0) / P + 0.5) % 1 - 0.5) * P
     m = np.abs(ph) < 3 * dur
-    texp = np.round(np.asarray(_fit.texp_of_sector(s), float) * 86400).astype(int)
+    texp = np.round(np.asarray(_fit.texp_of_sector(s, exposure or _fit.LEGACY_FFI_EXPOSURE), float) * 86400).astype(int)
     vals, counts = np.unique(texp[m], return_counts=True)
     use = int(vals[np.argmax(counts)])
     g = m & (texp == use)
@@ -366,7 +372,8 @@ def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None
             progress(name, checks[shown:]); shown = len(checks)
     sm = _star.measure(st)
     det['star'] = sm
-    fr = _fit.fit_periodic(t, f, s, sd, P, t0, dur)
+    exposure = _fit.exposure_table(cal_deep)     # legacy times unless the cutoff file lists corrected ones
+    fr = _fit.fit_periodic(t, f, s, sd, P, t0, dur, exposure=exposure)
     det['fit'] = {k: v for k, v in (fr or {}).items() if not k.startswith('_')}
     checks.append(_star.density_check(fr, sm, cal_deep))
     if 'eccentricity' in cal_deep:              # deep_tests_v5 on: say how oval an orbit would explain the density
@@ -420,16 +427,18 @@ def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None
         secs = sorted(set(int(x) for x in L['s']))[-3:]
         ct = cal_deep['triceratops']
         px = {}
+        # deep_tests_v10 on (ct['degenerate']): a placeholder answer from missing inputs is not measured
         if ct.get('drop_pixel_excluded'):       # deep_tests_v7 on: neighbours our pixel test excluded are left out
             px = dict(pixel_exclusion=dict(ct['drop_pixel_excluded'], host=host.outcome, pixels=pd_))
         if ct.get('use_final_fit'):             # deep_tests_v5 on: score the final fit, one cadence, many runs
-            *args, kw = _triceratops_inputs(t, f, s, sd, V, fr, depth)
+            *args, kw = _triceratops_inputs(t, f, s, sd, V, fr, depth, exposure)
             checks.append(_vt.triceratops(tic, secs, *args, validate_below=ct['validate_below'],
                                           nfpp_below=ct.get('nfpp_below'), n_runs=ct.get('n_runs', 1),
-                                          parallel=bool(ct.get('parallel', False)), **kw, **px))
+                                          parallel=bool(ct.get('parallel', False)), guard=ct.get('degenerate'),
+                                          **kw, **px))
         else:
             checks.append(_vt.triceratops(tic, secs, ph[m], f[m], sd, P, depth,
-                                          validate_below=ct['validate_below'], **px))
+                                          validate_below=ct['validate_below'], guard=ct.get('degenerate'), **px))
         lap('triceratops')
     return checks, det
 

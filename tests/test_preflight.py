@@ -25,7 +25,7 @@ def ok(monkeypatch):
 
 def test_nothing_missing_nothing_stops(ok):
     assert fails(config.load('full')) == []
-    assert any('config full@3' in t for _, t in selftest.preflight(config.load('full')))
+    assert any('config full@5' in t for _, t in selftest.preflight(config.load('full')))
 
 
 def test_diplo_setup_not_run_stops_a_full_run_but_not_a_quick_one(ok):

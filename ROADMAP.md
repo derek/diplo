@@ -1,7 +1,7 @@
 # Roadmap
 
 What is planned for DIPLO, release by release (first proposed 30 Nov 2026; order approved by Derek 1 Dec 2026;
-reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026). Derek decides the order.
+reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure times added and later releases moved down one, 3 Dec 2026; speed work added 4 Dec 2026). Derek decides the order.
 
 ## At a glance
 
@@ -9,13 +9,15 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026). Derek decides the ord
 | --- | --- | --- |
 | 0.1 to 0.4 | Same results as the old toolkit; configs and rule files; flatness and clipping fixes; hold-out fix | Released (0.4.0 on 2 Dec; Transit Trials pins it) |
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
-| 0.6 | The "mirror test" for pulsating stars | Built; being graded |
-| 0.7 | TRICERATOPS: a broken answer counts as not measured | Planned (new, 2 Dec) |
-| 0.8 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec) |
-| 0.9 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec) |
-| 0.10 | NASA 2-minute and QLP light curves | Planned |
-| 0.11 | Kepler and K2 | Planned |
-| Patches alongside | Faster TRICERATOPS (step A), clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
+| 0.6 | The "mirror test" for pulsating stars | Released (0.6.0 on 4 Dec) |
+| 0.7 | TRICERATOPS: a broken answer counts as not measured | Release candidate 0.7.0-rc1 (4 Dec); deep scorecard 28 of 28 the same |
+| 0.8 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec) |
+| 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8) |
+| 0.10 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9) |
+| 0.11 | NASA 2-minute and QLP light curves | Planned |
+| 0.12 | Kepler and K2 | Planned |
+| Speed patches (new, 4 Dec) | Speed on the scorecard, mirror-test reuse, faster TRICERATOPS (step A) with shared saved archive answers, cheap-tests-first as an opt-in config | Planned in [four batches](#speed-work-new-4-dec-2026); none may move a result |
+| Other patches alongside | Clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
 | 1.0 | After review by professional astronomers | Waiting |
 
 ## The rules for every release
@@ -92,9 +94,11 @@ scorecard running, pull request after it.
 Stars that pulse in smooth waves push the detection cutoffs up (four Transit Trials hunts, plus TTS-0096 with
 the current flatness rule). A smooth wave looks just as strong when the light curve is turned upside down, and a
 real dip does not, so the new gate `G1_mirror` rejects a signal that is about as strong upside down. It is applied
-to real and upside-down data alike. Design: `docs/MIRROR.md` on the 0.6 branch; draft `periodic_gates_v9`. Built
-2 Dec 2026, being graded on seven earlier searches; adopted only if no planted fake is lost to it, false alarms
-do not rise and the deep scorecard is not worse. Builds on 0.5, so it is released after 0.5.
+to real and upside-down data alike. Design and results: [docs/MIRROR.md](docs/MIRROR.md); `periodic_gates_v9`,
+configs `quick@4` and `full@4`. The first deep scorecard lost one young-star planet (TOI-451 c) to cleaning bumps
+beside its dips; on young-star (notch-cleaned) light curves the test now skips the signal's own dips. Graded on
+seven earlier searches (no planted planet lost, false alarms down in all three eclipsing-pair searches) and the deep
+scorecard is 28 of 28 the same as 0.5 (3 Dec 2026).
 
 What 0.6 does not fix: on a pulsating star the waves can also fail the "flat outside the dips" check and
 LEO-Vetter (Tremor, TOI-4505.01). That needs the waves removed first (pre-whitening, parked on branch
@@ -102,10 +106,12 @@ LEO-Vetter (Tremor, TOI-4505.01). That needs the waves removed first (pre-whiten
 
 ### 0.7: TRICERATOPS, a broken answer counts as not measured (new, 2 Dec 2026)
 
-When TRICERATOPS is missing an input it needs (seen when the star's mass was missing), it does not stop: it gives
-the same false-positive score in every run, with every scenario equally likely (FPP 0.857, NFPP 0.286 on Mimic,
-TOI-2265.01; also on Sidecar, TOI-2670.01). DIPLO currently reports that as a real score. That breaks the rule
-that a missing value is never a measurement, and it has happened twice, so it is scheduled.
+TRICERATOPS is the tool that estimates how likely a signal is to be a false alarm rather than a planet. When a fact
+it needs about the star is missing (seen when the star's mass was missing), it does not stop: it hands back a
+placeholder, the same score on every run with every possible explanation rated equally likely. Before 0.7, DIPLO
+reported that placeholder as a real score (a false-alarm chance of 0.857 on Mimic, TOI-2265.01, and a placeholder
+on Sidecar, TOI-2670.01). From 0.7, a placeholder answer counts as *not measured*, like any other missing value.
+It has happened twice, which is why it got its own release.
 
 - The change: TRICERATOPS is *not measured* when its inputs are incomplete (star mass or radius missing) or its
   answer is degenerate (every run identical, or every scenario equally likely). The same rule for every star; no
@@ -115,8 +121,20 @@ that a missing value is never a measurement, and it has happened twice, so it is
   before the much larger data release.
 - Checks: a test that fails on the Mimic-style answer first, the deep scorecard, and every Transit Trials case's
   FPP compared old against new.
+- Built 3 Dec 2026 (`deep_tests_v10`, configs `quick@5`/`full@5`, [docs/TRICERATOPS_GUARD.md](docs/TRICERATOPS_GUARD.md)).
+  The tool's own message ("Insufficient information to validate") was the missing piece: DIPLO's log check did
+  not know it. Every stored Transit Trials score re-judged: 3 of 60 change, exactly the Mimic and Sidecar
+  placeholders; nothing else moves.
 
-### 0.8: small dips on restless stars (new, 3 Dec 2026)
+### 0.8: correct exposure times for the 2019-20 northern sky (new, 3 Dec 2026)
+
+Switches on the corrected TESS full-frame exposure times shipped (off) in the diplo #62 patch: 30 minutes for
+sectors 1-26, 10 minutes for 27-55, 200 seconds after. Until now sectors 14-26 were treated as 10 minutes, which
+skews the transit fit (star-density and shape tests) and TRICERATOPS for northern stars. A new deep_tests file
+(after v10) lists `ffi_exposure_seconds`, with new config versions; deep scorecard with nothing worse. Derek, 3 Dec
+2026: its own release, right after 0.7.
+
+### 0.9: small dips on restless stars (new, 3 Dec 2026; was 0.8)
 
 On stars whose light wanders by itself (spots, pulsations, eclipses) the search misses small dips that would be
 easy on a quiet star. Seen three times in Transit Trials: young stars (TTS-0077, TTS-0087: small fakes 0 of 60),
@@ -140,9 +158,9 @@ and the missed stars carry more slow wander on the hours scale of a transit than
   whose 95% range overlaps the red-dwarf control's, with no rise in upside-down survivors. Then the leftovers
   batches resume.
 
-### 0.9: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026)
+### 0.10: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026; was 0.9)
 
-Derek, 3 Dec 2026: high priority, after the restless-star fix (0.8). Blind test BH-DR4 (Transit Trials, 3 Dec)
+Derek, 3 Dec 2026: high priority, after the restless-star fix (0.9 since 3 Dec; was 0.8). Blind test BH-DR4 (Transit Trials, 3 Dec)
 showed that the Gaia DR4 black-hole search (Search 4; code today in Transit Trials, `discovery-gaia-dr4/dayone/`,
 not in DIPLO) gets a Gaia orbit's size error wrong. DR4 publishes about 98% of orbits with the size
 (`semi_major_axis`) and its own error; the search converts them to Thiele-Innes numbers as if their errors were
@@ -160,33 +178,65 @@ and is not affected.
 - It brings the Gaia search into DIPLO, so it is its own minor release. Plan, trade-offs and an untested draft:
   project files `blind-test/BH-DR4-results/IMPROVE.md`, `improve_code/draft_fix_not_run/`.
 
-### 0.10: more light curves
+### 0.11: more light curves
 
 Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six Transit
 Trials cases currently come out "not measured: no data" because of this. It will change more results than any
-other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8 and then 0.9 on 3 Dec 2026.)
+other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8, 0.9 and then 0.10 on 3 Dec 2026.)
 
-### 0.11: Kepler and K2
+### 0.12: Kepler and K2
 
-Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9 and then 0.10 on 3 Dec 2026.)
+Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9, 0.10 and then 0.11 on 3 Dec 2026.)
 
 ## Patches alongside (no result may move)
 
 These go out as x.y.Z patches between the minor releases, each checked with the DIPLO case re-runs.
 
-- **Faster TRICERATOPS, step A.** One TRICERATOPS score takes 45 to 90 minutes per candidate on 4 cores. Step A
-  runs the 20 to 25 runs side by side (Modal, in Transit Trials), caches each star's setup and keeps the compiled
-  model: about 70 minutes of waiting down to about 5, same cost, same answers. Plan:
-  [docs/FAST_TRICERATOPS.md](docs/FAST_TRICERATOPS.md). Not started yet.
+- **Faster TRICERATOPS, step A:** now part of [speed batch 2](#speed-work-new-4-dec-2026) below.
 - **Say "archive down" when an archive is down.** The nightly and the TRICERATOPS step have reported a bare
   `IndexError: list index out of range` when the Gaia archive did not answer. The result was already *not
   measured*; the message should name the outage so nobody chases a bug. Add it to
   [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+- **Correct exposure times for the 2019-20 northern sky** (found 3 Dec 2026 while rechecking Ember, Transit
+  Trials TTS-0164; Derek: "Patch"). DIPLO has treated TESS sectors 14-26 full-frame data as 10-minute exposures;
+  they were 30-minute (10-minute began with sector 27). This wrong time goes into the transit fit (star-density and
+  shape tests) and into TRICERATOPS. The patch adds the corrected table but keeps the old times for every existing
+  cutoff file and config, so no result moves. Switching it on (a deep_tests file with `ffi_exposure_seconds`, and
+  new config versions) moves results for northern stars, so it is a science change of its own, with the deep
+  scorecard. Derek (3 Dec 2026): its own release, right after 0.7: that is [0.8](#08-correct-exposure-times-for-the-2019-20-northern-sky-new-3-dec-2026).
 - **More published lists in the "already known" check** (`known.py`, information only). The check missed the
   DTARPS-S candidate tables (Melton et al. 2024, AJ 167, 202 and 203), which SIMBAD, ADS, VizieR and VSX do not
   index by star, and three Transit Trials cases are in them (Goliath, Carousel, Mask). Ship a copy of those
   tables, with their source, as an extra known list. It never changes a tier, so it is a patch. Transit Trials'
   literature look-up needs the same fix on its side.
+
+## Speed work (new, 4 Dec 2026)
+
+Derek, 4 Dec 2026: science comes first, but DIPLO should keep getting faster, and the aim is a very efficient
+pipeline. Six ideas, folded into the plan above. **No speed change may move a result**: each is a patch (x.y.Z)
+checked with the DIPLO case re-runs, or, where it touches the scorecard itself, with the deep scorecard showing
+every line the same. The science releases (0.8 to 0.12) stay one change each; speed rides beside them as patches,
+batched so each batch is one pull request series and one check.
+
+Order, and why:
+
+| Batch | Ships as | What goes in | Why here |
+| --- | --- | --- | --- |
+| 1. Measure and parallelise | CI work, no release | **Speed on the scorecard** (idea 6): seconds per star and per step recorded beside the science numbers on every deep scorecard, on top of Trackway; a slowdown past a set size is flagged, report only at first (Derek decides when it may block). **More parallel scorecard pieces** (idea 5): the deep scorecard split into more jobs on GitHub Actions (free for public repositories), so the 3-hour wait before each release shrinks | First, because every later speed-up is then measured and every later release waits less |
+| 2. TRICERATOPS | First patch after 0.7 (0.7.1) | **Faster TRICERATOPS, step A** (idea 1): the 20 to 25 runs side by side, star setup cached, compiled model kept; about 70 minutes down to about 5. **TRICERATOPS offline fix** (idea 4): its own archive calls go through the saved data, so release checks stop needing the network and Ember's full-star exception ([#70](https://github.com/derek/diplo/pull/70)) can go. **Mirror-test reuse** (idea 2): the upside-down copy of each light curve is built once and reused, taking back the 38% per-star slowdown 0.6 added | The biggest win, and the three touch the same TRICERATOPS and light-curve code, so one batch. Goes out right after 0.7 so 0.8 and later are already fast to check |
+| 3. Cache and cheap-first | The patch after 0.8 (0.8.1) | **Shared saved archive answers** (idea 4, rest): star setups and archive answers saved once and shared by hunts, release checks and scorecards. **Cheap tests first** (idea 3): the quick tests run first and a star that fails one never reaches the slow tests. This is an *opt-in* config (`stop_early`), not the default, because a stopped star has no result for the later tests; the default keeps every test so the verdicts table stays complete. It is checked that the final tier for every scorecard star is the same either way | Needs batch 1's numbers to show what is worth caching. Waits for 0.8 so its deep scorecard is not run on two changes at once |
+| 4. Later | After batch 3, as the numbers say | The GPU step B stays under [Later](#later-no-number-until-scheduled); scheduled only if batch 2's measured times show TRICERATOPS is still the slowest step | A science change, so its own minor release |
+
+How this sits with the releases:
+
+- 0.8 (exposure times), 0.9 (restless stars), 0.10 (Gaia black holes), 0.11 and 0.12 are unchanged and stay one
+  science change each. Their pull requests do not carry speed changes.
+- 0.9's benchmark of noise-sized fakes and 0.11's much larger data set are exactly the runs that gain from batches
+  1 to 3, which is why those come first.
+- Because TRICERATOPS now runs side by side in GitHub Actions (Modal never worked here), the old Modal plan in
+  [docs/FAST_TRICERATOPS.md](docs/FAST_TRICERATOPS.md) is replaced by GitHub Actions jobs; the numbers there
+  still hold.
+- Every patch records its before-and-after seconds per star in Trackway, so each claim of "faster" has a number.
 
 ## On watch (seen once; not scheduled)
 
@@ -201,7 +251,7 @@ Each line says what would put it on the plan. "Seen again" means on a different 
 
 ## Later (no number until scheduled)
 
-- **Faster TRICERATOPS, step B.** The slow part rewritten in JAX for a GPU, proven to match TRICERATOPS draw for
+- **Faster TRICERATOPS, step B** (only if batch 2 leaves it the slowest step). The slow part rewritten in JAX for a GPU, proven to match TRICERATOPS draw for
   draw first; 1 to 3 minutes and a few cents a candidate. A science change in its own minor release, optional
   extra (`diplo[gpu]`). GPU trials stay within the Modal budget; anything beyond a few dollars is asked first.
 - **An optional GPU search.** The dip search on a graphics card, often 10 to 100 times faster, for very large

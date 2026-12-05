@@ -17,14 +17,14 @@ never-get-worse rule, no number may drop.
 | Change | Needs | Then |
 | --- | --- | --- |
 | Docs, website, workflows, tests only | the tests workflow's installs on Linux and both Macs, and the Python 3.12 refusal | merges |
-| Code, cutoffs or dependencies (`tools/`, `calibration/`, `pyproject.toml`) | the above, then the **deep scorecard** with nothing worse (about 3 hours; the bot starts it once the tests pass) | merges |
-| **Science change**: a new cutoff file in `calibration/` or a change to a shipped config (`tools/transit/configs/`) | the above, and no other science change merged since the last official release (status "one science change per release") | merges; a second one waits for the next release |
+| Code, cutoffs or dependencies (`tools/`, `calibration/`, `pyproject.toml`) | the above, then the **deep scorecard** with nothing worse (about 1 hour, split over 8 parallel runners since 3 Dec 2026; the bot starts it once the tests pass) | merges |
+| **Science change**: a new cutoff file in `calibration/` or a change to a shipped config (`tools/transit/configs/`) | the above, **Claude Fable's review** with no blocking concern ([FABLE_REVIEW.md](FABLE_REVIEW.md); status "fable review", run beside the scorecard), and no other science change merged since the last official release (status "one science change per release") | merges; a second one waits for the next release |
 | Release candidate (`release x.y.z-rcN`) | the "release checks" (installs, test suite, the ruled-out real star) and the latest nightly run on main not failed | merges, tags, publishes to PyPI |
 | Official release (`release x.y.z`, below 1.0) | a release candidate of it on PyPI, the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), and the deep scorecard on the release commit | merges, tags, publishes to PyPI |
 | 1.0 and later, a pull request from a fork, any draft, anything labelled `hold` | a person | waits |
 
 Not measured is never a pass. A check that is missing or still running, or a scorecard that an archive outage left
-incomplete, all mean "wait". The scorecard tries an incomplete run once more after 10 minutes. The release checks answer catalogue questions (Gaia, TIC) from the copy the nightly run saved, so an archive outage on release day does not hold a release (the real star replays everything; Ember and the ten known answers replay the catalogue answers and still download light curves live). The bot merges only
+incomplete, all mean "wait". The scorecard tries an incomplete run once more after 10 minutes. A scorecard that would run past GitHub's 6-hour job limit (a slow archive, 3 Dec 2026) stops itself, keeps what it finished and continues in a new run, up to three runs; still unfinished after that, it is red ("could not be measured"). The release checks run with the network switched off (Derek, 3 Dec 2026: "Can we not have dependencies on external services in CI?"). The real star, Ember and the ten known answers replay the archive data (catalogue answers and light curves) that the latest nightly run on main saved, so an archive outage on release day does not hold a release. Only the nightly run, the report-only `archives` job and, for now, TRICERATOPS in the Ember check talk to the archives (Derek, 4 Dec 2026: TRICERATOPS makes its own catalogue, image and star-list calls that the saved data does not cover yet; an offline fix is planned). If no saved data is found, the check fails ("not measured") rather than going online; run the nightly workflow on main to save fresh data. The bot merges only
 the exact commit that was checked (squash merge, as release-please needs).
 
 ## The release train
@@ -38,9 +38,26 @@ the exact commit that was checked (squash merge, as release-please needs).
    (`Release-As: x.y.z`, as in #48).
 5. The official release pull request runs everything, including the deep scorecard. That scorecard run is the
    version's record. It merges, tags and publishes.
+   Right after, the release-please workflow replaces the GitHub release's text with the full notes
+   (`scripts/release_notes.py`, since 5 Dec 2026): a plain-language summary from the version's ROADMAP.md section,
+   whether any result moved (the deep scorecard comment on the release pull request, or on the change's own pull
+   request), every change since the previous official release with pull request links, speed (the Trackway
+   comment), what is next, and the release candidates. A missing piece is stated, never skipped. Candidates keep
+   release-please's short notes. Older thin notes: run the "release notes" workflow (or `scripts/release_notes.py --backfill --apply` with a token that may edit releases). Keep a
+   version's ROADMAP.md section written in plain words before its release: it is the summary. The Astrobot release
+   post reads these notes.
 6. Within a day, Transit Trials' own bot opens the **pin bump** (`.github/workflows/diplo-pin-bump.yml` there). It
    uses that same scorecard record and does not run a second 3-hour scorecard. It merges like any other Transit
    Trials pull request.
+
+## Release threads
+
+The project keeps **at least two release threads open** at all times, one for each of the next releases on the
+[roadmap](../ROADMAP.md), named "Diplo 0.X" (Derek, 3 Dec 2026: "We should always have two release threads
+running", "at least two. Might need some patch releases"). When a release ships, the project's coordinator opens a
+thread for the next roadmap release that has none, so the next change is always being built. Patch releases may add
+more. The release rules still apply to each: one science change per minor release, and a release built on an
+unreleased one waits for it (for example 0.7 waits for 0.6).
 
 ## Stopping it
 

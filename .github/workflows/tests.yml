@@ -16,9 +16,13 @@ on:
         type: boolean
         default: false
       live_data:
-        description: "Run the real star against the live archives and save their answers for release checks"
+        description: "Run the real star, Ember and the known answers against the live archives and save the data for release checks (the nightly run)"
         type: boolean
         default: false
+      archive_run:
+        description: "Replay the archive data saved by this run (a run id) instead of the latest nightly run's"
+        type: string
+        default: ""
   workflow_call:
     inputs:
       real_star:
@@ -121,17 +125,19 @@ jobs:
           grep -q "requires a different Python" pip.log
 
   real-star:
-    # The real star replays saved archive answers (Derek, 1 Dec 2026: "We shouldn't block RC release creation due
-    # to external APIs. That should just be a release test."). The nightly run on main (live_data) runs it against
-    # the live archives and saves every download in the Actions cache; a release check restores that and runs
-    # with the network switched off, so an archive outage cannot hold up a release candidate. If the saved data
-    # is missing or incomplete, the missing parts come out "not measured" (never a pass), the expected answer is
-    # not reached, and the check runs the star live instead. Tested 1 Dec 2026: replayed and live runs gave the
-    # same 44 measurements and the same answer.
+    # Release checks run offline (Derek, 1 Dec 2026: "We shouldn't block RC release creation due to external APIs";
+    # 3 Dec 2026: no dependencies on outside services in CI, "offline"). The nightly run on main (live_data) runs
+    # the star against the live archives and saves every download as an artifact; a release check downloads that
+    # from GitHub and runs with the network switched off. There is no live fallback: if the saved data is missing
+    # or incomplete, the missing parts come out "not measured" (never a pass) and the check fails until the
+    # nightly run saves it. Tested 1 Dec 2026: replayed and live runs gave the same 44 measurements and answer.
     if: ${{ inputs.real_star }}
     needs: install
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read            # read the nightly run's saved archive data
     env:
       LCCACHE_ROOT: /home/runner/archive-data/root
       LCCACHE_BULK: /home/runner/archive-data/bulk
@@ -146,55 +152,59 @@ jobs:
           python -m build --wheel
           python -m pip install "$(ls dist/*.whl)[leo]"
           diplo-setup
-      - name: Restore the archive answers saved by the latest nightly run
+      - name: The archive data the latest nightly run saved (release checks run offline)
         if: ${{ !inputs.live_data }}
-        id: saved
-        uses: actions/cache/restore@v4
-        with:
-          path: /home/runner/archive-data
-          key: real-star-archive-data-${{ github.run_id }}
-          restore-keys: real-star-archive-data-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/saved_archive_data.sh "archive-data-real-star" /home/runner/archive-data "${{ inputs.archive_run }}"
       - name: TIC 278139343 must come out Ruled out, and the shipped quick config must give the same measurements with no tier
         env:
-          SAVED: ${{ steps.saved.outputs.cache-matched-key }}
+          NO_PROXY: ""
+          # network off unless this is the nightly live run: release checks use only the saved data (GitHub env names ignore case, so these also cover https_proxy etc.; Python reads either)
+          HTTPS_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
+          HTTP_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
         run: |
           check() {
             rm -rf out neutral
             # the project's hand-checked answer
             diplo TIC278139343 --period 6.2016 --quiet --config tests/data/tt-quick.yaml --out out || return 1
             python -c "import json,sys; r=json.load(open('out/results.json')); print(r['result'], '-', r.get('why')); sys.exit(r['result'] != 'Ruled out')" || return 1
-            # the same star with the shipped quick config: a neutral report, same measurements, no tier
-            diplo TIC278139343 --period 6.2016 --quiet --config quick --out neutral || return 1
-            python - <<'PY'
-          import json, sys
-          a, b = json.load(open('neutral/results.json')), json.load(open('out/results.json'))
+            # the same star with the shipped quick config the project config extends (an exact version, e.g. quick@1):
+            # a neutral report, the same measurements, no tier
+            base=$(python -c "import yaml; print(yaml.safe_load(open('tests/data/tt-quick.yaml'))['extends'])")
+            diplo TIC278139343 --period 6.2016 --quiet --config "$base" --out neutral || return 1
+            # and with the newest shipped quick config: a neutral report that still runs every test the older one ran
+            # (a newer version may add tests, e.g. G1_mirror in quick@4, but never drops one: not measured stays listed)
+            diplo TIC278139343 --period 6.2016 --quiet --config quick --out newest || return 1
+            BASE="$base" python - <<'PY'
+          import json, os, sys
+          a, b, n = (json.load(open(f'{d}/results.json')) for d in ('neutral', 'out', 'newest'))
           same = lambda r: [(c['test'], c['outcome'], c.get('value')) for c in r['signals'][0]['checks']]
-          print(a['result'], '-', a.get('why'))
+          print(os.environ['BASE'], ':', a['result'], '-', a.get('why'))
           for x, y in zip(same(a), same(b)):
               if x != y:
-                  print(f'::warning::differs: quick config {x} | project config {y}')
+                  print(f'::warning::differs: {os.environ["BASE"]} {x} | project config {y}')
           if len(same(a)) != len(same(b)):
-              print(f'::warning::{len(same(a))} measurements with the quick config, {len(same(b))} with the project config')
-          sys.exit(0 if a['result'] == 'measured' and 'tier' not in a and same(a) == same(b) else 1)
+              print(f'::warning::{len(same(a))} measurements with {os.environ["BASE"]}, {len(same(b))} with the project config')
+          ok = a['result'] == 'measured' and 'tier' not in a and same(a) == same(b)
+          names = lambda r: {c['test'] for c in r['signals'][0]['checks']}
+          dropped = sorted(names(b) - names(n))
+          print('newest quick:', n['result'], '-', n.get('why'), '| added:', sorted(names(n) - names(b)) or 'none')
+          if dropped:
+              print(f'::warning::newest quick config dropped tests the project config ran: {dropped}')
+          ok = ok and n['result'] == 'measured' and 'tier' not in n and not dropped
+          sys.exit(0 if ok else 1)
           PY
           }
-          if [ -n "$SAVED" ]; then
-            echo "Replaying archive answers saved as $SAVED, with the network off"
-            if HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
-               http_proxy=http://127.0.0.1:9 NO_PROXY= no_proxy= check; then
-              echo "Passed on saved archive answers ($SAVED)"; exit 0
-            fi
-            echo "::warning::The saved archive answers did not give the expected result (missing data is not measured, never a pass). Running the star live."
-          else
-            echo "::warning::No saved archive answers to replay (none saved on main: the nightly run on main saves them, and GitHub drops a cache unused for 7 days), so the star runs against the live archives and an archive hiccup can fail this check. Run the nightly workflow on main to save them."
-          fi
           check
-      - name: Save the archive answers for release checks
+      - name: Save the archive data for release checks
         if: ${{ inputs.live_data && success() }}
-        uses: actions/cache/save@v4
+        uses: actions/upload-artifact@v4
         with:
+          name: archive-data-real-star
           path: /home/runner/archive-data
-          key: real-star-archive-data-${{ github.run_id }}
+          include-hidden-files: true
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -202,6 +212,7 @@ jobs:
           path: |
             out/
             neutral/
+            newest/
 
   full-star:
     # Run on every release pull request (release-please.yml starts it): the one check of a whole run,
@@ -211,8 +222,12 @@ jobs:
     needs: install
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read            # read the nightly run's saved archive data
     env:
-      LCCACHE_ROOT: /home/runner/archive-answers
+      LCCACHE_ROOT: /home/runner/archive-data/root
+      LCCACHE_BULK: /home/runner/archive-data/bulk
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -224,17 +239,15 @@ jobs:
           python -m build --wheel
           python -m pip install "$(ls dist/*.whl)[leo]"
           diplo-setup
-      - name: Restore the archive answers saved by the latest nightly run
-        # Catalogue answers only (Gaia, TIC, ...; the LCCACHE_ROOT cache, small), not light curves: an outside archive
-        # that is down (Gaia on DR4 day, 2 Dec 2026, failed the 0.5.0 release this way) is then answered from the
-        # nightly's copy. Anything not saved is asked live, and anything missing is not measured, never a pass.
+      - name: The archive data the latest nightly run saved (release checks run offline)
         if: ${{ !inputs.live_data }}
-        uses: actions/cache/restore@v4
-        with:
-          path: /home/runner/archive-answers
-          key: full-star-archive-answers-${{ github.run_id }}
-          restore-keys: full-star-archive-answers-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/saved_archive_data.sh "archive-data-full-star" /home/runner/archive-data "${{ inputs.archive_run }}"
       - name: Ember in full must come out Weak candidate with TRICERATOPS measured
+        # Network on (Derek, 4 Dec 2026, until TRICERATOPS can replay saved data): Ember's catalogue answers and light
+        # curves still come from the nightly's saved copy, but TRICERATOPS makes its own MAST, TESScut and star-list
+        # calls that the saved copy does not cover, so with the network off it was never measured (0.6.0, 4 Dec 2026).
         run: |
           diplo TIC38699429 --quiet --config tests/data/tt-full.yaml --out ember
           python - <<'PY'
@@ -246,12 +259,14 @@ jobs:
           ok = r['result'] == 'Weak candidate' and tri['outcome'] != 'unmeasured' and tri.get('value') is not None
           sys.exit(0 if ok else 1)
           PY
-      - name: Save the archive answers for release checks
+      - name: Save the archive data for release checks
         if: ${{ inputs.live_data && success() }}
-        uses: actions/cache/save@v4
+        uses: actions/upload-artifact@v4
         with:
-          path: /home/runner/archive-answers
-          key: full-star-archive-answers-${{ github.run_id }}
+          name: archive-data-full-star
+          path: /home/runner/archive-data
+          include-hidden-files: true
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -271,8 +286,12 @@ jobs:
       fail-fast: false
       matrix:
         row: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    permissions:
+      contents: read
+      actions: read            # read the nightly run's saved archive data
     env:
-      LCCACHE_ROOT: /home/runner/archive-answers
+      LCCACHE_ROOT: /home/runner/archive-data/root
+      LCCACHE_BULK: /home/runner/archive-data/bulk
       NUMBA_NUM_THREADS: 1
     steps:
       - uses: actions/checkout@v4
@@ -285,17 +304,17 @@ jobs:
           python -m build --wheel
           python -m pip install "$(ls dist/*.whl)[leo]"
           diplo-setup
-      - name: Restore the archive answers saved by the latest nightly run
-        # Catalogue answers only (Gaia, TIC, ...; the LCCACHE_ROOT cache, small), not light curves: an outside archive
-        # that is down (Gaia on DR4 day, 2 Dec 2026, failed the 0.5.0 release this way) is then answered from the
-        # nightly's copy. Anything not saved is asked live, and anything missing is not measured, never a pass.
+      - name: The archive data the latest nightly run saved (release checks run offline)
         if: ${{ !inputs.live_data }}
-        uses: actions/cache/restore@v4
-        with:
-          path: /home/runner/archive-answers
-          key: known-answer-${{ matrix.row }}-archive-answers-${{ github.run_id }}
-          restore-keys: known-answer-${{ matrix.row }}-archive-answers-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/saved_archive_data.sh "archive-data-known-answer-${{ matrix.row }}" /home/runner/archive-data "${{ inputs.archive_run }}"
       - name: Known answer ${{ matrix.row }}
+        env:
+          NO_PROXY: ""
+          # network off unless this is the nightly live run: release checks use only the saved data (GitHub env names ignore case, so these also cover https_proxy etc.; Python reads either)
+          HTTPS_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
+          HTTP_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
         run: |
           python - <<'PY'
           import csv, json, os, subprocess, sys
@@ -313,12 +332,14 @@ jobs:
           print(f"{r['name']} ({r['kind']}): expected {r['expect']!r}, got {got!r} - {r['why']}")
           sys.exit(0 if got == r['expect'] else 1)
           PY
-      - name: Save the archive answers for release checks
+      - name: Save the archive data for release checks
         if: ${{ inputs.live_data && success() }}
-        uses: actions/cache/save@v4
+        uses: actions/upload-artifact@v4
         with:
-          path: /home/runner/archive-answers
-          key: known-answer-${{ matrix.row }}-archive-answers-${{ github.run_id }}
+          name: archive-data-known-answer-${{ matrix.row }}
+          path: /home/runner/archive-data
+          include-hidden-files: true
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:

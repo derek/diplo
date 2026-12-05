@@ -100,3 +100,23 @@ def test_scorecard_start_passes_the_commit_and_its_branch():
     # scorecard.yml has an input called "ref"; it must not clash with the branch the workflow runs on (3 Dec 2026)
     f = rb.dispatch('scorecard.yml', 'main', dry=True, sha='abc', ref='claude/x')
     assert f == {'ref': 'main', 'inputs[sha]': 'abc', 'inputs[ref]': 'claude/x'}
+
+
+def test_a_science_change_also_needs_the_fable_review():
+    v = rb.ordinary_pr_verdict
+    other = None
+    # not asked for (default) leaves every other change as it was
+    assert v(pr(), CODE, True, 'success', None)[0] == 'merge'
+    # science: scorecard and review both needed; anything but success waits (not measured is never a pass)
+    for state in (None, 'pending', 'failure', 'error'):
+        verdict, why = v(pr(), SCIENCE, True, 'success', other, state)
+        assert verdict == 'wait' and 'fable review' in why, state
+    assert v(pr(), SCIENCE, True, 'success', other, 'success')[0] == 'merge'
+    # a person's label lifts a blocking review, nothing else
+    assert v(pr(labels=['review-answered']), SCIENCE, True, 'success', other, 'failure')[0] == 'merge'
+    assert v(pr(labels=['review-answered']), SCIENCE, True, 'pending', other, 'failure')[0] == 'wait'
+    # the scorecard still starts first
+    assert v(pr(), SCIENCE, True, None, other, 'success')[0] == 'start-scorecard'
+    # docs and plain code never wait for the review
+    assert v(pr(), DOCS, True, None, None, 'error')[0] == 'merge'
+    assert v(pr(), CODE, True, 'success', None, 'error')[0] == 'merge'
