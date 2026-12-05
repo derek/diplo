@@ -1,7 +1,7 @@
 # DIPLO 0.8: the flatness check stops rejecting real long transits (design, 5 Dec 2026)
 
-**Status:** design and selection rule, written before any upside-down (null) result was looked at. The planted fakes'
-design half had been looked at (numbers below); the sealed half had not.
+**Status:** built (periodic_gates_v10, giant_gates_v3, configs quick@6 / full@6). The design and selection rule below
+were written before any upside-down (null) result was looked at; results and the choice are at the end.
 
 ## The problem, in plain words
 
@@ -51,3 +51,42 @@ Real and upside-down data go through the same code, cleaning and gates.
 **Time box (fixed 5 Dec 2026 20:55 UTC, before the null was looked at).** The upside-down run vets every peak above
 search score 8 on each star and takes about 30 seconds a star on 4 cores. The false-alarm line uses the stars finished
 by 23:30 UTC, whatever they show (each worker goes through its stars in TIC order, so both halves get the same share).
+
+## Result (5 Dec 2026, 23:30 UTC)
+
+All 524 stars finished inside the time box (0 errors; 300 fakes, 3,448 upside-down peaks). Raw rows:
+project folder `diplo-0.8/flatness-replay/` (`out/fakes_*.jsonl`, `out/null_*.jsonl`, `sel.py`).
+
+Design half (146 planted fakes, 252 stars upside down, 1,703 peaks). "Kept" = passes every gate except the search
+score and the catalogue gates; "upside-down" = upside-down signals that pass every gate except the search score.
+
+| Rule | Fakes kept | Upside-down signals (stars) |
+| --- | --- | --- |
+| v9 (3% bar) | 47 (32%) | 36 (34) |
+| R2(0.10) | 68 (47%) | 36 (34) |
+| R2(0.15) | 74 | 38 (36) |
+| R2(0.20) | 76 | 61 (54) |
+| R2(0.25) | 76 | 88 (67) |
+| R1 (no bar) | 76 | 120 (82) |
+
+By the rule fixed beforehand, only R2(0.10) adds no upside-down signal, so it is chosen: **periodic_gates_v10 =
+v9 with rel_cut 0.10**. Dropping the bar altogether keeps 8 more fakes but triples the upside-down signals: the bar
+is doing real work against slow-noise false alarms, it was just set too tight.
+
+**Sealed half, graded once after the choice** (154 planted, 272 stars, 1,745 peaks):
+
+| | v9 | v10 |
+| --- | --- | --- |
+| Fakes kept | 46 of 154 (30%; 95% range 23-38%) | 67 of 154 (44%; 36-51%) |
+| Fakes rescued / lost | | 21 / 0 (dips 4.2-13 hours, 2.7-8.9 Earth radii) |
+| Upside-down signals (stars) | 50 (43) | 52 (44) |
+
+The cost, in full: of the 2 extra upside-down signals on the sealed half, one (search score 26.3, an 18.6-hour dip)
+is above the frozen search cutoff (14.86), so in a real hunt it would pass the cheap gates as a false alarm and go on to
+the deep tests; v9 already let 2 such signals through on this half, v10 lets 3 (on the design half, none either way).
+Fakes kept went up by 21 with none lost. Fresh blind set A (Transit Trials TTS-0195) grades real planets and false
+positives next.
+
+**Not fixed here.** On both halves about 15 found fakes still fail flatness first with real leftovers even allowing
+for slow noise (red-noise number above 3). Those are a cleaning question (the running-median window around long
+dips), not the size bar, and are left for a later release designed on other stars.

@@ -11,7 +11,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
 | 0.6 | The "mirror test" for pulsating stars | Released (0.6.0 on 4 Dec) |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Release candidate 0.7.0-rc1 (4 Dec); deep scorecard 28 of 28 the same |
-| 0.8 | The flatness check stops rejecting real long transits | Planned (new, 5 Dec; was 0.9; Derek: next after 0.7.1, ahead of everything else) |
+| 0.8 | The flatness check stops rejecting real long transits | Built 5 Dec (periodic_gates_v10, quick@6 / full@6); in review |
 | 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8, then 0.9, then 0.10) |
 | 0.10 | The hold-out test says "not measured" instead of failing real planets | Planned (new, 5 Dec; was 0.17, moved up because it loses real planets) |
 | 0.11 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec; was 0.8; diplo #66 on hold; moves up again if it recovers real planets) |
@@ -148,6 +148,11 @@ It has happened twice, which is why it got its own release.
   placeholders; nothing else moves.
 
 ### 0.8: flatness check no longer rejects real long transits (new, 5 Dec 2026; was 0.9)
+
+- Built 5 Dec 2026 (`periodic_gates_v10`, `giant_gates_v3`, configs `quick@6`/`full@6`, [docs/FLATNESS.md](docs/FLATNESS.md)).
+  The size bar in the flatness check's way through goes from 3% to 10% of the dip; the red-noise number is unchanged.
+  Chosen on the design half of 300 fakes on 524 subgiants; sealed half graded once: fakes kept 46 to 67 of 154, none
+  lost; upside-down signals 50 to 52 of 1,745 peaks. Fresh blind set A grades it on real planets.
 
 Before a signal counts, DIPLO checks that the light is flat outside the dip (gate `G1_oot`). On a long transit
 (a planet crossing a large, old star takes many hours) the leftovers around the dip are bigger, and the check

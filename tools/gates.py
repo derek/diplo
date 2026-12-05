@@ -194,15 +194,10 @@ def evaluate(V, star, tce_periods, known_periods, cal, disabled=()):
                 # signal still passes when (a) allowing for slow (red) noise the leftovers are not significant, AND
                 # (b) they are small next to the dip: rms of the out-of-transit fold / depth ~ sqrt(oot_chi2) / snr
                 # below rel_cut. Either piece missing: stays a fail (never let through on a missing number).
-                # periodic_gates v10 (DIPLO 0.8): rel_cut null drops the size bar (b), because a fixed fraction of the dip
-                # is not a noise level: at S/N 30 with slow noise doubling the scatter at the dip's length, leftovers
-                # of 7% are noise alone (docs/FLATNESS.md). The red-noise number is then the whole test.
-                rc = g['rel_cut']
                 rel = math.sqrt(c2) / snr if _ok(snr) and snr > 0 else math.nan
-                ok = _ok(cr) and cr < g['cut'] and (rc is None or (_ok(rel) and rel < rc))
-                why = (f"< {g['cut']}, or red-noise version (noise at the dip's own length) < {g['cut']}" if rc is None else
-                       f"< {g['cut']}, or red-noise version < {g['cut']} and leftovers < {rc:.0%} of the dip")
-                out.append((gid, 'pass' if ok else 'fail', c2, why))
+                ok = _ok(cr) and cr < g['cut'] and _ok(rel) and rel < g['rel_cut']
+                out.append((gid, 'pass' if ok else 'fail', c2,
+                            f"< {g['cut']}, or red-noise version < {g['cut']} and leftovers < {g['rel_cut']:.0%} of the dip"))
         elif gid == 'G1_seasons':
             ss = D['season_snr']
             if len(ss) < g['min_seasons'] or not all(_ok(s) for s in ss):
