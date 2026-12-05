@@ -6,6 +6,14 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.0-rc3](https://github.com/derek/diplo/compare/v0.7.0-rc2...v0.7.0-rc3) (2026-12-05)
+
+
+### New
+
+* optional shared light-curve copy (LCCACHE_REMOTE) and a fast cache size check ([#77](https://github.com/derek/diplo/issues/77)) ([e3a7bc5](https://github.com/derek/diplo/commit/e3a7bc5f7d54726b127d288f1eab0b4e7172f277))
+* write the shared index gzipped by default ([#51](https://github.com/derek/diplo/issues/51)) ([8502088](https://github.com/derek/diplo/commit/8502088aa988b5cc642509c6888de8e9359f44ab))
+
 ## [0.7.0-rc2](https://github.com/derek/diplo/compare/v0.7.0-rc1...v0.7.0-rc2) (2026-12-05)
 
 
