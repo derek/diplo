@@ -125,7 +125,31 @@ def train_step(tags, proposed, pending_release_as, rc_on_pypi):
     return ('promote', x)
 
 
-def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_since_release, review_state='success'):
+FREEZE_PASS_LABEL = 'release-fix'          # a pull request carrying this label may merge while a release is frozen
+
+
+def freeze_reason(tags, proposed, release_pr_held=False, freeze_on=True):
+    """Why ordinary merges must wait right now, or None.
+
+    A release is "in flight" from the moment the bot starts its release candidates until the official version is
+    tagged: release-please proposes a candidate (X.Y.Z-rcN), or the newest release is a candidate that has not become
+    official yet (the bot promotes it, and the official release pull request merges). Every merge to main in that
+    window rebuilds the pull request and starts the checks again (0.7 reached rc4 that way, 5 Dec 2026), so other pull
+    requests queue for the next release instead (Derek, 5 Dec 2026: yes). A pull request that fixes the release itself
+    carries the label `release-fix`; setting RELEASE_FREEZE=off lifts the rule; a draft or `hold` on the release pull
+    request (a person has taken over) lifts it too, so a stuck release can never lock the repository."""
+    if not freeze_on or release_pr_held:
+        return None
+    versions = sorted((t for t in tags if parse_version(t)), key=parse_version)
+    if proposed and is_rc(proposed):
+        return f'release candidate {proposed} is being checked: other merges wait for the next release'
+    if versions and is_rc(versions[-1]) and parse_version(base_version(versions[-1]))[0] < 1:
+        return f'{versions[-1]} is not official yet: other merges wait for the next release'
+    return None
+
+
+def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_since_release, review_state='success',
+                        frozen=None):
     """('merge' | 'wait' | 'start-scorecard', why) for a pull request that is not release-please's.
 
     review_state is the "fable review" status; only a science change needs it (a person's `review-answered` label
@@ -153,6 +177,8 @@ def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_sinc
             return 'wait', f'deep scorecard {scorecard_state}'
     if sci and review_state != 'success' and not any(lb['name'] == REVIEW_ANSWERED for lb in pr.get('labels', [])):
         return 'wait', f'fable review {review_state or "not started"}'
+    if frozen and not any(lb['name'] == FREEZE_PASS_LABEL for lb in pr.get('labels', [])):
+        return 'wait', f'frozen: {frozen}'
     return 'merge', 'every check passed'
 
 
@@ -524,6 +550,10 @@ def sweep(dry=False):
         return                                              # release-please rewrites its PR; next sweep goes on
 
     # 2. pull requests
+    held = bool(release_prs) and (release_prs[0].get('draft') or any(lb['name'] == 'hold' for lb in release_prs[0].get('labels', [])))
+    frozen = freeze_reason(all_tags, proposed, held, os.environ.get('RELEASE_FREEZE', '').lower() != 'off')
+    if frozen:
+        print(f'merge freeze: {frozen}')
     official = last_official_tag(all_tags)
     other_science = None
     science_checked = False
@@ -565,7 +595,7 @@ def sweep(dry=False):
                     and status_of(sha, SCORECARD_STATUS) == 'success':
                 review = start_review(pr, sha, review, dry)
             verdict, why = ordinary_pr_verdict(pr, files, tok, status_of(sha, SCORECARD_STATUS),
-                                               other_science if sci else None, review)
+                                               other_science if sci else None, review, frozen)
             if science_files(files) and not pr.get('draft'):
                 state = 'pending' if 'one science change' in why else 'success'
                 if status_of(sha, SCIENCE_STATUS) != state:

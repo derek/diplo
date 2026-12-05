@@ -137,3 +137,23 @@ def test_a_science_change_also_needs_the_fable_review():
     # docs and plain code never wait for the review
     assert v(pr(), DOCS, True, None, None, 'error')[0] == 'merge'
     assert v(pr(), CODE, True, 'success', None, 'error')[0] == 'merge'
+
+
+def test_merge_freeze_while_a_release_is_in_flight():
+    f = rb.freeze_reason
+    off = ['v0.6.0', 'v0.7.0-rc1']
+    assert f(off, '0.7.0-rc2') and f(off, None) and f(off, '0.7.0')             # candidate being checked / promoted / official PR
+    assert f(['v0.6.0'], None) is None and f(['v0.6.0'], '0.7.0') is None       # nothing in flight
+    assert f(['v0.6.0', 'v0.7.0-rc1', 'v0.7.0'], '0.7.1') is None               # the official one is out: unfrozen
+    assert f(off, '0.7.0-rc2', release_pr_held=True) is None                    # a person took over
+    assert f(off, '0.7.0-rc2', freeze_on=False) is None                         # RELEASE_FREEZE=off
+    assert f(['v1.0.0-rc1'], None) is None                                      # 1.0 is Derek's, not the bot's
+
+
+def test_frozen_pull_request_waits_unless_it_fixes_the_release():
+    v = lambda p, frozen: rb.ordinary_pr_verdict(p, DOCS, True, 'success', None, 'success', frozen)
+    assert v(pr(), 'rc is being checked') == ('wait', 'frozen: rc is being checked')
+    assert v(pr(labels=['release-fix']), 'rc is being checked')[0] == 'merge'
+    assert v(pr(), None)[0] == 'merge'
+    # go-red: a frozen code change still gets its scorecard started while it waits
+    assert rb.ordinary_pr_verdict(pr(), CODE, True, None, None, 'success', 'rc')[0] == 'start-scorecard'

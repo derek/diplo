@@ -57,6 +57,18 @@ the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats ar
    uses that same scorecard record and does not run a second 3-hour scorecard. It merges like any other Transit
    Trials pull request.
 
+## The merge freeze
+
+From the moment the bot starts a release's candidates until the official version is tagged, **other pull requests
+wait** (Derek, 5 Dec 2026: "yes"). Before this, every merge rebuilt the release pull request and restarted its checks
+(0.7 reached rc4 that way). A waiting pull request still gets its tests and deep scorecard, so it merges the moment
+the release is out (the release wakes the bot). The status reads `frozen: ...`. Ways through:
+
+- A pull request that fixes the release itself carries the label `release-fix` and merges normally.
+- A draft or `hold` on the release pull request (a person has taken over) lifts the freeze, so a stuck release cannot
+  lock the repository.
+- The repository variable `RELEASE_FREEZE` set to `off` lifts it for everyone.
+
 ## Release threads
 
 The project keeps **at least two release threads open** at all times, one for each of the next releases on the
