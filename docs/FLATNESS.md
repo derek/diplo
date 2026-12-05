@@ -90,3 +90,23 @@ positives next.
 **Not fixed here.** On both halves about 15 found fakes still fail flatness first with real leftovers even allowing
 for slow noise (red-noise number above 3). Those are a cleaning question (the running-median window around long
 dips), not the size bar, and are left for a later release designed on other stars.
+
+## Fresh blind set A (Transit Trials TTS-0195), graded once, 5 Dec 2026 23:45 UTC
+
+Plan registered before the run (Transit Trials PR 498, `searches/TTS-0195/plans/plan_0.8.0.md`). 140 settled TOIs (80
+planets, 60 false positives), the TOI period given, cheap-gate call only, one measurement per star judged by both
+releases' gate files. ESA's Gaia archive answered HTTP 503 during the run; DIPLO used the Heidelberg copy (same DR3).
+
+| | 0.7.1 | 0.8 |
+| --- | --- | --- |
+| Planets kept (all 80) | 40 | 40 |
+| Planets kept on big stars (32) / long transits (8) | 18 / 2 | 18 / 2 |
+| Planets kept on ordinary stars (15, control) | 8 | 8 |
+| False positives kept (60) | 6 | 6 |
+| False positives ruled out / not settled | 46 / 8 | 44 / 10 |
+
+**No measured gain on real planets** (pass mark 1 missed: 0 newly kept, 0 lost). No ordinary planet lost and false
+positives kept unchanged (marks 2 and 3 met). The only stars that moved are 4 false positives that no longer fail
+flatness: 2 are still ruled out by another cheap gate, 2 are now *not settled* because the mirror test could not be
+measured for them (it never is for about 1 in 7 of this set's stars, in both releases). So on real stars the looser
+bar has, so far, only let false positives a step further. Per the plan, Derek decides whether 0.8 ships.
