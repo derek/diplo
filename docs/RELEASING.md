@@ -94,12 +94,11 @@ the release is out (the release wakes the bot). The status reads `frozen: ...`. 
 
 ## Release threads
 
-The project keeps **at least two release threads open** at all times, one for each of the next releases on the
-[roadmap](../ROADMAP.md), named "Diplo 0.X" (Derek, 3 Dec 2026: "We should always have two release threads
-running", "at least two. Might need some patch releases"). When a release ships, the project's coordinator opens a
-thread for the next roadmap release that has none, so the next change is always being built. Patch releases may add
-more. The release rules still apply to each: one science change per minor release, and a release built on an
-unreleased one waits for it (for example 0.7 waits for 0.6).
+Every DIPLO release gets its **own thread**: each release candidate, each official release and each patch (for
+example "Diplo 0.7.1-rc1", then "Diplo 0.7.1"). Derek, 5 Dec 2026, replacing the 3 Dec rule of keeping at least two
+threads open. When a release ships, the project's coordinator opens the thread for the next one in the same turn, so
+the next change is always being built. The release rules still apply to each: one science change per minor release,
+and a release built on an unreleased one waits for it (for example 0.7 waits for 0.6).
 
 ## Stopping it
 
