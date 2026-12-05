@@ -90,9 +90,9 @@ calibration time stay in the result file.
 There is no single 0-100 score. A blended number would let a speed-up hide a lost planet, so the science numbers
 stay separate.
 
-## Budgets (science blocks, speed reports)
+## Budgets (science and median speed block, steps report)
 
-**Since 5 Dec 2026 (Derek: "Go") the science numbers block a release.** The workflow sets a `trackway` status on the release pull request's commit (pending while it runs, failure if a science number is worse, a star was not measured or a version did not finish), and the release bot waits for it to be `success` before it merges any 0.x release or release candidate (`scripts/release_bot.py`). Speed is still only reported. To get past a failure, fix the cause and let the run repeat, or Derek merges by hand.
+**Since 5 Dec 2026 (Derek: "Go") the science numbers block a release.** The workflow sets a `trackway` status on the release pull request's commit (pending while it runs, failure if a science number is worse, a star was not measured or a version did not finish), and the release bot waits for it to be `success` before it merges any 0.x release or release candidate (`scripts/release_bot.py`). Since the same day, a median time per star more than 20% slower blocks too (Derek's choice after the noise check: the same code run twice on the same machines differs by about 1%, run 47468974036). A single step over its budget is still only reported. To get past a failure, fix the cause and let the run repeat, or Derek merges by hand.
 
 - **Science:** any number worse than the previous release is flagged. For a patch release, any changed star is
   flagged.

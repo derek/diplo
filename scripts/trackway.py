@@ -541,12 +541,14 @@ def noise_markdown(n):
 
 
 def gate(c):
-    """('success' | 'failure', one line): the release gate (Derek, 5 Dec 2026). Only the science numbers block: a
-    worse science number, a star not measured, or a changed benchmark. Speed flags are still only reported."""
-    bad = [f for f in c['flags'] if f.startswith(('science:', 'not measured:', 'benchmark changed:'))]
+    """('success' | 'failure', one line): the release gate. Blocks on a worse science number, a star not measured or
+    a changed benchmark (Derek, 5 Dec 2026), and on a median time per star more than 20% slower (Derek, 5 Dec 2026,
+    after the noise check showed same-run noise of about 1%). A single step slower than its budget is still only
+    reported."""
+    bad = [f for f in c['flags'] if f.startswith(('science:', 'not measured:', 'benchmark changed:', 'speed: median time per star'))]
     if bad:
         return 'failure', bad[0][:120]
-    return 'success', 'science numbers the same or better, nothing unmeasured'
+    return 'success', 'science the same or better, nothing unmeasured, median time per star within budget'
 
 
 def markdown(c):

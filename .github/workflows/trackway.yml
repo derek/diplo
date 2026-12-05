@@ -2,9 +2,8 @@
 # DIPLO versions, with the science numbers and the seconds each step took. The stars are shared between machines
 # (Trackway 4): each machine runs every version on its share, taking turns, so a comparison is always made on the
 # same machine, and a release run takes about as long as one version on one machine.
-# Report only for now (Derek, 1 Dec 2026): it never fails a release over a worse number; it posts the table on the
-# release pull request so Derek sees it before merging. After a few releases, once the normal timing spread is
-# known, a red result will block release candidates.
+# Gate (Derek, 5 Dec 2026): a worse science number, a star not measured, or a median time per star more than 20%
+# slower sets the "trackway" status to failure, and the release bot does not merge the release; single steps only report.
 #
 # Started by release-please.yml on every release pull request (a PR opened by the built-in token starts no
 # workflow itself), or by hand ("Run workflow") on any branch. Public repository: standard runners cost nothing.
