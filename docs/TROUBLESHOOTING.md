@@ -193,3 +193,18 @@ Yes, on GitHub Actions (optional, off by default): set `DIPLO_TRICERATOPS_FANOUT
 the repository named by `GITHUB_REPOSITORY`, which needs `triceratops-helpers.yml`). Helpers that fail, are slow (over
 `DIPLO_TRICERATOPS_HELPER_WAIT_MIN`, default 30) or set the star up differently are ignored and their runs done
 locally.
+
+### A GitHub job running TRICERATOPS was lost ("The runner has received a shutdown signal")
+
+GitHub sometimes takes a runner away in the middle of a long job, and everything on its disk goes with it. Set
+`DIPLO_STORE=github` (and `GH_TOKEN`, with `contents: write` for the job): each finished TRICERATOPS run is then
+saved on the repository's `diplo-store` branch as well, and a re-run of the job (on a new machine) continues from
+the runs already finished. Each saved file is tied to the exact question (star, period, depth, light curve, cadence,
+neighbours left out), so it is never reused for another one. Outside GitHub Actions, `DIPLO_TRICERATOPS_CHECKPOINT`
+names a local folder instead. The `diplo-store` branch holds only working files and can be deleted at any time.
+
+### TRICERATOPS helpers report "different setup"
+
+The helper built a star setup that differs from the main machine's, so its answer was not used (it costs time, never
+a result). With `DIPLO_STORE=github` set on both the starting job and the helpers, helpers read the main machine's
+own setup instead (`setups: {"shared": N}` in the record) and this cannot happen.

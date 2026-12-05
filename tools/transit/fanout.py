@@ -54,15 +54,64 @@ def _arr(a):
     return np.asarray(a, float).tolist()
 
 
-def spec(tic, sectors, search_radius, depth, apertures, phases, args):
+def spec(tic, sectors, search_radius, depth, apertures, phases, args, setup=None):
     """phases: [(label, n_runs, neighbour IDs left out from this phase on, fingerprint of the main machine's setup
-    for this phase)], in order."""
+    for this phase)], in order. setup: the name (a SHA-256) of the main machine's own star setup in the store
+    (ghstore, DIPLO 0.7.2), when it could be saved there; a helper then uses it instead of building its own."""
     a = dict(args)
     for k in ('time', 'flux_0'):
         a[k] = _arr(a[k])
-    return dict(v=1, tic=int(tic), sectors=[int(s) for s in sectors], search_radius=int(search_radius),
-                depth=float(depth), apertures=[np.asarray(x).astype(int).tolist() for x in apertures],
-                phases=[[str(lab), int(n), [str(d) for d in drop], str(fp)] for lab, n, drop, fp in phases], args=a)
+    out = dict(v=1, tic=int(tic), sectors=[int(s) for s in sectors], search_radius=int(search_radius),
+               depth=float(depth), apertures=[np.asarray(x).astype(int).tolist() for x in apertures],
+               phases=[[str(lab), int(n), [str(d) for d in drop], str(fp)] for lab, n, drop, fp in phases], args=a)
+    if setup:
+        out['setup'] = str(setup)
+    return out
+
+
+def _setup_name(sha):
+    return f'triceratops/setups/{sha}.pkl.gz'
+
+
+def share_setup(T, store):
+    """Save the main machine's star setup (after calc_depths) where helpers can read it: its name, or None.
+    5 Dec 2026: helpers that built their own setup from the archives got a slightly different one 2 times in 4, and
+    those answers could not be used. A shared copy makes every helper's setup the main machine's, byte for byte."""
+    if store is None:
+        return None
+    import gzip, pickle
+    from . import ghstore
+    try:
+        bg = getattr(T, 'trilegal_fname', None)
+        background = None
+        if isinstance(bg, str) and os.path.exists(bg):
+            with open(bg, 'rb') as f:
+                background = f.read()
+        blob = gzip.compress(pickle.dumps(dict(target=T, background=background)), 6, mtime=0)
+    except Exception as ex:
+        print(f'TRICERATOPS setup not shared with helpers ({type(ex).__name__}: {ex})', file=__import__('sys').stderr)
+        return None
+    sha = hashlib.sha256(blob).hexdigest()
+    return sha if ghstore.safe_put(store, _setup_name(sha), blob) else None
+
+
+def shared_setup(sha, store):
+    """The main machine's setup named `sha`, checked against its name: a target ready for calc_probs, or None."""
+    if not sha or store is None:
+        return None
+    import gzip, pickle, tempfile
+    from . import ghstore
+    blob = ghstore.safe_get(store, _setup_name(sha))
+    if not blob or hashlib.sha256(blob).hexdigest() != sha:     # missing or not the file the main machine meant
+        return None
+    saved = pickle.loads(gzip.decompress(blob))
+    T = saved['target']
+    if saved.get('background') is not None:
+        d = tempfile.mkdtemp(prefix='diplo-triceratops-')
+        T.trilegal_fname = os.path.join(d, 'gaia_background.csv')
+        with open(T.trilegal_fname, 'wb') as f:
+            f.write(saved['background'])
+    return T
 
 
 def shares(n, machines):
@@ -83,8 +132,12 @@ def helper(spec_text, index, helpers):
         with contextlib.redirect_stdout(io.StringIO()):
             vetters._patch_triceratops()
             import triceratops.triceratops as tr
-            T, _ = vetters.triceratops_target(tr, sp['tic'], sp['sectors'], sp['search_radius'])
-            T.calc_depths(tdepth=sp['depth'], all_ap_pixels=[np.array(a) for a in sp['apertures']])
+            from . import ghstore
+            T = shared_setup(sp.get('setup'), ghstore.backend())   # the main machine's own setup, when shared
+            out['setup'] = 'shared' if T is not None else 'own'
+            if T is None:                                          # as before: set the star up here
+                T, _ = vetters.triceratops_target(tr, sp['tic'], sp['sectors'], sp['search_radius'])
+                T.calc_depths(tdepth=sp['depth'], all_ap_pixels=[np.array(a) for a in sp['apertures']])
         args = dict(sp['args'])
         for k in ('time', 'flux_0'):
             args[k] = np.asarray(args[k], float)
@@ -225,5 +278,5 @@ def backend():
 if __name__ == '__main__':          # a helper machine: python -m transit.fanout <index> <helpers>, spec in $SPEC
     import sys
     ans = helper(os.environ['SPEC'], int(sys.argv[1]), int(sys.argv[2]))
-    print('helper', ans['index'], 'error:', ans['error'] or 'none',
+    print('helper', ans['index'], 'error:', ans['error'] or 'none', '| setup:', ans.get('setup'),
           '| runs:', {lab: len(runs) for lab, _, runs in ans['phases']}, file=sys.stderr)

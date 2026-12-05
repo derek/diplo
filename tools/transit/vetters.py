@@ -98,15 +98,24 @@ class _RunSaver:
     independent random draw, so judging 7 saved plus 13 new runs is the same as judging 20 new runs. Only the main
     process writes: results are handed over here as they arrive from the process pool (run_many's on_done)."""
 
-    def __init__(self, folder, key):
-        import hashlib, json
+    def __init__(self, folder, key, store=None):
+        import hashlib, json, tempfile
         self.path = None
         self.judged, self.raw = [], []
+        self.store = store                            # ghstore: a copy that outlives the machine (DIPLO_STORE)
+        if not folder and store is not None:
+            folder = tempfile.mkdtemp(prefix='diplo-triceratops-checkpoints-')   # the store holds the lasting copy
         if not folder:
             return
         os.makedirs(folder, exist_ok=True)
         self._key = json.loads(json.dumps(key, sort_keys=True, default=str))
         self.path = os.path.join(folder, 'tri_' + hashlib.sha256(json.dumps(self._key, sort_keys=True).encode()).hexdigest()[:20] + '.json')
+        if store is not None and not os.path.exists(self.path):    # a new machine: the lost one's saved runs
+            from . import ghstore
+            data = ghstore.safe_get(store, self._remote_name())
+            if data:
+                with open(self.path, 'wb') as fh:
+                    fh.write(data)
         try:
             with open(self.path) as fh:
                 d = json.load(fh)
@@ -133,6 +142,13 @@ class _RunSaver:
             json.dump(dict(key=self._key, judged=[self._pack(r) for r in self.judged],
                            raw=[self._pack(r) for r in self.raw]), fh, default=lambda o: o.tolist() if hasattr(o, 'tolist') else str(o))
         os.replace(tmp, self.path)                    # a machine lost mid-write leaves the last good file
+        if self.store is not None:
+            from . import ghstore
+            with open(self.path, 'rb') as fh:
+                ghstore.safe_put(self.store, self._remote_name(), fh.read())
+
+    def _remote_name(self):
+        return 'triceratops/checkpoints/' + os.path.basename(self.path)
 
     def add_judged(self, r):
         self.judged.append(r)
@@ -170,7 +186,8 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
                exptime_days=None if exptime is None else float(exptime), nsamples=nsamples, **(inputs or {}))
     log = io.StringIO()
     import hashlib
-    saver = _RunSaver(os.environ.get('DIPLO_TRICERATOPS_CHECKPOINT'), dict(
+    from . import ghstore
+    saver = _RunSaver(os.environ.get('DIPLO_TRICERATOPS_CHECKPOINT'), store=ghstore.backend(), key=dict(
         tic=int(tic), sectors=[int(x) for x in sectors], P=float(P), depth=float(depth), flux_err=float(flux_err),
         exptime=None if exptime is None else float(exptime), nsamples=nsamples, validate=[validate_below, nfpp_below],
         lc=hashlib.sha256(np.asarray(phase, float).tobytes() + np.asarray(flux, float).tobytes()).hexdigest(),
@@ -425,7 +442,7 @@ class _Helpers:
 
     def __init__(self, remote, helpers, sp, handle):
         self.remote, self.helpers, self.sp, self.handle = remote, helpers, sp, handle
-        self.delivered, self.answers = {}, 0
+        self.delivered, self.answers, self.refused, self.setups = {}, 0, {}, {}
 
     def mine(self, n):
         from . import fanout
@@ -447,6 +464,11 @@ class _Helpers:
         for a in answers:
             use = fanout.usable(a, self.sp)
             self.answers += bool(use)
+            if a is not None and not use:               # why an answer was not used, for the record
+                why = 'error' if a.get('error') else 'different setup'
+                self.refused[why] = self.refused.get(why, 0) + 1
+            if a is not None:
+                self.setups[a.get('setup') or 'own'] = self.setups.get(a.get('setup') or 'own', 0) + 1
             for lab, runs in use.items():
                 got.setdefault(lab, []).extend(runs)
         return got
@@ -463,7 +485,8 @@ class _Helpers:
 
     def record(self):
         return dict(service=type(self.remote).__name__.lower(), helpers=self.helpers, answered=self.answers,
-                    runs_from_helpers=sum(self.delivered.values()), run=self.handle.get('run'))
+                    runs_from_helpers=sum(self.delivered.values()), run=self.handle.get('run'),
+                    refused=self.refused, setups=self.setups, setup_shared=bool(self.sp.get('setup')))
 
 
 def _start_helpers(T, tic, sectors, depth, apertures, drop, raw_n, n_runs, args):
@@ -479,7 +502,9 @@ def _start_helpers(T, tic, sectors, depth, apertures, drop, raw_n, n_runs, args)
             after.stars.loc[after.stars['ID'].astype(str).isin(drop), 'tdepth'] = 0.0
         phases = ([('raw', raw_n, [], fanout.fingerprint(T))] if raw_n else []) + \
                  [('judged', n_runs, list(drop), fanout.fingerprint(after))]
-        sp = fanout.spec(tic, sectors, 10, depth, apertures, phases, args)
+        from . import ghstore
+        sp = fanout.spec(tic, sectors, 10, depth, apertures, phases, args,
+                         setup=fanout.share_setup(T, ghstore.backend()))
         return _Helpers(remote, helpers, sp, remote.start(fanout.pack(sp), helpers))
     except Exception as ex:                         # no helpers: every run here, as before
         print(f'TRICERATOPS helpers not started ({type(ex).__name__}: {ex})', file=sys.stderr)

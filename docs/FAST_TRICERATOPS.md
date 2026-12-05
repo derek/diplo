@@ -19,6 +19,21 @@ so this can cost time but never change a result. Checked on Ember from a fresh m
 matched and both runs were used. The Ember release check uses it. Without the setting nothing changes: DIPLO stays
 plain Python that runs anywhere, and GitHub is only one way to get helpers.
 
+**0.7.2 (5 Dec 2026): helpers use the main machine's setup, and runs outlive a lost machine.** On the first nightly
+with helpers, only 2 of 4 helper answers were used: all four finished without error, but two had built a star setup
+whose fingerprint differed from the main machine's (helper run 47559146300; at that time Heidelberg's Gaia copy
+answered HTTP 400 and every helper used ESA's). Three setups of Ember built one after another on one machine gave the
+same fingerprint, so the difference is between machines or archive answers, not random. Either way, it is removed at
+the source: with `DIPLO_STORE=github` (tools/transit/ghstore.py) the main machine saves its own setup, after
+`calc_depths`, on the repository's `diplo-store` branch and names it by its SHA-256 in what it hands the helpers;
+a helper uses that exact file (checked against the name), so its fingerprint is the main machine's by construction.
+If the file cannot be saved or read, the helper sets the star up itself as before and the fingerprint check still
+applies. The record now says how many answers were refused and why (`refused`, `setups`). The same store keeps each
+finished run (the checkpoint of [#100](https://github.com/derek/diplo/pull/100)): a re-run on a new machine, after
+GitHub took the old one away, reads the runs already finished and does only the rest. `diplo-store` is an orphan
+branch (no code), written through GitHub's contents API with the job's own token (`contents: write`); commits made
+that way start no workflows. Off unless `DIPLO_STORE=github` is set: plain Python on any machine is unchanged.
+
 ## What TRICERATOPS does, in short
 
 TRICERATOPS asks "how likely is it that this dip is a planet on this star, rather than something else?" For each
