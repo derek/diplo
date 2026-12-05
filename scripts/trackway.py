@@ -693,6 +693,9 @@ p.lead { color:var(--muted); margin:0 0 20px }
 .card .n { font-size:1.6rem; font-weight:650 } .card .w { color:var(--muted); font-size:.86rem }
 .delta { font-size:.85rem; margin-left:6px } .up { color:var(--good) } .down { color:var(--bad) }
 .chart { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; height:320px }
+.minis { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px }
+.mini { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px }
+.mini h3 { font-size:.9rem; font-weight:600; margin:0 0 6px } .mini .mc { height:170px }
 .tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px }
 table { border-collapse:collapse; width:100%; font-size:.9rem } th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap }
 th:first-child, td:first-child { text-align:left } th { color:var(--muted); font-weight:600 }
@@ -710,13 +713,10 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   <span id="twv"></span></p>
   <div id="latest"></div>
   <p class="lead" id="ranges"></p>
-  <h2>One test across releases</h2>
-  <div class="pick"><label>Show <select id="one"></select></label></div>
-  <div class="chart"><canvas id="onec"></canvas></div>
-  <h2>Science by test: one bar per release, oldest to newest</h2>
-  <div class="chart"><canvas id="sci"></canvas></div>
-  <h2>Speed by step: one bar per release, oldest to newest (seconds for the whole set, less is better)</h2>
-  <div class="chart"><canvas id="speed"></canvas></div>
+  <h2>Science: one chart per test (taller is better, except false alarms)</h2>
+  <div class="minis" id="scigrid"></div>
+  <h2>Speed: one chart per step (seconds, less is better)</h2>
+  <div class="minis" id="spdgrid"></div>
   <h2>Compare two releases</h2>
   <div class="pick"><label>Before <select id="pa"></select></label><label>After <select id="pb"></select></label></div>
   <div class="tablewrap"><table id="cmp"></table></div>
@@ -771,41 +771,25 @@ const SHORT = { planets_found: 'planets found', planets_within: 'planets passing
 // one colour per release, oldest (light) to newest (dark), so the bars of a test read left to right in time
 const ramp = i => `hsl(215, 70%, ${80 - 50 * (D.length < 2 ? 1 : i / (D.length - 1))}%)`;
 const legend = { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } };
-// the picker: one test (or one speed step) on its own, one bar per release
+// small charts, one per test and one per speed step: one bar per release, oldest (light) to newest (dark)
+function mini(grid, title, values, top, whole) {
+  const box = document.createElement('div'); box.className = 'mini';
+  box.innerHTML = `<h3>${esc(title)}</h3><div class="mc"><canvas></canvas></div>`;
+  document.getElementById(grid).appendChild(box);
+  new Chart(box.querySelector('canvas'), { type: 'bar',
+    data: { labels, datasets: [{ data: values, backgroundColor: D.map((d, i) => ramp(i)) }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { grid: { display: false }, ticks: { ...tick, autoSkip: true, maxRotation: 0, font: { size: 10 } } },
+                y: { beginAtZero: true, max: top || undefined, grid: { color: css('--line') }, ticks: { ...tick, precision: whole ? 0 : undefined, font: { size: 10 } } } } } });
+}
+for (const k of keys) {
+  const top = Math.max(0, ...D.map(d => d.out_of[k] || 0));
+  mini('scigrid', (SHORT[k] || W[k]) + (top ? ` (out of ${top})` : ''), D.map(d => d.metrics[k]), top || 1, true);
+}
+mini('spdgrid', 'median seconds per star', D.map(d => d.median));
 const stepNames = [...new Set(D.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
   Math.max(...D.map(d => d.steps[b] || 0)) - Math.max(...D.map(d => d.steps[a] || 0)));
-const OPTS = [...keys.map(k => ({ id: 'm:' + k, text: 'Science: ' + (SHORT[k] || W[k]) })),
-  { id: 'median', text: 'Speed: median seconds per star' }, { id: 'total', text: 'Speed: total seconds, whole set' },
-  ...stepNames.map(s => ({ id: 's:' + s, text: 'Speed step: ' + s + ' (seconds, whole set)' }))];
-const one = document.getElementById('one');
-one.innerHTML = OPTS.map(o => `<option value="${esc(o.id)}">${esc(o.text)}</option>`).join('');
-const val = (d, id) => id.startsWith('m:') ? d.metrics[id.slice(2)] : id === 'median' ? d.median : id === 'total' ? d.total : (d.steps[id.slice(2)] || 0);
-let oneChart;
-function drawOne() {
-  const id = one.value, o = OPTS.find(x => x.id === id), sci = id.startsWith('m:');
-  const top = sci ? Math.max(0, ...D.map(d => d.out_of[id.slice(2)] || 0)) : undefined;
-  if (oneChart) oneChart.destroy();
-  oneChart = new Chart(document.getElementById('onec'), { type: 'bar',
-    data: { labels, datasets: [{ label: o.text, data: D.map(d => val(d, id)), backgroundColor: D.map((d, i) => ramp(i)) }] },
-    options: { maintainAspectRatio: false, plugins: { legend: { display: false }, title: { display: true, text: o.text + (sci ? ' (out of ' + top + ')' : '') + ', by release' } },
-      scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, max: sci && top ? top : undefined, grid, ticks: { ...tick, precision: sci ? 0 : undefined } } } } });
-}
-one.onchange = drawOne; drawOne();
-// science: one group of bars per test, one bar per release inside it
-new Chart(document.getElementById('sci'), { type: 'bar', data: { labels: keys.map(k => SHORT[k] || W[k]), datasets: D.map((d, i) => ({
-    label: d.label, data: keys.map(k => d.metrics[k]), backgroundColor: ramp(i) })) },
-  options: { maintainAspectRatio: false, scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, grid, ticks: { ...tick, precision: 0 } } },
-    plugins: { legend } } });
-// speed: one group of bars per step, one bar per release inside it
-const steps = [...new Set(D.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
-  Math.max(...D.map(d => d.steps[b] || 0)) - Math.max(...D.map(d => d.steps[a] || 0)));
-const big = steps.slice(0, 6), rest = steps.slice(6);
-const stepSecs = (d, s) => s === 'other steps' ? rest.reduce((a, x) => a + (d.steps[x] || 0), 0) : (d.steps[s] || 0);
-const groups = rest.length ? [...big, 'other steps'] : big;
-new Chart(document.getElementById('speed'), { type: 'bar', data: { labels: groups, datasets: D.map((d, i) => ({
-    label: d.label, data: groups.map(s => stepSecs(d, s)), backgroundColor: ramp(i) })) },
-  options: { maintainAspectRatio: false, scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, grid, ticks: tick, title: { display: true, text: 'seconds' } } },
-    plugins: { legend } } });
+for (const st of stepNames) mini('spdgrid', st + ' (all stars)', D.map(d => d.steps[st] || 0));
 let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
 for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
 document.getElementById('layers').innerHTML = t;
