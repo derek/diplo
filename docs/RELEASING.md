@@ -20,7 +20,7 @@ never-get-worse rule, no number may drop.
 | Code, cutoffs or dependencies (`tools/`, `calibration/`, `pyproject.toml`) | the above, then the **deep scorecard** with nothing worse (about 1 hour, split over 8 parallel runners since 3 Dec 2026; the bot starts it once the tests pass) | merges |
 | **Science change**: a new cutoff file in `calibration/` or a change to a shipped config (`tools/transit/configs/`) | the above, **Claude Fable's review** with no blocking concern ([FABLE_REVIEW.md](FABLE_REVIEW.md); status "fable review", run beside the scorecard), and no other science change merged since the last official release (status "one science change per release") | merges; a second one waits for the next release |
 | Release candidate (`release x.y.z-rcN`) | the "release checks" (installs, test suite, the ruled-out real star) and the latest nightly run on main not failed | merges, tags, publishes to PyPI |
-| Official release (`release x.y.z`, below 1.0) | a release candidate of it on PyPI, the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), Trackway, and the deep scorecard on the release commit; all of these start together, as soon as the release pull request exists | merges, tags, publishes to PyPI |
+| Official release (`release x.y.z`, below 1.0) | a release candidate of it (tagged; the upload need not be finished), the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), Trackway, and the deep scorecard on the release commit; all of these start together, as soon as the release pull request exists | merges, tags, publishes to PyPI |
 | 1.0 and later, a pull request from a fork, any draft, anything labelled `hold` | a person | waits |
 
 Not measured is never a pass. A check that is missing or still running, or a scorecard that an archive outage left
@@ -36,11 +36,13 @@ the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats ar
 2. If that version has had no release candidate yet, the bot pushes the "start the release candidates" commit
    (`Release-As: x.y.z-rc1`). This is the commit a person used to open by hand (#38, #47).
 3. The candidate's checks pass, so it merges and goes to PyPI. Further fixes become rc2, rc3 and so on.
-4. The candidate becomes official once it is on PyPI and nothing new is waiting. The bot then pushes the "official
+4. The candidate becomes official once nothing new is waiting. It does not wait for the upload to PyPI to finish (Derek, 5 Dec 2026). The bot then pushes the "official
    release" commit (`Release-As: x.y.z`, as in #48). Since 5 Dec 2026 it does not wait for a nightly run (Derek: "Let's
    absolutely get rid of" the overnight wait, "the science is being held back"): the official release pull request
-   runs every check itself. The publish workflow wakes the bot the moment a candidate reaches PyPI, so this step
-   follows within a minute or two.
+   runs every check itself. The publish workflow (which re-runs the install tests before uploading) runs beside the
+   next step: the bot assumes it will pass. If it fails, nothing is uploaded, an issue is opened, and the bot starts
+   no further release until a person has looked. The freeze below lifts when the official version is tagged, not when
+   it is uploaded.
 5. The official release pull request runs everything, including the deep scorecard. The release checks, Trackway and
    the deep scorecard run side by side (they used to run one after the other, so a release waited for the sum of
    their times, not the longest). That scorecard run is the
@@ -56,6 +58,18 @@ the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats ar
 6. Within a day, Transit Trials' own bot opens the **pin bump** (`.github/workflows/diplo-pin-bump.yml` there). It
    uses that same scorecard record and does not run a second 3-hour scorecard. It merges like any other Transit
    Trials pull request.
+
+## The merge freeze
+
+From the moment the bot starts a release's candidates until the official version is tagged, **other pull requests
+wait** (Derek, 5 Dec 2026: "yes"). Before this, every merge rebuilt the release pull request and restarted its checks
+(0.7 reached rc4 that way). A waiting pull request still gets its tests and deep scorecard, so it merges the moment
+the release is out (the release wakes the bot). The status reads `frozen: ...`. Ways through:
+
+- A pull request that fixes the release itself carries the label `release-fix` and merges normally.
+- A draft or `hold` on the release pull request (a person has taken over) lifts the freeze, so a stuck release cannot
+  lock the repository.
+- The repository variable `RELEASE_FREEZE` set to `off` lifts it for everyone.
 
 ## Release threads
 

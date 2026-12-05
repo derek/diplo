@@ -34,4 +34,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_BOT: ${{ vars.RELEASE_BOT }}
           FABLE_REVIEW: ${{ vars.FABLE_REVIEW }}
+          RELEASE_FREEZE: ${{ vars.RELEASE_FREEZE }}
         run: python3 scripts/release_bot.py sweep

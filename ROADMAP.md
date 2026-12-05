@@ -256,7 +256,20 @@ After 0.13 reads Kepler and K2, and 0.14 times each dip on its own, look for a s
 is parked in the ledger as waiting on this.
 
 - **Order.** Derek, 5 Dec 2026: right after the Kepler release (0.13). It needs per-dip timing (0.14) first, so that
-  moved up with it. Graded on planted moons, which need their own fake-moon set built beforehand.
+  moved up with it. Graded on planted moons, which need their own fake-moon set built beforehand: the generator and
+  the first sensitivity numbers are done ([MOON_SENSITIVITY.md](docs/MOON_SENSITIVITY.md)).
+- **Rules agreed 5 Dec 2026** (Derek said yes to all four recommendations of the
+  [exomoon strategy](https://claude.ai/artifact/KYWqhYxbTfNMqpiNhLJzPo)):
+  1. The goal is the method and its limits first ("no moon bigger than X around these planets"); a lead only if it earns one.
+  2. A moon signal from Kepler data alone is capped at **Weak candidate**. Confirmation needs new observations.
+  3. The fake-moon generator comes first, before any real star ([`tools/transit/moons.py`](tools/transit/moons.py)).
+  4. Kepler-1625b and Kepler-1708b are held-out tests only: run last, never tuned to, reported next to a method result frozen beforehand.
+  Also from the strategy: every candidate is run through several cleaning variants and **the worst variant sets the tier**;
+  fewer than 4 clean transits, a failed variant or a fit that does not converge is *not measured*, never a pass.
+- **Measured so far (fake light curves only).** The cheap screens catch a moon of about 1 to 1.4 Earth radii around a long-period giant
+  on a quiet star and 2 to 3 on a noisy one; a neighbouring planet or a starspot fools them, so those gates are required.
+  Kepler has about 50 to 120 planets that fit the target filter (orbit over 100 days, Neptune size or bigger, 4 or more transits,
+  not noisy). Details and limits: [MOON_SENSITIVITY.md](docs/MOON_SENSITIVITY.md).
 - **Unlocks.** The exomoon search.
 - **Size** L.
 
