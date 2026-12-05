@@ -48,11 +48,10 @@ ROOT = os.environ.get("LCCACHE_ROOT") or (_PROJECT_ROOT if os.path.isdir(_PROJEC
 # disk, never in the project folder (project storage is limited to 10 GB for everything).
 BULK = os.environ.get("LCCACHE_BULK", os.path.expanduser("~/.cache/lccache"))
 SHARED_CAP_BYTES = int(float(os.environ.get("LCCACHE_SHARED_CAP_GB", "0.5")) * 1e9)
-# Index parts are read as plain .csv or gzipped .csv.gz (both always readable). Writing the merged
-# index gzipped (about 15x smaller) is switched on with LCCACHE_INDEX_GZIP=1 only after every copy of
-# lccache reads .csv.gz, so an old copy never misses rows it cannot read.
+# Index parts are read as plain .csv or gzipped .csv.gz (both always readable). The merged index is
+# written gzipped (about 15x smaller) by default; set LCCACHE_INDEX_GZIP=0 to write plain CSV again.
 INDEX_SUFFIXES = (".csv", ".csv.gz")
-INDEX_GZIP = os.environ.get("LCCACHE_INDEX_GZIP", "0") == "1"
+INDEX_GZIP = os.environ.get("LCCACHE_INDEX_GZIP", "1") == "1"
 BULK_CAP_BYTES = int(float(os.environ.get("LCCACHE_BULK_CAP_GB", "30")) * 1e9)
 VERSION = "2.0"
 UA = "lccache/1.0 (shared research cache)"
