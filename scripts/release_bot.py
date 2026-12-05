@@ -9,7 +9,8 @@ scorecard's "never get worse" rule (docs/RELEASING.md).
 
 One sweep does, in order:
 1. Release train. When release-please proposes an official version that has had no release candidate yet, it pushes
-   the "start the release candidates" commit (Release-As: X.Y.Z-rc1). When the newest release is a candidate that is
+   the "start the release candidates" commit (Release-As: X.Y.Z-rc1); a patch (X.Y.Z, Z > 0) has no candidates and
+   goes straight to its official release pull request (5 Dec 2026). When the newest release is a candidate that is
    on PyPI and nothing new is waiting, it pushes the "official release" commit (no wait for a nightly run since
    5 Dec 2026; the official release pull request runs every check itself) (Release-As: X.Y.Z). Never for 1.0 or later: those stay Derek's.
 2. Each open pull request from this repository that is not a draft and has no `hold` label:
@@ -77,6 +78,13 @@ def base_version(v):
     return f'{a}.{b}.{c}'
 
 
+def is_patch(v):
+    """'0.7.1' (or '0.7.1-rc1') is a patch: no science change, so it needs no release candidates (Derek, 5 Dec 2026:
+    "Do we actually need rc releases for patch releases?" ... "Yes"). Its official pull request runs every check."""
+    p = parse_version(v) if v else None
+    return bool(p) and p[2] > 0
+
+
 def pypi_name(v):
     """release-please's '0.5.0-rc1' is '0.5.0rc1' on PyPI."""
     return v.replace('-rc', 'rc')
@@ -130,7 +138,9 @@ def train_step(tags, proposed, pending_release_as, publish_failed, planned=None)
     get rid of" it. The official release pull request runs every check itself, so nothing is skipped.)
     planned: the version the roadmap rule picks (planned_version); when given, the candidates start at it instead of
     release-please's proposal.
-    Returns ('start-rc', '0.6.0-rc1') or ('promote', '0.5.0') or None.
+    A patch (planned or proposed x.y.Z, Z > 0) skips the candidates (5 Dec 2026): if release-please's number is already
+    right its official pull request goes ahead, otherwise the bot pushes Release-As: x.y.Z.
+    Returns ('start-rc', '0.6.0-rc1'), ('patch', '0.7.1'), ('promote', '0.5.0') or None.
     """
     if pending_release_as:
         return None
@@ -140,6 +150,8 @@ def train_step(tags, proposed, pending_release_as, publish_failed, planned=None)
         if parse_version(x)[0] >= 1 or parse_version(base_version(proposed))[0] >= 1:
             return None                                     # 1.0 and later: Derek
         if not any(is_rc(t) and base_version(t) == x for t in versions):
+            if is_patch(x):                                 # no candidates for a patch: straight to official
+                return None if x == base_version(proposed) else ('patch', x)
             return ('start-rc', f'{x}-rc1')
         return None                                         # already promoted: the release PR handles it
     if proposed:                                            # a newer candidate is still waiting to be released
@@ -171,6 +183,8 @@ def freeze_reason(tags, proposed, release_pr_held=False, freeze_on=True):
     versions = sorted((t for t in tags if parse_version(t)), key=parse_version)
     if proposed and is_rc(proposed):
         return f'release candidate {proposed} is being checked: other merges wait for the next release'
+    if proposed and is_patch(proposed) and parse_version(proposed)[0] < 1:
+        return f'patch release {proposed} is being checked: other merges wait for the next release'
     if versions and is_rc(versions[-1]) and parse_version(base_version(versions[-1]))[0] < 1:
         return f'{versions[-1]} is not official yet: other merges wait for the next release'
     return None
@@ -233,7 +247,7 @@ def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tag
         if nightly not in ('success', 'none'):
             return 'wait', f"the latest nightly run on main ended '{nightly}': fix it before a release candidate merges"
         return 'merge', 'release candidate: every release check passed'
-    if not any(is_rc(t) and base_version(t) == version for t in tags):
+    if not is_patch(version) and not any(is_rc(t) and base_version(t) == version for t in tags):
         return 'wait', f'no release candidate of {version} yet'
     if scorecard_state is None:
         return 'start-scorecard', 'official release: deep scorecard on the release commit needed'
@@ -257,7 +271,8 @@ def release_pr_starts(pr, version, scorecard_state, trackway_state, tags):
     out = []
     if trackway_state is None:
         out.append('trackway')
-    if not is_rc(version) and scorecard_state is None and any(is_rc(t) and base_version(t) == version for t in tags):
+    if not is_rc(version) and scorecard_state is None and (is_patch(version) or
+                                                           any(is_rc(t) and base_version(t) == version for t in tags)):
         out.append('scorecard')
     return out
 
@@ -572,6 +587,11 @@ def push_release_as(kind, version, dry=False):
         title = f'chore: start the {base_version(version)} release candidates ({version})'
         body = ('Opened by the release bot (docs/RELEASING.md): release-please proposed an official version that '
                 'has had no release candidate yet.')
+    elif kind == 'patch':
+        title = f'chore: release {version} (a patch: no release candidates)'
+        body = ('Pushed by the release bot (docs/RELEASING.md): no science change since the last official release, so '
+                'this is a patch, and a patch goes straight to its official release pull request, which runs every '
+                'check (Derek, 5 Dec 2026).')
     else:
         title = f'chore: release {version} (official, not a release candidate)'
         body = ('Pushed by the release bot (docs/RELEASING.md): the newest release candidate is on PyPI and nothing '

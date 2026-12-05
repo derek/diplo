@@ -41,9 +41,11 @@ jobs:
             # answers run nightly (nightly.yml, since 30 Nov 2026); an official version gets everything
             v=$(gh api "repos/${{ github.repository }}/contents/.release-please-manifest.json?ref=$b" --jq '.content' | base64 -d | python3 -c "import json,sys; print(json.load(sys.stdin)['.'])")
             case "$v" in *-rc*) full=false ;; *) full=true ;; esac
-            # an official version that has had no release candidate yet: the release bot first turns it into
-            # X.Y.Z-rc1 (docs/RELEASING.md), so its checks would be thrown away; wake the bot instead
-            if [ "$full" = true ] && [ "$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/v$v-rc" --jq length)" = 0 ]; then
+            # an official minor version (X.Y.0) that has had no release candidate yet: the release bot first turns it
+            # into X.Y.0-rc1 (docs/RELEASING.md), so its checks would be thrown away; wake the bot instead. A patch
+            # (X.Y.Z, Z > 0) has no candidates (5 Dec 2026) and gets its full checks straight away.
+            patch=false; case "$v" in *.*.0|*.*.0-*) ;; *) patch=true ;; esac
+            if [ "$full" = true ] && [ "$patch" = false ] && [ "$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/v$v-rc" --jq length)" = 0 ]; then
               gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main
               continue
             fi

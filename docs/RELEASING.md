@@ -20,6 +20,7 @@ never-get-worse rule, no number may drop.
 | Code, cutoffs or dependencies (`tools/`, `calibration/`, `pyproject.toml`) | the above, then the **deep scorecard** with nothing worse (about 1 hour, split over 8 parallel runners since 3 Dec 2026; the bot starts it once the tests pass) | merges |
 | **Science change**: a new cutoff file in `calibration/` or a change to a shipped config (`tools/transit/configs/`) | the above, **Claude Fable's review** with no blocking concern ([FABLE_REVIEW.md](FABLE_REVIEW.md); status "fable review", run beside the scorecard), and no other science change merged since the last official release (status "one science change per release") | merges; a second one waits for the next release |
 | Release candidate (`release x.y.z-rcN`) | the "release checks" (installs, test suite, the ruled-out real star) and the latest nightly run on main not failed | merges, tags, publishes to PyPI |
+| Patch release (`release x.y.z`, z above 0, below 1.0) | no release candidate (Derek, 5 Dec 2026): the same checks as an official release, below | merges, tags, publishes to PyPI |
 | Official release (`release x.y.z`, below 1.0) | a release candidate of it (tagged; the upload need not be finished), the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), Trackway, and the deep scorecard on the release commit; all of these start together, as soon as the release pull request exists | merges, tags, publishes to PyPI |
 | 1.0 and later, a pull request from a fork, any draft, anything labelled `hold` | a person | waits |
 
@@ -40,6 +41,11 @@ the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats ar
    docs) makes a patch (0.7.1). release-please alone counts any `feat:` commit as a minor version, which is how 0.7.1
    was first proposed as 0.8.0 and had to be cut back by hand (#110). The bot never goes backwards: if a tag at or past
    its number already exists, release-please's number stands (`planned_version` in the bot).
+   **A patch has no release candidates** (Derek, 5 Dec 2026: "Do we actually need rc releases for patch releases?",
+   then "Yes"). It has no science change by definition, its official pull request runs every check (installs, Ember,
+   the known answers, Trackway, the deep scorecard, which is reused in minutes when the science is unchanged), and
+   nothing uses a patch candidate. So release-please's patch pull request goes ahead as the official release, or the
+   bot pushes `Release-As: x.y.z` when release-please proposed a minor version. Steps 3 and 4 apply to minor versions.
 3. The candidate's checks pass, so it merges and goes to PyPI. Further fixes become rc2, rc3 and so on.
 4. The candidate becomes official once nothing new is waiting. It does not wait for the upload to PyPI to finish (Derek, 5 Dec 2026). The bot then pushes the "official
    release" commit (`Release-As: x.y.z`, as in #48). Since 5 Dec 2026 it does not wait for a nightly run (Derek: "Let's
@@ -89,8 +95,8 @@ a hash of everything that can move a number, and the bot never has to know which
 
 ## The merge freeze
 
-From the moment the bot starts a release's candidates until the official version is tagged, **other pull requests
-wait** (Derek, 5 Dec 2026: "yes"). Before this, every merge rebuilt the release pull request and restarted its checks
+From the moment the bot starts a release's candidates (or release-please proposes a patch) until the official version
+is tagged, **other pull requests wait** (Derek, 5 Dec 2026: "yes"). Before this, every merge rebuilt the release pull request and restarted its checks
 (0.7 reached rc4 that way). A waiting pull request still gets its tests and deep scorecard, so it merges the moment
 the release is out (the release wakes the bot). **Every pull request that is ready then merges in the same sweep**, and
 release-please runs once after them (5 Dec 2026). Until then the bot merged one per sweep: the first merge started the

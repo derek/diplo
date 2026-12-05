@@ -84,7 +84,7 @@ def test_release_train():
     t = rb.train_step
     tags = ['v0.4.0', 'v0.5.0-rc1', 'v0.5.0']
     # a new official version proposed with no candidate yet: start the candidates
-    assert t(tags, '0.5.1', False, False) == ('start-rc', '0.5.1-rc1')
+    assert t(tags, '0.5.1', False, False) is None                         # a patch: no candidates, its PR goes ahead
     assert t(tags, '0.6.0', False, False) == ('start-rc', '0.6.0-rc1')
     assert t(tags, '0.6.0', True, False) is None                          # release-please has not caught up yet
     assert t(tags, '1.0.0', False, False) is None                         # never 1.0
@@ -144,7 +144,8 @@ def test_merge_freeze_while_a_release_is_in_flight():
     off = ['v0.6.0', 'v0.7.0-rc1']
     assert f(off, '0.7.0-rc2') and f(off, None) and f(off, '0.7.0')             # candidate being checked / promoted / official PR
     assert f(['v0.6.0'], None) is None and f(['v0.6.0'], '0.7.0') is None       # nothing in flight
-    assert f(['v0.6.0', 'v0.7.0-rc1', 'v0.7.0'], '0.7.1') is None               # the official one is out: unfrozen
+    assert f(['v0.6.0', 'v0.7.0-rc1', 'v0.7.0'], '0.8.0') is None               # the official one is out: unfrozen
+    assert f(['v0.6.0', 'v0.7.0-rc1', 'v0.7.0'], '0.7.1')                       # ...but a patch PR is a release in flight
     assert f(off, '0.7.0-rc2', release_pr_held=True) is None                    # a person took over
     assert f(off, '0.7.0-rc2', freeze_on=False) is None                         # RELEASE_FREEZE=off
     assert f(['v1.0.0-rc1'], None) is None                                      # 1.0 is Derek's, not the bot's
@@ -196,7 +197,8 @@ def test_version_follows_the_roadmap_rule_not_commit_types():
     assert p([], '0.1.0', None) == '0.1.0'                               # no official release yet: release-please's
     assert p(tags, None, None) is None
     t = rb.train_step
-    assert t(tags, '0.8.0', False, False, '0.7.1') == ('start-rc', '0.7.1-rc1')
+    assert t(tags, '0.8.0', False, False, '0.7.1') == ('patch', '0.7.1')  # a patch goes straight to official
+    assert t(tags, '0.7.1', False, False, '0.8.0') == ('start-rc', '0.8.0-rc1')   # a science change: candidates
     assert t(tags, '0.8.0', False, False) == ('start-rc', '0.8.0-rc1')   # no plan: release-please's number, as before
     assert t(tags, '1.0.0', False, False, '0.7.1') is None                # 1.0 stays Derek's, whatever the plan says
 
@@ -259,3 +261,19 @@ def test_a_release_pull_request_never_merges_after_main_moved_in_the_same_sweep(
     monkeypatch.setattr(rb, 'manifest_version', lambda ref: '0.7.1-rc2')
     rb.sweep()
     assert [d for d in done if d[0] == 'merge'] == [('merge', 1)]
+
+
+def test_a_patch_release_needs_no_release_candidate():
+    # Derek, 5 Dec 2026: patches skip the candidates; the official pull request runs every check, scorecard included
+    rel = pr(ref=rb.RELEASE_BRANCH + 'main')
+    tags = ['v0.7.0-rc1', 'v0.7.0']
+    v = rb.release_pr_verdict
+    assert v(rel, '0.7.1', 'success', None, 'success', tags)[0] == 'start-scorecard'
+    assert v(rel, '0.7.1', 'success', 'success', 'success', tags)[0] == 'merge'
+    assert v(rel, '0.7.1', 'pending', 'success', 'success', tags)[0] == 'wait'
+    assert v(rel, '0.7.1', 'success', 'success', 'success', tags, 'failure')[0] == 'wait'    # Trackway still gates
+    assert v(rel, '0.8.0', 'success', 'success', 'success', tags)[0] == 'wait'   # go-red: a minor still needs its rc
+    assert rb.release_pr_starts(rel, '0.7.1', None, None, tags) == ['trackway', 'scorecard']
+    assert rb.freeze_reason(tags, '0.7.1')                                       # other merges wait for the patch
+    assert rb.freeze_reason(tags, '0.8.0') is None                               # the bot turns it into rc1 first
+    assert not rb.is_patch('0.8.0') and rb.is_patch('0.7.1') and rb.is_patch('0.7.1-rc2')
