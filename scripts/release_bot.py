@@ -372,6 +372,10 @@ def merge(pr, why, dry=False):
     gh(f"repos/{REPO}/pulls/{pr['number']}/merge", 'PUT',
        dict(merge_method='squash', sha=pr['head']['sha']))   # only the exact commit that was checked
     dispatch('release-please.yml', 'main')                    # a merge by the built-in token starts nothing itself
+    try:                                                      # ...so the website (pages.yml) is rebuilt the same way: after
+        dispatch('pages.yml', 'main')                         # the #78 merge, Strata stayed old until someone dispatched it
+    except Exception as e:                                    # never let a website rebuild undo a merge that happened
+        print(f'  could not rebuild the website: {e}')
 
 
 def push_release_as(kind, version, dry=False):
