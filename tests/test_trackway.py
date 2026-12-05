@@ -266,3 +266,11 @@ def test_same_run_compares_as_measured_and_star_by_star():
     star = [r for r in c['timing'] if r['step'].startswith('change star by star')][0]
     assert abs(star['change'] - (21.0 / 11.0 - 1)) < 1e-9             # each star 11 s -> 21 s (download left out)
     assert 'same machine' in tw.markdown(c)
+
+
+def test_gate_blocks_only_on_science():
+    base = dict(before='0.1', after='0.2')
+    assert tw.gate(dict(base, flags=[]))[0] == 'success'
+    assert tw.gate(dict(base, flags=['speed: median time per star 30% slower (budget 20%)']))[0] == 'success'
+    assert tw.gate(dict(base, flags=['science: known planets found again went from 4 to 3']))[0] == 'failure'
+    assert tw.gate(dict(base, flags=['not measured: 1 star run(s) (x)']))[0] == 'failure'

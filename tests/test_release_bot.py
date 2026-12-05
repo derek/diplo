@@ -69,6 +69,11 @@ def test_release_pull_requests():
     assert v(rel, '0.5.0', 'success', 'failure', 'success', tags)[0] == 'wait'
     assert v(rel, '0.5.0', 'success', 'success', 'success', tags)[0] == 'merge'
     assert v(rel, '0.6.0', 'success', 'success', 'success', tags)[0] == 'wait'    # never released as a candidate
+    # Trackway (the release benchmark) gates every 0.x release: its science numbers must not be worse
+    assert v(rel, '0.5.0-rc2', 'success', None, 'success', tags, None)[0] == 'start-trackway'
+    assert v(rel, '0.5.0-rc2', 'success', None, 'success', tags, 'pending')[0] == 'wait'
+    assert v(rel, '0.5.0-rc2', 'success', None, 'success', tags, 'failure')[0] == 'wait'
+    assert v(rel, '0.5.0', 'success', 'success', 'success', tags, 'failure')[0] == 'wait'
     # 1.0 waits for professional review and Derek, whatever the checks say
     assert v(rel, '1.0.0', 'success', 'success', 'success', tags + ['v1.0.0-rc1'])[0] == 'wait'
     assert v(rel, '1.0.0-rc1', 'success', None, 'success', tags)[0] == 'wait'

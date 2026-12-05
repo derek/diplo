@@ -487,6 +487,15 @@ def compare(a, b):
                 same_machines=same_machines)
 
 
+def gate(c):
+    """('success' | 'failure', one line): the release gate (Derek, 5 Dec 2026). Only the science numbers block: a
+    worse science number, a star not measured, or a changed benchmark. Speed flags are still only reported."""
+    bad = [f for f in c['flags'] if f.startswith(('science:', 'not measured:', 'benchmark changed:'))]
+    if bad:
+        return 'failure', bad[0][:120]
+    return 'success', 'science numbers the same or better, nothing unmeasured'
+
+
 def markdown(c):
     tw = c.get('trackway', (1, 1))
     lines = [f"### Release benchmark: {c['before']} → {c['after']}",
@@ -647,9 +656,9 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   finds, and how fast it runs. <a href="https://github.com/derek/diplo/blob/main/docs/TRACKWAY.md">How it works</a>.
   <span id="twv"></span></p>
   <div id="latest"></div>
-  <h2>Science across releases</h2>
+  <h2>Science by test: one bar per release, oldest to newest</h2>
   <div class="chart"><canvas id="sci"></canvas></div>
-  <h2>Speed across releases: seconds for the whole set, by step (less is better)</h2>
+  <h2>Speed by step: one bar per release, oldest to newest (seconds for the whole set, less is better)</h2>
   <div class="chart"><canvas id="speed"></canvas></div>
   <h2>Compare two releases</h2>
   <div class="pick"><label>Before <select id="pa"></select></label><label>After <select id="pb"></select></label></div>
@@ -693,18 +702,24 @@ Chart.defaults.color = css('--muted'); Chart.defaults.font.family = 'system-ui, 
 const SHORT = { planets_found: 'planets found', planets_within: 'planets passing every test',
   false_positives_caught: 'false positives caught', upside_down_false_alarms: 'upside-down false alarms (fewer is better)',
   fakes_found: 'fakes found', fakes_within: 'fakes passing every test' };
-new Chart(document.getElementById('sci'), { type: 'bar', data: { labels, datasets: keys.map((k, i) => ({
-    label: SHORT[k] || W[k], data: D.map(d => d.metrics[k]), backgroundColor: pal[i] })) },
+// one colour per release, oldest (light) to newest (dark), so the bars of a test read left to right in time
+const ramp = i => `hsl(215, 70%, ${80 - 50 * (D.length < 2 ? 1 : i / (D.length - 1))}%)`;
+const legend = { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } };
+// science: one group of bars per test, one bar per release inside it
+new Chart(document.getElementById('sci'), { type: 'bar', data: { labels: keys.map(k => SHORT[k] || W[k]), datasets: D.map((d, i) => ({
+    label: d.label, data: keys.map(k => d.metrics[k]), backgroundColor: ramp(i) })) },
   options: { maintainAspectRatio: false, scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, grid, ticks: { ...tick, precision: 0 } } },
-    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } } });
+    plugins: { legend } } });
+// speed: one group of bars per step, one bar per release inside it
 const steps = [...new Set(D.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
   Math.max(...D.map(d => d.steps[b] || 0)) - Math.max(...D.map(d => d.steps[a] || 0)));
-const big = steps.slice(0, 5), rest = steps.slice(5);
-const sets = big.map((s, i) => ({ label: s, data: D.map(d => d.steps[s] || 0), backgroundColor: pal[i] }));
-if (rest.length) sets.push({ label: 'other steps', data: D.map(d => rest.reduce((a, s) => a + (d.steps[s] || 0), 0)), backgroundColor: pal[5] });
-new Chart(document.getElementById('speed'), { type: 'bar', data: { labels, datasets: sets },
-  options: { maintainAspectRatio: false, scales: { x: { stacked: true, grid, ticks: tick }, y: { stacked: true, grid, ticks: tick, title: { display: true, text: 'seconds' } } },
-    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } } });
+const big = steps.slice(0, 6), rest = steps.slice(6);
+const stepSecs = (d, s) => s === 'other steps' ? rest.reduce((a, x) => a + (d.steps[x] || 0), 0) : (d.steps[s] || 0);
+const groups = rest.length ? [...big, 'other steps'] : big;
+new Chart(document.getElementById('speed'), { type: 'bar', data: { labels: groups, datasets: D.map((d, i) => ({
+    label: d.label, data: groups.map(s => stepSecs(d, s)), backgroundColor: ramp(i) })) },
+  options: { maintainAspectRatio: false, scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, grid, ticks: tick, title: { display: true, text: 'seconds' } } },
+    plugins: { legend } } });
 let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
 for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
 document.getElementById('layers').innerHTML = t;
@@ -761,6 +776,8 @@ def main(argv=None):
     g.add_argument('parts', nargs='+'); g.add_argument('--out', required=True)
     c = sub.add_parser('compare', help='before/after table of two result files')
     c.add_argument('before'); c.add_argument('after'); c.add_argument('--markdown', action='store_true')
+    q = sub.add_parser('gate', help='release gate for two result files: prints "state|one line"; exit 1 if blocked')
+    q.add_argument('before'); q.add_argument('after')
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
     h.add_argument('results', nargs='+'); h.add_argument('--out', required=True)
     h.add_argument('--html', help='also write the web page version (index.html, for GitHub Pages)')
@@ -783,6 +800,10 @@ def main(argv=None):
     elif a.cmd == 'compare':
         res = compare(json.load(open(a.before)), json.load(open(a.after)))
         print(markdown(res) if a.markdown else json.dumps(res, indent=1))
+    elif a.cmd == 'gate':
+        state, text = gate(compare(json.load(open(a.before)), json.load(open(a.after))))
+        print(f'{state}|{text}')
+        return 0 if state == 'success' else 1
     elif a.cmd == 'strata':
         paths = sorted(p for x in a.results for p in glob.glob(x))
         with open(a.out, 'w') as fh:

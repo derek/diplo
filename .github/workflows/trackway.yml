@@ -36,6 +36,8 @@ on:
 permissions:
   contents: write          # push to the trackway-results branch only
   pull-requests: write     # the comment on the release pull request
+  statuses: write          # the "trackway" status the release bot waits for (Derek, 5 Dec 2026: science numbers block)
+  actions: write           # wake the release bot and rebuild the website when the results are in
 
 concurrency:
   group: trackway-${{ github.ref }}
@@ -118,6 +120,11 @@ jobs:
           print('shards=' + json.dumps(list(range(n))))
           PY
           cat "$GITHUB_OUTPUT"
+      - name: Mark the release commit as running Trackway
+        if: steps.pick.outputs.release_pr == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state=pending -f context=trackway -f description="running (about 40 minutes)" -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > /dev/null
 
   run:
     # Trackway 4: the stars are split across machines, and each machine runs EVERY version on its share, taking
@@ -176,7 +183,7 @@ jobs:
 
   report:
     needs: [plan, run]
-    if: always() && needs.plan.result == 'success'
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}      # a run replaced by a newer push reports nothing
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -211,6 +218,13 @@ jobs:
             echo "Fewer than two versions finished: nothing to compare (see the run's artifacts for partial results)." > out/compare.md
           fi
           cat out/compare.md >> "$GITHUB_STEP_SUMMARY"
+          # the release gate: science numbers only (scripts/trackway.py gate); fewer than two versions = not measured
+          if [ "$#" -ge 2 ]; then
+            python scripts/trackway.py gate "$a" "$b" > out/gate.txt || true
+          else
+            echo "failure|a version did not finish: not measured" > out/gate.txt
+          fi
+          cat out/gate.txt
       - uses: actions/upload-artifact@v4
         with:
           name: trackway-${{ github.run_id }}-report
@@ -221,13 +235,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          n=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:${{ github.ref_name }}" --jq '.[0].number')
-          # the pull request may already be merged (Derek merges while the run is going): then there is nothing to comment on
-          if [ -n "$n" ] && [ "$n" != null ]; then
+          # the newest pull request of this branch, open or already merged (the release bot may merge while the run
+          # is going: that is how the 0.7.0-rc2 table went missing)
+          n=$(gh api "repos/${{ github.repository }}/pulls?state=all&sort=updated&direction=desc&head=${{ github.repository_owner }}:${{ github.ref_name }}" --jq '.[0].number')
+          if grep -q '^Fewer than two' out/compare.md; then
+            echo "Nothing to compare: no comment."
+          elif [ -n "$n" ] && [ "$n" != null ]; then
             gh api "repos/${{ github.repository }}/issues/$n/comments" -F body=@out/compare.md > /dev/null
           else
-            echo "No open release pull request for ${{ github.ref_name }}: the table is in the run summary only."
+            echo "No release pull request for ${{ github.ref_name }}: the table is in the run summary only."
           fi
+      - name: Set the "trackway" status the release bot waits for
+        if: needs.plan.outputs.release_pr == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IFS='|' read -r state text < out/gate.txt
+          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state="$state" -f context=trackway -f description="$text" -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > /dev/null
       - name: Keep the results and redraw Strata
         if: inputs.save != false
         env:
@@ -256,3 +280,12 @@ jobs:
           git -C keep add -A
           git -C keep diff --cached --quiet || git -C keep commit -q -m "Trackway results from run ${{ github.run_id }} (${{ github.ref_name }})"
           git -C keep push -q origin trackway-results
+      - name: Rebuild the website and wake the release bot
+        # workflow_run chaining stopped firing after 2 Dec, which left Strata on 0.3.1 for three days: ask directly
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
+          gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main
