@@ -487,6 +487,70 @@ def compare(a, b):
                 same_machines=same_machines)
 
 
+def wilson(k, n, z=1.96):
+    """95% range (Wilson interval) for k out of n, as (low, high) fractions. Few trials mean a wide range: 4 of 4 is
+    only known to be 51% to 100%. (Transit Trials rule: quote the range with every fraction from under 200 trials.)"""
+    if not n:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / d
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+
+def known_gaps(r):
+    """Known planets that should pass every test but have a test that could not be measured, in plain words. They
+    look like a score of 2/4 but are checks that have never run in any version."""
+    return [f"TIC {s['tic']} ({s['why'].split(', ', 1)[-1]})" for s in r['stars']
+            if s.get('expect') == 'within' and s.get('measured') and not s.get('within') and 'not measured' in (s.get('why') or '')]
+
+
+def noise(a, b):
+    """Speed noise: the same version run twice in one run, on the same machines, taking turns. How far apart can two
+    identical runs be? That is the floor under any speed budget (a slowdown smaller than this is not a finding)."""
+    sb = {r['id']: r for r in b['stars'] if r.get('measured')}
+    ch = []
+    for r in a['stars']:
+        y = sb.get(r['id'])
+        if r.get('measured') and y:
+            x_ = r['seconds_total'] - sum(r['seconds'].get(k, 0) for k in LOOKUP_STEPS)
+            y_ = y['seconds_total'] - sum(y['seconds'].get(k, 0) for k in LOOKUP_STEPS)
+            if x_ > 0:
+                ch.append(y_ / x_ - 1)
+    if len(ch) < 4:
+        return None
+    ch.sort()
+    q = lambda f: ch[min(len(ch) - 1, int(f * len(ch)))]
+    steps = {k: (b['timing']['steps'].get(k, 0) / v - 1) for k, v in a['timing']['steps'].items()
+             if k not in LOOKUP_STEPS and v >= BUDGET_MIN_SECONDS}
+    return dict(stars=len(ch), median_change=statistics.median(ch), p10=q(0.1), p90=q(0.9),
+                worst_step=max(steps.items(), key=lambda kv: abs(kv[1])) if steps else None,
+                total_change=b['timing']['total_without_lookups'] / a['timing']['total_without_lookups'] - 1)
+
+
+def noise_markdown(n):
+    if not n:
+        return '_Noise check: too few stars measured in both runs._'
+    w = n['worst_step']
+    return ('### Speed noise: the same version run twice\n\n'
+            f"Over {n['stars']} stars the median change star by star was {100 * n['median_change']:+.1f}% (80% of stars "
+            f"within {100 * n['p10']:+.0f}% to {100 * n['p90']:+.0f}%); the whole set changed {100 * n['total_change']:+.1f}%"
+            + (f"; the noisiest step was {w[0]} at {100 * w[1]:+.0f}%." if w else '.')
+            + ' A speed change smaller than this is machine noise, not a finding.')
+
+
+def gate(c):
+    """('success' | 'failure', one line): the release gate. Blocks on a worse science number, a star not measured or
+    a changed benchmark (Derek, 5 Dec 2026), and on a median time per star more than 20% slower (Derek, 5 Dec 2026,
+    after the noise check showed same-run noise of about 1%). A single step slower than its budget is still only
+    reported."""
+    bad = [f for f in c['flags'] if f.startswith(('science:', 'not measured:', 'benchmark changed:', 'speed: median time per star'))]
+    if bad:
+        return 'failure', bad[0][:120]
+    return 'success', 'science the same or better, nothing unmeasured, median time per star within budget'
+
+
 def markdown(c):
     tw = c.get('trackway', (1, 1))
     lines = [f"### Release benchmark: {c['before']} → {c['after']}",
@@ -592,20 +656,20 @@ def _layer_rows(rs):
     return lines
 
 
-def strata_html(paths):
+def strata_html(paths, dora=None):
     """Strata as a web page (index.html, for GitHub Pages): the newest release's numbers on top, then a science
     chart and a speed chart across releases, then the layers table. The data is written into the page, so it
-    needs no server; the charts use Chart.js from cdnjs."""
+    needs no server; the charts use Chart.js from cdnjs. `dora` (scripts/dora.py metrics) adds the delivery section."""
     rs = [r for _, g in _by_trackway(paths) for r in g]
     data = [dict(label=r['label'], when=r['when_utc'][:10], trackway=trackway_of(r), metrics=r['metrics'], out_of=r['out_of'],
                  unmeasured=len(r['unmeasured']), median=adjusted_timing(r)[0], index=adjusted_timing(r)[2],
                  total=r['timing'].get('total_without_lookups', r['timing'].get('total_without_download')),
                  steps={k: v for k, v in adjusted_timing(r)[1].items() if k not in LOOKUP_STEPS},
-                 machine=r['machine']) for r in rs]
+                 machine=r['machine'], gaps=known_gaps(r)) for r in rs]
     words = {k: w for k, (_, w) in METRICS.items()}
     better = {k: d for k, (d, _) in METRICS.items()}
     changes = {str(k): v for k, v in TRACKWAY_CHANGES.items()}
-    return (STRATA_PAGE.replace('__DATA__', json.dumps(data)).replace('__WORDS__', json.dumps(words))
+    return (STRATA_PAGE.replace('__DORA__', json.dumps(dora)).replace('__DATA__', json.dumps(data)).replace('__WORDS__', json.dumps(words))
             .replace('__BETTER__', json.dumps(better)).replace('__CHANGES__', json.dumps(changes)))
 
 
@@ -631,6 +695,10 @@ p.lead { color:var(--muted); margin:0 0 20px }
 .card .n { font-size:1.6rem; font-weight:650 } .card .w { color:var(--muted); font-size:.86rem }
 .delta { font-size:.85rem; margin-left:6px } .up { color:var(--good) } .down { color:var(--bad) }
 .chart { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; height:320px }
+.minis { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px }
+.mini { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px }
+.mini h3 { font-size:.9rem; font-weight:600; margin:0 0 6px; display:flex; justify-content:space-between; gap:8px }
+.mini .dir { font-size:.75rem; font-weight:500; color:var(--good); white-space:nowrap } .mini .mc { height:170px }
 .tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px }
 table { border-collapse:collapse; width:100%; font-size:.9rem } th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap }
 th:first-child, td:first-child { text-align:left } th { color:var(--muted); font-weight:600 }
@@ -647,10 +715,17 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   finds, and how fast it runs. <a href="https://github.com/derek/diplo/blob/main/docs/TRACKWAY.md">How it works</a>.
   <span id="twv"></span></p>
   <div id="latest"></div>
-  <h2>Science across releases</h2>
-  <div class="chart"><canvas id="sci"></canvas></div>
-  <h2>Speed across releases: seconds for the whole set, by step (less is better)</h2>
-  <div class="chart"><canvas id="speed"></canvas></div>
+  <p class="lead" id="ranges"></p>
+  <p class="pick"><label><input type="checkbox" id="rcs"> Show release candidates (rc)</label></p>
+  <h2>Science: one chart per test</h2>
+  <div class="minis" id="scigrid"></div>
+  <h2>Speed: one chart per step (seconds)</h2>
+  <div class="minis" id="spdgrid"></div>
+  <h2>Delivery: how fast a change reaches users (DORA)</h2>
+  <p class="lead" id="doralead"></p>
+  <div class="cards" id="doracards"></div>
+  <div class="minis" id="doragrid" style="margin-top:12px"></div>
+  <p class="lead" id="doranote"></p>
   <h2>Compare two releases</h2>
   <div class="pick"><label>Before <select id="pa"></select></label><label>After <select id="pb"></select></label></div>
   <div class="tablewrap"><table id="cmp"></table></div>
@@ -664,12 +739,14 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
+const DORA = __DORA__;
 const ALL = __DATA__, W = __WORDS__, B = __BETTER__, CH = __CHANGES__;
 // only results measured with the same (newest) Trackway version are drawn side by side
 const TW = ALL.length ? Math.max(...ALL.map(d => d.trackway)) : 0;
 const D = ALL.filter(d => d.trackway === TW), OLD = ALL.filter(d => d.trackway !== TW);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const keys = Object.keys(W);
+const SHORTS = { planets_found: 'planets found', planets_within: 'planets within', false_positives_caught: 'false positives caught', fakes_found: 'fakes found', fakes_within: 'fakes within' };
 const last = D[D.length - 1], prev = D[D.length - 2];
 const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function delta(k, a, b) {
@@ -686,6 +763,14 @@ if (last) {
   const t = prev && prev.median ? Math.round(100 * (last.median - prev.median) / prev.median) : null;
   h += `<div class="card"><div class="n">${Math.round(last.median)} s${t !== null ? `<span class="delta ${t <= 0 ? 'up' : 'down'}">${t > 0 ? '+' : ''}${t}%</span>` : ''}</div><div class="w">median time per star</div></div></div>`;
   document.getElementById('latest').innerHTML = h;
+  // 95% ranges (Wilson): with this few stars a perfect score is still a wide range
+  const wil = (k, n) => { const p = k / n, z = 1.96, d = 1 + z * z / n, m = (p + z * z / (2 * n)) / d,
+    hf = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [Math.max(0, m - hf), Math.min(1, m + hf)]; };
+  const rng = keys.filter(k => last.out_of[k]).map(k => { const [lo, hi] = wil(last.metrics[k], last.out_of[k]);
+    return `${esc(SHORTS[k] || k)} ${last.metrics[k]}/${last.out_of[k]}: ${Math.round(100 * lo)}% to ${Math.round(100 * hi)}%`; });
+  document.getElementById('ranges').innerHTML = '<b>How sure is a score this small?</b> 95% ranges for the true rate: ' + rng.join('; ') +
+    '. A change of one star is inside these ranges.' + (last.gaps && last.gaps.length ? '<br><b>Known gaps:</b> a "planets within 2/4" is not a score of half: ' +
+    last.gaps.map(esc).join('; ') + ' (not measured in any version since 0.1.0).' : '');
 }
 const labels = D.map(d => d.label), pal = ['--a','--b','--c','--d','--e','--f'].map(css);
 const grid = { color: css('--line') }, tick = { color: css('--muted') };
@@ -693,18 +778,74 @@ Chart.defaults.color = css('--muted'); Chart.defaults.font.family = 'system-ui, 
 const SHORT = { planets_found: 'planets found', planets_within: 'planets passing every test',
   false_positives_caught: 'false positives caught', upside_down_false_alarms: 'upside-down false alarms (fewer is better)',
   fakes_found: 'fakes found', fakes_within: 'fakes passing every test' };
-new Chart(document.getElementById('sci'), { type: 'bar', data: { labels, datasets: keys.map((k, i) => ({
-    label: SHORT[k] || W[k], data: D.map(d => d.metrics[k]), backgroundColor: pal[i] })) },
-  options: { maintainAspectRatio: false, scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, grid, ticks: { ...tick, precision: 0 } } },
-    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } } });
-const steps = [...new Set(D.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
-  Math.max(...D.map(d => d.steps[b] || 0)) - Math.max(...D.map(d => d.steps[a] || 0)));
-const big = steps.slice(0, 5), rest = steps.slice(5);
-const sets = big.map((s, i) => ({ label: s, data: D.map(d => d.steps[s] || 0), backgroundColor: pal[i] }));
-if (rest.length) sets.push({ label: 'other steps', data: D.map(d => rest.reduce((a, s) => a + (d.steps[s] || 0), 0)), backgroundColor: pal[5] });
-new Chart(document.getElementById('speed'), { type: 'bar', data: { labels, datasets: sets },
-  options: { maintainAspectRatio: false, scales: { x: { stacked: true, grid, ticks: tick }, y: { stacked: true, grid, ticks: tick, title: { display: true, text: 'seconds' } } },
-    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } } });
+// one colour per release, oldest (light) to newest (dark), so the bars of a test read left to right in time
+const ramp = i => `hsl(215, 70%, ${80 - 50 * (D.length < 2 ? 1 : i / (D.length - 1))}%)`;
+const legend = { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } };
+// small charts, one per test and one per speed step: one bar per release, oldest (light) to newest (dark).
+// Release candidates are hidden unless the switch is on. Each chart says which way is better.
+const isRC = d => /rc\d*$/.test(d.label);
+let charts = [];
+function mini(grid, rows, title, values, better, top, whole) {
+  const box = document.createElement('div'); box.className = 'mini';
+  const dir = better > 0 ? '↑ higher is better' : '↓ lower is better';
+  box.innerHTML = `<h3><span>${esc(title)}</span><span class="dir">${dir}</span></h3><div class="mc"><canvas></canvas></div>`;
+  document.getElementById(grid).appendChild(box);
+  const shade = i => `hsl(215, 70%, ${80 - 50 * (rows.length < 2 ? 1 : i / (rows.length - 1))}%)`;
+  charts.push(new Chart(box.querySelector('canvas'), { type: 'bar',
+    data: { labels: rows.map(d => d.label), datasets: [{ data: values, backgroundColor: rows.map((d, i) => shade(i)) }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { grid: { display: false }, ticks: { color: css('--muted'), autoSkip: true, maxRotation: 0, font: { size: 10 } } },
+                y: { beginAtZero: true, max: top || undefined, grid: { color: css('--line') },
+                     ticks: { color: css('--muted'), precision: whole ? 0 : undefined, font: { size: 10 } } } } } }));
+}
+function drawMinis() {
+  charts.forEach(c => c.destroy()); charts = [];
+  for (const g of ['scigrid', 'spdgrid', 'doragrid']) document.getElementById(g).innerHTML = '';
+  const rows = document.getElementById('rcs').checked ? D : D.filter(d => !isRC(d));
+  for (const k of keys) {
+    const top = Math.max(0, ...rows.map(d => d.out_of[k] || 0));
+    mini('scigrid', rows, (SHORT[k] || W[k]).replace(' (fewer is better)', '') + (top ? ` (out of ${top})` : ''),
+         rows.map(d => d.metrics[k]), B[k] || -1, top || 1, true);
+  }
+  mini('spdgrid', rows, 'median seconds per star', rows.map(d => d.median), -1);
+  const stepNames = [...new Set(rows.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
+    Math.max(...rows.map(d => d.steps[b] || 0)) - Math.max(...rows.map(d => d.steps[a] || 0)));
+  for (const st of stepNames) mini('spdgrid', rows, st + ' (all stars)', rows.map(d => d.steps[st] || 0), -1);
+}
+document.getElementById('rcs').onchange = drawMinis; drawMinis();
+// DORA: the four delivery numbers (scripts/dora.py, docs/DORA.md). "Deploy" = an official release on PyPI.
+function drawDora() {
+  const lead = document.getElementById('doralead'), cards = document.getElementById('doracards');
+  if (!DORA) { lead.textContent = 'Delivery numbers: not measured yet (the data has not been collected).'; return; }
+  const fmtH = h => h === null || h === undefined ? 'n/a' : (h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`);
+  lead.innerHTML = 'DORA is the standard way to ask how well a team ships. Here a "deploy" is an official DIPLO release reaching PyPI. ' +
+    `Counted from git, GitHub and PyPI, as of ${esc(DORA.as_of.slice(0, 16).replace('T', ' '))} UTC. ` +
+    '<a href="https://github.com/derek/diplo/blob/main/docs/DORA.md">What each number means</a>.';
+  const f = DORA.failure, pct = x => Math.round(100 * x) + '%';
+  const card = (n, w) => `<div class="card"><div class="n">${n}</div><div class="w">${w}</div></div>`;
+  cards.innerHTML =
+    card(DORA.deploy.per_week === null ? 'n/a' : DORA.deploy.per_week, `official releases per week (${DORA.deploy.official} so far, plus ${DORA.deploy.candidates} release candidates)`) +
+    card(fmtH(DORA.lead.median_h), `median lead time: a change merging to it being in an official release (${DORA.lead.changes} changes)`) +
+    card(f.rate === null ? 'n/a' : `${pct(f.rate)} <span class="w">(${f.blocked} of ${f.attempts})</span>`, `release attempts blocked by a failed check; 95% range ${f.range ? pct(f.range[0]) + ' to ' + pct(f.range[1]) : 'n/a'}. ${f.patched} of ${f.official} official releases needed a patch after`) +
+    card(fmtH(DORA.restore.median_h), `median time to restore (${DORA.restore.incidents.length} incidents)`) +
+    card(`${DORA.lead.waiting.changes}`, `changes merged but not yet in an official release (oldest ${fmtH(DORA.lead.waiting.oldest_h)}; ${DORA.lead.waiting.science} of them science)`);
+  const bar = (title, rows, vals, better, whole) => mini('doragrid', rows, title, vals, better, undefined, whole);
+  const g = DORA.deploy.gaps.map(x => ({ label: x.label }));
+  if (g.length) bar('days since the previous official release', g, DORA.deploy.gaps.map(x => x.days), -1);
+  const L = DORA.lead.per_release;
+  if (L.length) {
+    bar('lead time to the official release, median (hours)', L, L.map(x => x.median_h), -1);
+    bar('lead time to the first PyPI upload (a candidate), median (hours)', L, L.map(x => x.first_pypi_median_h), -1);
+    const S = L.filter(x => x.science_median_h !== null);
+    if (S.length) bar('science changes: lead time to the official release (hours)', S, S.map(x => x.science_median_h), -1);
+  }
+  const P = f.per_release;
+  if (P.length) bar('release attempts blocked by a failed check (count)', P, P.map(x => x.blocked), -1, true);
+  const I = DORA.restore.incidents;
+  if (I.length) bar('time to restore, per incident (hours)', I, I.map(x => x.hours), -1);
+  document.getElementById('doranote').innerHTML = '<b>Not measured, left out:</b> ' + DORA.left_out.map(esc).join('; ') + '.';
+}
+drawDora();
 let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
 for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
 document.getElementById('layers').innerHTML = t;
@@ -761,9 +902,14 @@ def main(argv=None):
     g.add_argument('parts', nargs='+'); g.add_argument('--out', required=True)
     c = sub.add_parser('compare', help='before/after table of two result files')
     c.add_argument('before'); c.add_argument('after'); c.add_argument('--markdown', action='store_true')
+    q = sub.add_parser('gate', help='release gate for two result files: prints "state|one line"; exit 1 if blocked')
+    q.add_argument('before'); q.add_argument('after')
+    nz = sub.add_parser('noise', help='speed noise: the same version run twice in one run')
+    nz.add_argument('first'); nz.add_argument('second')
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
     h.add_argument('results', nargs='+'); h.add_argument('--out', required=True)
     h.add_argument('--html', help='also write the web page version (index.html, for GitHub Pages)')
+    h.add_argument('--dora', help='delivery numbers (scripts/dora.py metrics output) to show on the web page')
     a = ap.parse_args(argv)
     if a.cmd == 'one':
         os.makedirs(a.work, exist_ok=True)
@@ -783,6 +929,12 @@ def main(argv=None):
     elif a.cmd == 'compare':
         res = compare(json.load(open(a.before)), json.load(open(a.after)))
         print(markdown(res) if a.markdown else json.dumps(res, indent=1))
+    elif a.cmd == 'noise':
+        print(noise_markdown(noise(json.load(open(a.first)), json.load(open(a.second)))))
+    elif a.cmd == 'gate':
+        state, text = gate(compare(json.load(open(a.before)), json.load(open(a.after))))
+        print(f'{state}|{text}')
+        return 0 if state == 'success' else 1
     elif a.cmd == 'strata':
         paths = sorted(p for x in a.results for p in glob.glob(x))
         with open(a.out, 'w') as fh:
@@ -790,7 +942,8 @@ def main(argv=None):
         print('wrote', a.out)
         if a.html:
             with open(a.html, 'w') as fh:
-                fh.write(strata_html(paths))
+                dora = json.load(open(a.dora)) if a.dora and os.path.exists(a.dora) else None
+                fh.write(strata_html(paths, dora))
             print('wrote', a.html)
 
 

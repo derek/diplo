@@ -9,7 +9,8 @@ same idea, with each release leaving its own set of tracks on the same ground.
 releases. It is on the DIPLO website at https://derek.github.io/diplo/strata/ (built by `.github/workflows/pages.yml`
 after every Trackway run). The data lives on the
 [`trackway-results`](https://github.com/derek/diplo/tree/trackway-results) branch: one `results/<version>.json` per
-release, plus `STRATA.md`, the same table readable on GitHub.
+release, plus `STRATA.md`, the same table readable on GitHub. Strata also shows the delivery (DORA) numbers: how fast a change
+reaches PyPI and how often a release is blocked ([DORA.md](DORA.md)).
 
 If you know Lighthouse CI, it works the same way:
 
@@ -90,7 +91,9 @@ calibration time stay in the result file.
 There is no single 0-100 score. A blended number would let a speed-up hide a lost planet, so the science numbers
 stay separate.
 
-## Budgets (report only for now)
+## Budgets (science and median speed block, steps report)
+
+**Since 5 Dec 2026 (Derek: "Go") the science numbers block a release.** The workflow sets a `trackway` status on the release pull request's commit (pending while it runs, failure if a science number is worse, a star was not measured or a version did not finish), and the release bot waits for it to be `success` before it merges any 0.x release or release candidate (`scripts/release_bot.py`). Since the same day, a median time per star more than 20% slower blocks too (Derek's choice after the noise check: the same code run twice on the same machines differs by about 1%, run 47468974036). A single step over its budget is still only reported. To get past a failure, fix the cause and let the run repeat, or Derek merges by hand.
 
 - **Science:** any number worse than the previous release is flagged. For a patch release, any changed star is
   flagged.
@@ -103,6 +106,16 @@ Derek decided on 1 Dec 2026 to start with Trackway as report only: for the first
 we learn how much timings normally vary between GitHub machines. After that, a red result will block release
 candidates. Until then it does not hold any release: since 2 Dec 2026, official 0.x releases merge by themselves
 too ([RELEASING.md](RELEASING.md)), so the table is posted on the release pull request for the record.
+
+## Reading the numbers honestly (5 Dec 2026)
+
+- **95% ranges.** Strata shows a 95% range (Wilson) under the newest numbers: with 4 known planets, 4 of 4 is only
+  known to be 51% to 100%. One star changing is inside the range.
+- **Known gaps.** "Planets within 2/4" is not half a score: two checks (GJ 357 b's radius, pi Men c's host check)
+  could not be measured in any version. Strata names them.
+- **Speed noise.** Run the workflow by hand with `noise_check` on: this branch runs twice, taking turns, and the table
+  ends with how far two identical runs differ. A speed change smaller than that is noise, and the speed budget should
+  sit above it before speed is ever allowed to block.
 
 ## When it runs and what it costs
 

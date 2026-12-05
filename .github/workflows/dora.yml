@@ -1,0 +1,51 @@
+# DORA delivery numbers (scripts/dora.py, docs/DORA.md): collected nightly from git, GitHub and PyPI, kept on the
+# `trackway-results` branch (dora/events.json, dora/dora.json) next to the Trackway results, then Strata is rebuilt.
+# Plain GitHub: no outside service besides PyPI's public page.
+name: dora
+
+on:
+  schedule:
+    - cron: '41 11 * * *'      # after the nightly run (10:23 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write              # push the trackway-results branch only
+  actions: write               # rebuild the website
+  pull-requests: read
+
+concurrency:
+  group: dora
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Collect the events and compute the numbers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin trackway-results > /dev/null; then
+            git fetch -q origin trackway-results && git worktree add -q keep FETCH_HEAD && git -C keep checkout -q -B trackway-results
+          else
+            git worktree add -q --orphan -b trackway-results keep
+          fi
+          mkdir -p keep/dora
+          python scripts/dora.py collect --keep keep/dora/events.json --out keep/dora/events.json
+          python scripts/dora.py metrics keep/dora/events.json --out keep/dora/dora.json
+          git -C keep add -A
+          git -C keep diff --cached --quiet || git -C keep commit -q -m "DORA numbers from run ${{ github.run_id }}"
+          git -C keep push -q origin trackway-results
+      - name: Rebuild the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main

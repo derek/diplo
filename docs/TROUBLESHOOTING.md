@@ -157,3 +157,20 @@ taken. `--config quick` skips TRICERATOPS.
 ### Where do downloads go? Can I move them?
 `~/.cache/diplo` and `~/.cache/lccache`. Set `LCCACHE_ROOT` and `LCCACHE_BULK` to move them. Deleting them is
 safe: DIPLO downloads again when needed.
+
+### Downloads stall for minutes before a write on a network drive
+Before each save, DIPLO checks the cache folder is under its size cap. On a slow network drive that count could
+take minutes (209 seconds for 1,500 files). It now keeps a small counter file (`.lccache_usage`) in the folder and
+only counts the folder again when it is near the cap or the count is a week old. Delete the file to force a recount.
+
+### Can DIPLO read light curves from a shared copy instead of the archive?
+Optional, off by default. Set `LCCACHE_REMOTE` to the web address of a folder that holds copies of the saved
+light-curve files (`lc/<source>/<bucket>/tic<TIC>.npz`). DIPLO tries it before the archive. If it is missing,
+down, or holds a file for the wrong star, DIPLO ignores it and asks the archive as usual, so it can only save time.
+It works with any web server or storage service; nothing is specific to one company.
+
+### A light-curve download fails because the archive refuses connections
+DIPLO now tries three routes for the TESS-SPOC full-frame and QLP light curves: the archive, then MAST's download
+API, then the public AWS Open Data copy (no account needed). They are the same files (57 of 57 tested were
+byte-identical), so which route answered never changes a result. The 2-minute SPOC files have no AWS copy. If
+every route fails the star is "not measured", never a pass.

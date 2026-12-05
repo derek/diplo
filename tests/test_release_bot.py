@@ -69,6 +69,11 @@ def test_release_pull_requests():
     assert v(rel, '0.5.0', 'success', 'failure', 'success', tags)[0] == 'wait'
     assert v(rel, '0.5.0', 'success', 'success', 'success', tags)[0] == 'merge'
     assert v(rel, '0.6.0', 'success', 'success', 'success', tags)[0] == 'wait'    # never released as a candidate
+    # Trackway (the release benchmark) gates every 0.x release: its science numbers must not be worse
+    assert v(rel, '0.5.0-rc2', 'success', None, 'success', tags, None)[0] == 'start-trackway'
+    assert v(rel, '0.5.0-rc2', 'success', None, 'success', tags, 'pending')[0] == 'wait'
+    assert v(rel, '0.5.0-rc2', 'success', None, 'success', tags, 'failure')[0] == 'wait'
+    assert v(rel, '0.5.0', 'success', 'success', 'success', tags, 'failure')[0] == 'wait'
     # 1.0 waits for professional review and Derek, whatever the checks say
     assert v(rel, '1.0.0', 'success', 'success', 'success', tags + ['v1.0.0-rc1'])[0] == 'wait'
     assert v(rel, '1.0.0-rc1', 'success', None, 'success', tags)[0] == 'wait'
@@ -79,21 +84,33 @@ def test_release_train():
     t = rb.train_step
     tags = ['v0.4.0', 'v0.5.0-rc1', 'v0.5.0']
     # a new official version proposed with no candidate yet: start the candidates
-    assert t(tags, '0.5.1', False, False, False) == ('start-rc', '0.5.1-rc1')
-    assert t(tags, '0.6.0', False, False, False) == ('start-rc', '0.6.0-rc1')
-    assert t(tags, '0.6.0', True, False, False) is None                   # release-please has not caught up yet
-    assert t(tags, '1.0.0', False, False, False) is None                  # never 1.0
-    assert t(tags, '0.6.0-rc1', False, False, False) is None              # already a candidate
-    # newest release is a candidate, nothing waiting: promote once a nightly that includes it passed and PyPI has it
+    assert t(tags, '0.5.1', False, False) == ('start-rc', '0.5.1-rc1')
+    assert t(tags, '0.6.0', False, False) == ('start-rc', '0.6.0-rc1')
+    assert t(tags, '0.6.0', True, False) is None                          # release-please has not caught up yet
+    assert t(tags, '1.0.0', False, False) is None                         # never 1.0
+    assert t(tags, '0.6.0-rc1', False, False) is None                     # already a candidate
+    # newest release is a candidate, nothing waiting: promote as soon as PyPI has it (no nightly wait, 5 Dec 2026)
     rc = tags + ['v0.6.0-rc1', 'v0.6.0-rc2']
-    assert t(rc, None, False, True, True) == ('promote', '0.6.0')
-    assert t(rc, None, False, False, True) is None                        # no passing nightly on it yet
-    assert t(rc, None, False, True, False) is None                        # not on PyPI (or PyPI unreachable)
-    assert t(rc, '0.6.0-rc3', False, True, True) is None                  # a newer candidate is on its way
-    assert t(rc, '0.6.0', False, True, True) is None                      # already promoted: release PR's turn
-    assert t(rc, None, True, True, True) is None
-    assert t(tags, None, False, True, True) is None                       # newest is official: nothing to do
-    assert t(['v1.0.0-rc1'], None, False, True, True) is None
+    assert t(rc, None, False, True) == ('promote', '0.6.0')
+    assert t(rc, None, False, False) is None                              # not on PyPI (or PyPI unreachable)
+    assert t(rc, '0.6.0-rc3', False, True) is None                        # a newer candidate is on its way
+    assert t(rc, '0.6.0', False, True) is None                            # already promoted: release PR's turn
+    assert t(rc, None, True, True) is None
+    assert t(tags, None, False, True) is None                             # newest is official: nothing to do
+    assert t(['v1.0.0-rc1'], None, False, True) is None
+
+
+def test_long_checks_on_a_release_pr_start_beside_the_release_checks():
+    # Trackway and the deep scorecard no longer wait for the release checks (5 Dec 2026)
+    s = rb.release_pr_starts
+    tags = ['v0.6.0', 'v0.7.0-rc1']
+    assert s(pr(), '0.7.0-rc2', None, None, tags) == ['trackway']          # a candidate has no scorecard
+    assert s(pr(), '0.7.0', None, None, tags) == ['trackway', 'scorecard']
+    assert s(pr(), '0.7.0', 'pending', 'pending', tags) == []              # already running
+    assert s(pr(), '0.8.0', None, 'success', tags) == []                   # no candidate of it yet: the bot makes one first
+    assert s(pr(draft=True), '0.7.0', None, None, tags) == []
+    assert s(pr(labels=['hold']), '0.7.0', None, None, tags) == []
+    assert s(pr(), '1.0.0', None, None, tags + ['v1.0.0-rc1']) == []       # 1.0 is Derek's
 
 
 def test_scorecard_start_passes_the_commit_and_its_branch():

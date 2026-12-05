@@ -6,6 +6,29 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.0-rc4](https://github.com/derek/diplo/compare/v0.7.0-rc3...v0.7.0-rc4) (2026-12-05)
+
+
+### New
+
+* fall back to the public AWS copy of TESS light curves when the archive and MAST mirror fail ([#82](https://github.com/derek/diplo/issues/82)) ([b6f5dc9](https://github.com/derek/diplo/commit/b6f5dc915f8a2da3fb0f49839d4bf1513fefc59e))
+
+## [0.7.0-rc3](https://github.com/derek/diplo/compare/v0.7.0-rc2...v0.7.0-rc3) (2026-12-05)
+
+
+### New
+
+* optional shared light-curve copy (LCCACHE_REMOTE) and a fast cache size check ([#77](https://github.com/derek/diplo/issues/77)) ([e3a7bc5](https://github.com/derek/diplo/commit/e3a7bc5f7d54726b127d288f1eab0b4e7172f277))
+* write the shared index gzipped by default ([#51](https://github.com/derek/diplo/issues/51)) ([8502088](https://github.com/derek/diplo/commit/8502088aa988b5cc642509c6888de8e9359f44ab))
+
+## [0.7.0-rc2](https://github.com/derek/diplo/compare/v0.7.0-rc1...v0.7.0-rc2) (2026-12-05)
+
+
+### Documentation
+
+* add speed work to the roadmap (four batches, no result may move) ([#72](https://github.com/derek/diplo/issues/72)) ([45ac948](https://github.com/derek/diplo/commit/45ac948d6928207ab816ecfec404749be76afb06))
+* plain-words 0.7 summary for the release notes; roadmap states for 0.6 and 0.7 ([#76](https://github.com/derek/diplo/issues/76)) ([0234005](https://github.com/derek/diplo/commit/0234005e7b6eb2bdcbb97a7ae772502b34d4c7e9))
+
 ## [0.7.0-rc1](https://github.com/derek/diplo/compare/v0.6.0...v0.7.0-rc1) (2026-12-04)
 
 

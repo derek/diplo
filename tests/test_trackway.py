@@ -266,3 +266,37 @@ def test_same_run_compares_as_measured_and_star_by_star():
     star = [r for r in c['timing'] if r['step'].startswith('change star by star')][0]
     assert abs(star['change'] - (21.0 / 11.0 - 1)) < 1e-9             # each star 11 s -> 21 s (download left out)
     assert 'same machine' in tw.markdown(c)
+
+
+def test_gate_blocks_on_science_and_median_speed():
+    base = dict(before='0.1', after='0.2')
+    assert tw.gate(dict(base, flags=[]))[0] == 'success'
+    assert tw.gate(dict(base, flags=['speed: median time per star 30% slower (budget 20%)']))[0] == 'failure'
+    assert tw.gate(dict(base, flags=['speed: step "pixels" 60% slower in total (budget 50%)']))[0] == 'success'
+    assert tw.gate(dict(base, flags=['science: known planets found again went from 4 to 3']))[0] == 'failure'
+    assert tw.gate(dict(base, flags=['not measured: 1 star run(s) (x)']))[0] == 'failure'
+
+
+def test_wilson_range_is_wide_for_few_stars():
+    lo, hi = tw.wilson(4, 4)
+    assert round(lo, 2) == 0.51 and hi == 1.0          # a perfect 4 of 4 is only known to be 51% to 100%
+    assert tw.wilson(0, 8)[0] == 0.0 and round(tw.wilson(0, 8)[1], 2) == 0.32
+    assert tw.wilson(0, 0) is None
+
+
+def _fake_result(scale):
+    stars = [dict(id=f's{i}', measured=True, seconds={}, seconds_total=100.0 * scale * (1 + 0.01 * i)) for i in range(6)]
+    return dict(stars=stars, timing=dict(steps={'search': 1000.0 * scale}, total_without_lookups=600.0 * scale))
+
+
+def test_noise_between_two_identical_runs():
+    n = tw.noise(_fake_result(1.0), _fake_result(1.1))
+    assert n['stars'] == 6 and abs(n['median_change'] - 0.1) < 1e-9
+    assert 'machine noise' in tw.noise_markdown(n)
+    assert tw.noise(dict(stars=[], timing=dict(steps={}, total_without_lookups=1)), _fake_result(1.0)) is None
+
+
+def test_known_gaps_names_the_unmeasured_checks():
+    r = dict(stars=[dict(tic=1, expect='within', measured=True, within=False, why='17 tests within their cutoffs, 1 not measured (Dip is on this star)'),
+                    dict(tic=2, expect='within', measured=True, within=True, why='18 tests within their cutoffs')])
+    assert tw.known_gaps(r) == ['TIC 1 (1 not measured (Dip is on this star))']

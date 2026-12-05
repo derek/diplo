@@ -48,12 +48,15 @@ ROOT = os.environ.get("LCCACHE_ROOT") or (_PROJECT_ROOT if os.path.isdir(_PROJEC
 # disk, never in the project folder (project storage is limited to 10 GB for everything).
 BULK = os.environ.get("LCCACHE_BULK", os.path.expanduser("~/.cache/lccache"))
 SHARED_CAP_BYTES = int(float(os.environ.get("LCCACHE_SHARED_CAP_GB", "0.5")) * 1e9)
-# Index parts are read as plain .csv or gzipped .csv.gz (both always readable). Writing the merged
-# index gzipped (about 15x smaller) is switched on with LCCACHE_INDEX_GZIP=1 only after every copy of
-# lccache reads .csv.gz, so an old copy never misses rows it cannot read.
+# Index parts are read as plain .csv or gzipped .csv.gz (both always readable). The merged index is
+# written gzipped (about 15x smaller) by default; set LCCACHE_INDEX_GZIP=0 to write plain CSV again.
 INDEX_SUFFIXES = (".csv", ".csv.gz")
-INDEX_GZIP = os.environ.get("LCCACHE_INDEX_GZIP", "0") == "1"
+INDEX_GZIP = os.environ.get("LCCACHE_INDEX_GZIP", "1") == "1"
 BULK_CAP_BYTES = int(float(os.environ.get("LCCACHE_BULK_CAP_GB", "30")) * 1e9)
+# Optional shared copy of the light-curve bundles, read over plain HTTPS (any web folder, S3 or R2 public URL;
+# nothing here is specific to one provider). Off unless LCCACHE_REMOTE is set. A miss, an outage or a bad
+# file is ignored and the archive is asked as usual, so it can only save time, never change a result.
+REMOTE = (os.environ.get("LCCACHE_REMOTE") or "").rstrip("/")
 VERSION = "2.0"
 UA = "lccache/1.0 (shared research cache)"
 
@@ -102,7 +105,6 @@ def _b(*parts) -> str:
 
 
 _cap_lock = threading.Lock()
-_usage = {}   # top folder -> [bytes, time measured]
 
 
 def _dir_bytes(top):
@@ -122,19 +124,65 @@ def usage():
             "bulk": _dir_bytes(BULK) if os.path.isdir(BULK) else 0, "bulk_cap": BULK_CAP_BYTES}
 
 
+USAGE_FILE = ".lccache_usage"       # in each cache folder: "<bytes at last full count> <unix time>", then one line per write
+USAGE_RECOUNT_FRACTION = 0.8        # only walk the whole folder when the estimate gets this close to the cap...
+USAGE_RECOUNT_DAYS = 7              # ...or the last full count is this old
+
+
+def _usage_estimate(top):
+    """Bytes in `top` from the counter file: last full count + every write logged since.
+    No folder walk, so it is fast even on a slow network mount. Returns None if there is no counter yet."""
+    try:
+        with open(os.path.join(top, USAGE_FILE)) as f:
+            lines = f.read().split("\n")
+        base, ts = lines[0].split()
+        return int(base) + sum(int(x) for x in lines[1:] if x.strip().isdigit()), float(ts)
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _usage_recount(top):
+    n = _dir_bytes(top)
+    tmp = os.path.join(top, "%s.tmp-%d-%06x" % (USAGE_FILE, os.getpid(), random.getrandbits(24)))
+    try:
+        with open(tmp, "w") as f:
+            f.write("%d %f\n" % (n, time.time()))
+        os.replace(tmp, os.path.join(top, USAGE_FILE))
+    except OSError:
+        pass                        # a read-only folder just means we recount next time
+    return n
+
+
+def _usage_log(top, nbytes):
+    try:
+        fd = os.open(os.path.join(top, USAGE_FILE), os.O_WRONLY | os.O_APPEND)
+        try:
+            os.write(fd, ("%d\n" % nbytes).encode())
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+
+
 def _check_cap(path, nbytes):
     top, cap = (ROOT, SHARED_CAP_BYTES) if os.path.abspath(path).startswith(os.path.abspath(ROOT)) \
         else (BULK, BULK_CAP_BYTES)
     with _cap_lock:
-        u = _usage.get(top)
-        if u is None or time.time() - u[1] > 120:
-            u = _usage[top] = [_dir_bytes(top) if os.path.isdir(top) else 0, time.time()]
-        if u[0] + nbytes > cap:
+        used = 0
+        if os.path.isdir(top):
+            est = _usage_estimate(top)
+            if est is None or time.time() - est[1] > USAGE_RECOUNT_DAYS * 86400 \
+                    or est[0] + nbytes > USAGE_RECOUNT_FRACTION * cap:
+                used = _usage_recount(top)       # the only place that walks the folder
+            else:
+                used = est[0]
+        if used + nbytes > cap:
             raise CacheFullError("lccache: writing %.1f MB to %s would exceed its cap (%.2f of %.2f GB "
                                  "used). Nothing written. Free space or raise LCCACHE_%s_CAP_GB."
-                                 % (nbytes / 1e6, top, u[0] / 1e9, cap / 1e9,
+                                 % (nbytes / 1e6, top, used / 1e9, cap / 1e9,
                                     "SHARED" if top == ROOT else "BULK"))
-        u[0] += nbytes
+        if os.path.isdir(top):
+            _usage_log(top, nbytes)
 
 
 def _bucket(n) -> str:
@@ -1483,15 +1531,39 @@ def mirror_url(url):
     return None
 
 
+AWS_OPEN_DATA = "https://stpubdata.s3.amazonaws.com/mast/hlsp/"
+
+
+def aws_url(url):
+    """The same light-curve file from the public AWS Open Data copy (no account), or None.
+
+    Only the two HLSP pipelines are there (TESS-SPOC full-frame and QLP); the 2-minute SPOC files are not.
+    The folder layout is the archive's own. 5 Dec 2026: 57 of 57 files tested were byte-identical to the
+    archive's, and both sources agreed on which files exist."""
+    if not url:
+        return None
+    for name in ("tess-spoc", "qlp"):
+        pre = "https://archive.stsci.edu/hlsps/%s/" % name
+        if url.startswith(pre):
+            return AWS_OPEN_DATA + name + "/" + url[len(pre):]
+    return None
+
+
 def _http_lc(url):
-    """Fetch a light-curve file; on an outage, try the MAST download API mirror once."""
+    """Fetch a light-curve file; on an outage, try the MAST download API mirror, then the AWS copy.
+    Each alternative is the same file, so which one answered never changes a result. If every route
+    fails, the first error is raised (the measurement stays unmeasured)."""
     try:
         return _http(url)
-    except FetchError:
-        m = mirror_url(url)
-        if m is None:
-            raise
-        return _http(m)
+    except FetchError as first:
+        for alt in (mirror_url(url), aws_url(url)):
+            if alt is None:
+                continue
+            try:
+                return _http(alt, tries=2)
+            except FetchError:
+                continue
+        raise first
 
 
 _HDR_KEYS = ["SECTOR", "CAMERA", "CCD", "TESSMAG", "TEFF", "LOGG", "RADIUS", "RA_OBJ", "DEC_OBJ",
@@ -1569,6 +1641,26 @@ def _read_bundle(path, tries=3):
     return data, meta
 
 
+def _remote_bundle(tic, source, path):
+    """Fetch a star's bundle from the optional shared copy into `path`. True only if a valid bundle for
+    this exact star and source was saved; any failure returns False (the archive is used instead)."""
+    if not REMOTE:
+        return False
+    url = "%s/lc/%s/%s/tic%d.npz" % (REMOTE, source, _bucket(tic), int(tic))
+    try:
+        r = _session().get(url, timeout=60)
+        if r.status_code != 200 or not r.content:
+            return False
+        with np.load(io.BytesIO(r.content), allow_pickle=False) as z:
+            meta = json.loads(str(z["_meta"]))
+            if int(meta.get("tic", -1)) != int(tic) or meta.get("source") != source or "time" not in z.files:
+                return False
+        _atomic_write(path, r.content)
+        return True
+    except Exception:
+        return False
+
+
 def lightcurve(tic, source="tess-spoc", sectors=None, refresh=False, workers=8):
     """All cadences for one star from one pipeline, every sector stacked, from the shared cache.
 
@@ -1585,6 +1677,8 @@ def lightcurve(tic, source="tess-spoc", sectors=None, refresh=False, workers=8):
     want = sorted(set(int(s) for s in (sectors if sectors is not None else sectors_observed(tic))))
     data, meta = {}, {"tic": tic, "source": source, "sectors_ok": [], "sectors_none": [],
                       "per_sector": {}, "apertures": {}}
+    if not os.path.exists(path) and not refresh:
+        _remote_bundle(tic, source, path)
     if os.path.exists(path) and not refresh:
         try:
             data, meta = _read_bundle(path)
