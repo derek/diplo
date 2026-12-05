@@ -12,20 +12,20 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.6 | The "mirror test" for pulsating stars | Released (0.6.0 on 4 Dec) |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Release candidate 0.7.0-rc1 (4 Dec); deep scorecard 28 of 28 the same |
 | 0.8 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec) |
-| 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8) |
-| 0.10 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9) |
-| 0.11 | NASA 2-minute and QLP light curves | Planned |
-| 0.12 | Kepler and K2 | Planned |
-| 0.13 | The flatness check stops rejecting real long transits | Planned (new, 5 Dec); may jump ahead of 0.9 |
+| 0.9 | The flatness check stops rejecting real long transits | Planned (new, 5 Dec; Derek: right after TRICERATOPS speed) |
+| 0.10 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8, then 0.9) |
+| 0.11 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9) |
+| 0.12 | NASA 2-minute and QLP light curves | Planned |
+| 0.13 | Kepler and K2 | Planned |
 | 0.14 | TRICERATOPS scored per season and exposure length; the worst score sets the tier | Planned (new, 5 Dec); after 0.7.1 |
 | 0.15 | The hold-out test says "not measured" instead of failing real planets | Planned (new, 5 Dec) |
 | 0.16 | Whole multiples of a strong variable star are not new signals | Planned (new, 5 Dec) |
-| 0.17 | Pixel and shape tests for 30-minute (QLP) light curves | Planned (new, 5 Dec); after 0.11 |
+| 0.17 | Pixel and shape tests for 30-minute (QLP) light curves | Planned (new, 5 Dec); after 0.12 |
 | 0.18 | A "dips stay dips" control from empty pixels | Planned (new, 5 Dec) |
 | 0.19 | Shape test for faint stars (PSF photometry) | Planned (new, 5 Dec) |
 | 0.20 | Transit timing that moves (dip-by-dip times) | Planned (new, 5 Dec) |
 | 0.21 | Gaia light curves in DIPLO, with cleaning and a planted-planet check | Planned (new, 5 Dec); needs Derek's OK |
-| 0.22 | Exomoons on Kepler | Planned (new, 5 Dec); after 0.12 |
+| 0.22 | Exomoons on Kepler | Planned (new, 5 Dec); after 0.13 |
 | 0.23 | The Gaia wobble search comes into DIPLO | Planned (new, 5 Dec) |
 | Speed patches (new, 4 Dec) | Speed on the scorecard, mirror-test reuse, faster TRICERATOPS (step A) with shared saved archive answers, cheap-tests-first as an opt-in config | Planned in [four batches](#speed-work-new-4-dec-2026); none may move a result |
 | Other patches alongside | Clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
@@ -145,7 +145,29 @@ skews the transit fit (star-density and shape tests) and TRICERATOPS for norther
 (after v10) lists `ffi_exposure_seconds`, with new config versions; deep scorecard with nothing worse. Derek, 3 Dec
 2026: its own release, right after 0.7.
 
-### 0.9: small dips on restless stars (new, 3 Dec 2026; was 0.8)
+### 0.9: flatness check no longer rejects real long transits (new, 5 Dec 2026)
+
+Before a signal counts, DIPLO checks that the light is flat outside the dip (gate `G1_oot`). On a long transit
+(a planet crossing a large, old star takes many hours) the leftovers around the dip are bigger, and the check
+throws the planet out. It is the largest measured loss of real planets in the project, and Derek's second
+priority (5 Dec 2026, after TRICERATOPS speed).
+
+- **Evidence.** Fake planets planted on subgiant stars: `G1_oot` was the first failure for 88 of 340 planted
+  (22 to 31%) across 17 hunt slices (Transit Trials ledger, TTS-0097 to TTS-0113). Small fakes on notch-cleaned young
+  stars: 7 of 8 found fakes fail it (TTS-0087). In the blind vetting test (TTS-0057) it ruled out 8 real
+  planets and 10 false alarms alike, so it did not separate them; 6 of the 8 planets were giants, which 0.3 has
+  since moved to the newer rule, and nothing has been scored on a fresh blind set since.
+- **Unlocks.** Planets around subgiants and other big stars, small planets on cleaned young stars, and the
+  subgiant and K-dwarf hunts that were waiting on it.
+- **The change.** Measure the leftovers against the noise at the *dip's own length* (hours), not the 15-minute
+  scatter, so a long dip is held to a fair standard. The exact form is chosen on a design half of realistic
+  fakes, graded once on a sealed half. Same treatment for real and upside-down data.
+- **Pessimism built in.** Ships with the false-alarm line from [test bench item B](#test-bench-things-that-gate-releases-not-releases)
+  so a looser flatness check is judged on false alarms, not only on planets kept.
+- **Size** M. **Order.** Derek, 5 Dec 2026: right after TRICERATOPS speed (0.7.1), so it goes ahead of the restless-star fix,
+  which moves to 0.10.
+
+### 0.10: small dips on restless stars (new, 3 Dec 2026; was 0.8, then 0.9)
 
 On stars whose light wanders by itself (spots, pulsations, eclipses) the search misses small dips that would be
 easy on a quiet star. Seen three times in Transit Trials: young stars (TTS-0077, TTS-0087: small fakes 0 of 60),
@@ -169,9 +191,9 @@ and the missed stars carry more slow wander on the hours scale of a transit than
   whose 95% range overlaps the red-dwarf control's, with no rise in upside-down survivors. Then the leftovers
   batches resume.
 
-### 0.10: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026; was 0.9)
+### 0.11: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026; was 0.9)
 
-Derek, 3 Dec 2026: high priority, after the restless-star fix (0.9 since 3 Dec; was 0.8). Blind test BH-DR4 (Transit Trials, 3 Dec)
+Derek, 3 Dec 2026: high priority, after the restless-star fix (0.10 since 5 Dec; 0.9 on 3 Dec; was 0.8). Blind test BH-DR4 (Transit Trials, 3 Dec)
 showed that the Gaia DR4 black-hole search (Search 4; code today in Transit Trials, `discovery-gaia-dr4/dayone/`,
 not in DIPLO) gets a Gaia orbit's size error wrong. DR4 publishes about 98% of orbits with the size
 (`semi_major_axis`) and its own error; the search converts them to Thiele-Innes numbers as if their errors were
@@ -189,15 +211,15 @@ and is not affected.
 - It brings the Gaia search into DIPLO, so it is its own minor release. Plan, trade-offs and an untested draft:
   project files `blind-test/BH-DR4-results/IMPROVE.md`, `improve_code/draft_fix_not_run/`.
 
-### 0.11: more light curves
+### 0.12: more light curves
 
 Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six Transit
 Trials cases currently come out "not measured: no data" because of this. It will change more results than any
-other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8, 0.9 and then 0.10 on 3 Dec 2026.)
+other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8, 0.9, then 0.10 on 3 Dec and 0.12 on 5 Dec 2026.)
 
-### 0.12: Kepler and K2
+### 0.13: Kepler and K2
 
-Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9, 0.10 and then 0.11 on 3 Dec 2026.)
+Search Kepler and K2 data as well as TESS. Exomoon searches wait on this. (Was 0.8 until 2 Dec 2026, 0.9, 0.10, then 0.11 on 3 Dec and 0.13 on 5 Dec 2026.)
 
 ## The longer queue (new, 5 Dec 2026)
 
@@ -215,28 +237,6 @@ change, and an item that is built out of order takes the next free number.
 Real planets are lost faster than false alarms get in, so most of the queue is about that, but never by loosening
 a cutoff to let a candidate through: each fix replaces a test that measures the wrong thing with one that measures
 the right thing, and every fix ships with something that can only make a result stricter.
-
-### 0.13: flatness check no longer rejects real long transits (new, 5 Dec 2026)
-
-Before a signal counts, DIPLO checks that the light is flat outside the dip (gate `G1_oot`). On a long transit
-(a planet crossing a large, old star takes many hours) the leftovers around the dip are bigger, and the check
-throws the planet out. It is the largest measured loss of real planets in the project, and Derek's second
-priority (5 Dec 2026, after TRICERATOPS speed).
-
-- **Evidence.** Fake planets planted on subgiant stars: `G1_oot` was the first failure for 88 of 340 planted
-  (22 to 31%) across 17 hunt slices (Transit Trials ledger, TTS-0097 to TTS-0113). Small fakes on notch-cleaned young
-  stars: 7 of 8 found fakes fail it (TTS-0087). In the blind vetting test (TTS-0057) it ruled out 8 real
-  planets and 10 false alarms alike, so it did not separate them; 6 of the 8 planets were giants, which 0.3 has
-  since moved to the newer rule, and nothing has been scored on a fresh blind set since.
-- **Unlocks.** Planets around subgiants and other big stars, small planets on cleaned young stars, and the
-  subgiant and K-dwarf hunts that were waiting on it.
-- **The change.** Measure the leftovers against the noise at the *dip's own length* (hours), not the 15-minute
-  scatter, so a long dip is held to a fair standard. The exact form is chosen on a design half of realistic
-  fakes, graded once on a sealed half. Same treatment for real and upside-down data.
-- **Pessimism built in.** Ships with the false-alarm line from [test bench item B](#test-bench-things-that-gate-releases-not-releases)
-  so a looser flatness check is judged on false alarms, not only on planets kept.
-- **Size** M. **Should it jump ahead of 0.9?** Possibly: 0.9 and this both lose real planets, and the measured
-  loss here is larger. Derek's call.
 
 ### 0.14: TRICERATOPS judged on stable data, worst case first (new, 5 Dec 2026)
 
@@ -279,11 +279,11 @@ signals: 2.835 d and 3.350 d were 11 and 13 times BB Men's 0.2577 d. The "alread
 
 ### 0.17: shape and pixel tests for 30-minute light curves (new, 5 Dec 2026)
 
-After 0.11 reads QLP light curves, the pixel test's control often fails on 30-minute data (1 of 14 stars in one
+After 0.12 reads QLP light curves, the pixel test's control often fails on 30-minute data (1 of 14 stars in one
 hunt, 2 to 3 of 11 in another): too few points fall inside a dip. The change: judge the control with the number
 of in-dip points that 30-minute data really have, and say *not measured* when it is too few.
 
-- **Evidence.** TTS-0174 and TTS-0175 (seen twice, hunch on the cause). Waits for 0.11.
+- **Evidence.** TTS-0174 and TTS-0175 (seen twice, hunch on the cause). Waits for 0.12.
 - **Unlocks.** About half of the Gaia-orbit leads sit on QLP-only stars (89 of 160 in one slice); today those
   leads cannot be settled by the pixel test.
 - **Size** M.
@@ -335,7 +335,7 @@ DIPLO with outlier cleaning and a check that planted planets are found first.
 
 ### 0.22: exomoons on Kepler (new, 5 Dec 2026)
 
-After 0.12 reads Kepler and K2, look for a second, smaller signal in a known planet's dips and timing. The hunt
+After 0.13 reads Kepler and K2, look for a second, smaller signal in a known planet's dips and timing. The hunt
 is parked in the ledger as waiting on this.
 
 - **Unlocks.** The exomoon search.
@@ -358,8 +358,8 @@ above cannot be graded honestly. They come first in time.
 
 | Item | What it is | Why it blocks | Size |
 | --- | --- | --- | --- |
-| A. Fresh blind set | A new sealed set of real planets and false alarms, drawn by a separate thread, never used to design. The 40 TTS-0057 stars are spent | 0.13 and 0.9 are graded on it; today there is nothing fair to grade on | M |
-| B. The false-alarm line in the deep scorecard | About 31 false positives pass the cheap gates and are never run through the slow tests. Score them through the deep tests too | Every release that loosens a test (0.9, 0.13) must show false alarms next to planets kept | M (hours of images per run) |
+| A. Fresh blind set | A new sealed set of real planets and false alarms, drawn by a separate thread, never used to design. The 40 TTS-0057 stars are spent | 0.9 and 0.10 are graded on it; today there is nothing fair to grade on | M |
+| B. The false-alarm line in the deep scorecard | About 31 false positives pass the cheap gates and are never run through the slow tests. Score them through the deep tests too | Every release that loosens a test (0.9, 0.10) must show false alarms next to planets kept | M (hours of images per run) |
 | C. "Which stars flipped" report | Each gate change lists the stars whose answer changed, both ways, not just the counts | Counts hide a gain and a loss that cancel | S |
 | D. A harder Trackway set (`set_v2`) | More stars, including faint, restless and long-transit ones, kept separate from set_v1 | The current Trackway set is small and easy; speed and science numbers on it say little about the hard stars | M |
 | E. Same numbers on Linux and Mac | Run a fixed set of stars on Linux, Intel Mac and Apple silicon and compare to the digit | Install checks only prove it installs, not that it gives the same answer; volunteers on other machines depend on it | S to M |
@@ -403,7 +403,7 @@ These go out as x.y.Z patches between the minor releases, each checked with the 
 Derek, 4 Dec 2026: science comes first, but DIPLO should keep getting faster, and the aim is a very efficient
 pipeline. Six ideas, folded into the plan above. **No speed change may move a result**: each is a patch (x.y.Z)
 checked with the DIPLO case re-runs, or, where it touches the scorecard itself, with the deep scorecard showing
-every line the same. The science releases (0.8 to 0.12) stay one change each; speed rides beside them as patches,
+every line the same. The science releases (0.8 to 0.13) stay one change each; speed rides beside them as patches,
 batched so each batch is one pull request series and one check.
 
 Order, and why:
@@ -417,9 +417,9 @@ Order, and why:
 
 How this sits with the releases:
 
-- 0.8 (exposure times), 0.9 (restless stars), 0.10 (Gaia black holes), 0.11 and 0.12 are unchanged and stay one
+- 0.8 (exposure times), 0.9 (long transits), 0.10 (restless stars), 0.11 (Gaia black holes), 0.12 and 0.13 are unchanged and stay one
   science change each. Their pull requests do not carry speed changes.
-- 0.9's benchmark of noise-sized fakes and 0.11's much larger data set are exactly the runs that gain from batches
+- 0.10's benchmark of noise-sized fakes and 0.12's much larger data set are exactly the runs that gain from batches
   1 to 3, which is why those come first.
 - Because TRICERATOPS now runs side by side in GitHub Actions (Modal never worked here), the old Modal plan in
   [docs/FAST_TRICERATOPS.md](docs/FAST_TRICERATOPS.md) is replaced by GitHub Actions jobs; the numbers there
