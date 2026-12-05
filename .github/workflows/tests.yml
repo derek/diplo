@@ -234,10 +234,15 @@ jobs:
     timeout-minutes: 180
     permissions:
       contents: read
-      actions: read            # read the nightly run's saved archive data
+      actions: write           # read the nightly run's saved archive data; start the TRICERATOPS helpers
     env:
       LCCACHE_ROOT: /home/runner/archive-data/root
       LCCACHE_BULK: /home/runner/archive-data/bulk
+      # TRICERATOPS's runs shared with 4 helper machines (triceratops-helpers.yml, tools/transit/fanout.py, 0.7.1).
+      # Any run a helper does not deliver is run here, so this can only save time.
+      DIPLO_TRICERATOPS_FANOUT: github
+      DIPLO_TRICERATOPS_HELPERS: "4"
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -266,6 +271,7 @@ jobs:
           tri = next(c for c in r['signals'][0]['checks'] if c['test'] == 'fpp.triceratops')
           print(r['result'], '-', r.get('why'))
           print('TRICERATOPS:', tri['outcome'], tri.get('value'), tri.get('reason'))
+          print('TRICERATOPS helpers:', tri.get('extra', {}).get('inputs', {}).get('helpers'))
           ok = r['result'] == 'Weak candidate' and tri['outcome'] != 'unmeasured' and tri.get('value') is not None
           sys.exit(0 if ok else 1)
           PY

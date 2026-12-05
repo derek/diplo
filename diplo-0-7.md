@@ -1,0 +1,1 @@
+- 5 Dec 08:55Z: 0.7.1 speed: diplo #92 DRAFT (perf: runs side by side per core, setup saved under triceratops/setup/). Mark ready once 0.7.0 official. Follow-up after first nightly with it: remove Ember full-star network exception (#70). Multi-machine fan-out still to design (needs dispatch+collect; pipeline prefix 26 min).
