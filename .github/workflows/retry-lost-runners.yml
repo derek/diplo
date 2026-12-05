@@ -1,0 +1,39 @@
+name: retry lost runners
+
+# When a job of a long workflow is lost because GitHub took its runner away ("The runner has received a shutdown
+# signal"), re-run only the failed jobs, at most twice more. A real failure (a test, a crash) is never re-run:
+# only jobs whose check-run annotation says the runner was lost. Written 5 Dec 2026 after every long TRICERATOPS job
+# of one test run was lost this way (memory use was 1.5 of 16 GB, so it is the platform).
+# GitHub reads this file from the default branch, so it works for runs from any branch.
+on:
+  workflow_run:
+    workflows: [nightly, trackway]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Re-run the jobs that lost their runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          lost=0; other=0
+          for id in $(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs[]|select(.conclusion=="failure")|.id'); do
+            if gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' | grep -q "received a shutdown signal"; then lost=$((lost+1)); else other=$((other+1)); fi
+          done
+          echo "jobs that lost their runner: $lost; jobs that failed for another reason: $other"
+          if [ "$lost" -gt 0 ]; then
+            gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+            echo "re-ran the failed jobs (attempt $ATTEMPT of 3)" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
