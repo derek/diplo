@@ -474,7 +474,11 @@ def sweep(dry=False):
             sci = bool(science_files(files))
             tok = tests_ok(sha)
             review = status_of(sha, REVIEW_STATUS) if sci and review_on() else 'success'
-            if sci and review_on() and not pr.get('draft') and tok and not review_wanted_off(pr):
+            # once per release, not once per push (Derek, 5 Dec 2026): the Science Officer is asked only when the
+            # change is in its final state, tests and deep scorecard already passed, so a fix-up push that fails
+            # the tests costs nothing. A later push is a new final state and is reviewed again.
+            if sci and review_on() and not pr.get('draft') and tok and not review_wanted_off(pr) \
+                    and status_of(sha, SCORECARD_STATUS) == 'success':
                 review = start_review(pr, sha, review, dry)
             verdict, why = ordinary_pr_verdict(pr, files, tok, status_of(sha, SCORECARD_STATUS),
                                                other_science if sci else None, review)
