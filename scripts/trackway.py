@@ -710,6 +710,9 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   <span id="twv"></span></p>
   <div id="latest"></div>
   <p class="lead" id="ranges"></p>
+  <h2>One test across releases</h2>
+  <div class="pick"><label>Show <select id="one"></select></label></div>
+  <div class="chart"><canvas id="onec"></canvas></div>
   <h2>Science by test: one bar per release, oldest to newest</h2>
   <div class="chart"><canvas id="sci"></canvas></div>
   <h2>Speed by step: one bar per release, oldest to newest (seconds for the whole set, less is better)</h2>
@@ -768,6 +771,26 @@ const SHORT = { planets_found: 'planets found', planets_within: 'planets passing
 // one colour per release, oldest (light) to newest (dark), so the bars of a test read left to right in time
 const ramp = i => `hsl(215, 70%, ${80 - 50 * (D.length < 2 ? 1 : i / (D.length - 1))}%)`;
 const legend = { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } };
+// the picker: one test (or one speed step) on its own, one bar per release
+const stepNames = [...new Set(D.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
+  Math.max(...D.map(d => d.steps[b] || 0)) - Math.max(...D.map(d => d.steps[a] || 0)));
+const OPTS = [...keys.map(k => ({ id: 'm:' + k, text: 'Science: ' + (SHORT[k] || W[k]) })),
+  { id: 'median', text: 'Speed: median seconds per star' }, { id: 'total', text: 'Speed: total seconds, whole set' },
+  ...stepNames.map(s => ({ id: 's:' + s, text: 'Speed step: ' + s + ' (seconds, whole set)' }))];
+const one = document.getElementById('one');
+one.innerHTML = OPTS.map(o => `<option value="${esc(o.id)}">${esc(o.text)}</option>`).join('');
+const val = (d, id) => id.startsWith('m:') ? d.metrics[id.slice(2)] : id === 'median' ? d.median : id === 'total' ? d.total : (d.steps[id.slice(2)] || 0);
+let oneChart;
+function drawOne() {
+  const id = one.value, o = OPTS.find(x => x.id === id), sci = id.startsWith('m:');
+  const top = sci ? Math.max(0, ...D.map(d => d.out_of[id.slice(2)] || 0)) : undefined;
+  if (oneChart) oneChart.destroy();
+  oneChart = new Chart(document.getElementById('onec'), { type: 'bar',
+    data: { labels, datasets: [{ label: o.text, data: D.map(d => val(d, id)), backgroundColor: D.map((d, i) => ramp(i)) }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false }, title: { display: true, text: o.text + (sci ? ' (out of ' + top + ')' : '') + ', by release' } },
+      scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, max: sci && top ? top : undefined, grid, ticks: { ...tick, precision: sci ? 0 : undefined } } } } });
+}
+one.onchange = drawOne; drawOne();
 // science: one group of bars per test, one bar per release inside it
 new Chart(document.getElementById('sci'), { type: 'bar', data: { labels: keys.map(k => SHORT[k] || W[k]), datasets: D.map((d, i) => ({
     label: d.label, data: keys.map(k => d.metrics[k]), backgroundColor: ramp(i) })) },
