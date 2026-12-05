@@ -39,6 +39,8 @@ REPO = os.environ.get('GITHUB_REPOSITORY', 'derek/diplo')
 RELEASE_BRANCH = 'release-please--'
 SCORECARD_STATUS = 'deep scorecard'
 SCIENCE_STATUS = 'one science change per release'
+REVIEW_STATUS = 'fable review'            # a science change also needs Claude Fable's review (docs/FABLE_REVIEW.md)
+REVIEW_ANSWERED = 'review-answered'       # label: Derek has read a blocking review and answers it
 RELEASE_STATUS = 'release checks'
 
 # A change to any of these can move a result, so it needs the deep scorecard before it merges.
@@ -119,8 +121,11 @@ def train_step(tags, proposed, pending_release_as, nightly_includes_rc, rc_on_py
     return ('promote', x)
 
 
-def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_since_release):
-    """('merge' | 'wait' | 'start-scorecard', why) for a pull request that is not release-please's."""
+def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_since_release, review_state='success'):
+    """('merge' | 'wait' | 'start-scorecard', why) for a pull request that is not release-please's.
+
+    review_state is the "fable review" status; only a science change needs it (a person's `review-answered` label
+    also lifts a blocking review). The default means "not asked for", so callers that never pass it are unchanged."""
     if pr.get('draft'):
         return 'wait', 'draft'
     if any(lb['name'] == 'hold' for lb in pr.get('labels', [])):
@@ -142,6 +147,8 @@ def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_sinc
             return 'start-scorecard', 'touches code, cutoffs or dependencies: deep scorecard needed'
         if scorecard_state != 'success':
             return 'wait', f'deep scorecard {scorecard_state}'
+    if sci and review_state != 'success' and not any(lb['name'] == REVIEW_ANSWERED for lb in pr.get('labels', [])):
+        return 'wait', f'fable review {review_state or "not started"}'
     return 'merge', 'every check passed'
 
 
@@ -202,11 +209,12 @@ def status_of(sha, context):
     return None
 
 
-def scorecard_stalled(sha, minutes=15):
+def scorecard_stalled(sha, minutes=15, context=SCORECARD_STATUS, workflow='scorecard.yml', title='deep scorecard'):
     """The "deep scorecard" status on this commit says pending, but no scorecard run for it is queued or running and
-    the status is older than `minutes` (a start that failed, or a run that died before reporting): start it again."""
+    the status is older than `minutes` (a start that failed, or a run that died before reporting): start it again.
+    The same rule serves the "fable review" status (context, workflow and title name it)."""
     for s in gh(f'repos/{REPO}/commits/{sha}/statuses?per_page=100') or []:
-        if s['context'] == SCORECARD_STATUS:
+        if s['context'] == context:
             if s['state'] != 'pending':
                 return False
             age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(
@@ -216,8 +224,8 @@ def scorecard_stalled(sha, minutes=15):
             break
     else:
         return False
-    runs = gh(f'repos/{REPO}/actions/workflows/scorecard.yml/runs?per_page=50')['workflow_runs']
-    return not any(r['display_title'] == f'deep scorecard {sha}' and r['status'] != 'completed' for r in runs)
+    runs = gh(f'repos/{REPO}/actions/workflows/{workflow}/runs?per_page=50')['workflow_runs']
+    return not any(r['display_title'] == f'{title} {sha}' and r['status'] != 'completed' for r in runs)
 
 
 def set_status(sha, context, state, text, url=None, dry=False):
@@ -326,6 +334,32 @@ def dispatch(workflow, git_ref, dry=False, **inputs):
     return fields
 
 
+def review_on():
+    """The repository variable FABLE_REVIEW=off stops the review being asked for (docs/FABLE_REVIEW.md)."""
+    return os.environ.get('FABLE_REVIEW', '').lower() != 'off'
+
+
+def review_wanted_off(pr):
+    return any(lb['name'] == 'hold' for lb in pr.get('labels', [])) or pr['head']['repo'] is None \
+        or pr['head']['repo']['full_name'] != REPO
+
+
+def start_review(pr, sha, state, dry=False):
+    """Start Claude Fable's review of this commit once (it runs beside the deep scorecard); return the status to use."""
+    if state == 'pending' and not scorecard_stalled(sha, context=REVIEW_STATUS, workflow='fable-review.yml',
+                                                    title='fable review'):
+        return state
+    if state not in (None, 'pending'):
+        return state                                        # finished: success, failure or error
+    try:
+        dispatch('fable-review.yml', 'main', dry=dry, sha=sha, ref=pr['head']['ref'])
+    except Exception as e:                                  # never let one pull request stop the sweep
+        print(f'  could not start the Fable review: {e}')
+        return state
+    set_status(sha, REVIEW_STATUS, 'pending', 'queued (about 30 minutes)', dry=dry)
+    return 'pending'
+
+
 def merge(pr, why, dry=False):
     print(f"  MERGE #{pr['number']} ({why})")
     if dry:
@@ -402,8 +436,13 @@ def sweep(dry=False):
             files = gh_pages(f"repos/{REPO}/pulls/{pr['number']}/files")
             if science_files(files) and not science_checked:
                 other_science, science_checked = science_since(official), True
-            verdict, why = ordinary_pr_verdict(pr, files, tests_ok(sha), status_of(sha, SCORECARD_STATUS),
-                                               other_science if science_files(files) else None)
+            sci = bool(science_files(files))
+            tok = tests_ok(sha)
+            review = status_of(sha, REVIEW_STATUS) if sci and review_on() else 'success'
+            if sci and review_on() and not pr.get('draft') and tok and not review_wanted_off(pr):
+                review = start_review(pr, sha, review, dry)
+            verdict, why = ordinary_pr_verdict(pr, files, tok, status_of(sha, SCORECARD_STATUS),
+                                               other_science if sci else None, review)
             if science_files(files) and not pr.get('draft'):
                 state = 'pending' if 'one science change' in why else 'success'
                 if status_of(sha, SCIENCE_STATUS) != state:

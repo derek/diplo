@@ -1,0 +1,63 @@
+# Claude Fable's review of a science change (docs/FABLE_REVIEW.md). Started by the release bot beside the deep scorecard,
+# once per commit of a pull request that adds a cutoff file or changes a shipped config. It reads the diff, the design
+# note and the project rules, comments with what could quietly make results worse, and sets the "fable review" status:
+# success (nothing blocking), failure (a blocking concern: a fix or Derek's `review-answered` label), error (not
+# measured: no key, API outage, refusal). Needs the repository secret ANTHROPIC_API_KEY (Platform credit).
+name: fable review
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'derek/diplo commit to review'
+        required: true
+      ref:
+        description: 'its branch (to find the pull request)'
+        required: true
+
+run-name: fable review ${{ inputs.sha }}
+
+permissions:
+  contents: read
+  statuses: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: fable-review-${{ inputs.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      # the rules and roadmap it reads come from main, not from the branch under review
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install anthropic
+      - name: Review
+        run: python3 scripts/fable_review.py --ref "${{ inputs.ref }}" --sha "${{ inputs.sha }}" --post --out review.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fable-review
+          path: review.json
+          retention-days: 90
+          if-no-files-found: ignore
+      - name: Not measured, if the review did not finish
+        if: ${{ failure() || cancelled() }}
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state=error -f context="fable review" \
+            -f description="not measured: the review did not finish (open the run)" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true
+      - name: Wake the release bot
+        if: always()
+        run: gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main || true
