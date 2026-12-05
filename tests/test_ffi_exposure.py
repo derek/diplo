@@ -77,3 +77,22 @@ def test_v11_switches_the_corrected_times_on():
     from transit import config
     assert config.load('quick@6').cutoff_files['deep'] == 'deep_tests_v11.yaml'
     assert config.load('quick@5').cutoff_files['deep'] == 'deep_tests_v10.yaml'
+
+
+def test_a_real_run_uses_the_30_minute_times():
+    """Wiring: the table the 0.8 config names reaches the TRICERATOPS inputs and the transit model; 0.7's does not."""
+    from transit import config, pipeline
+    def table(ref):
+        with open(os.path.join(CAL_DIR, config.load(ref).cutoff_files['deep'])) as fh:
+            return fit.exposure_table(yaml.safe_load(fh))
+    t = np.linspace(0, 20, 4000)
+    f = np.ones_like(t)
+    s = np.full(t.size, 20)
+    V = dict(P=3.0, t0=1.0, dur_h=2.0, depth=0.001)
+    used = {}
+    for ref in ('quick@5', 'quick@6'):
+        *_, kw = pipeline._triceratops_inputs(t, f, s, 1e-3, V, None, 0.001, table(ref))
+        used[ref] = kw['inputs']['exposure_seconds']
+        m = fit.Model(t, s, 3.0, 1.0, table(ref))
+        assert [round(M.exp_time * 86400) for _, M in m.groups] == [used[ref]]
+    assert used == {'quick@5': 600, 'quick@6': 1800}

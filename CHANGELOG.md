@@ -6,6 +6,43 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.0-rc1](https://github.com/derek/diplo/compare/v0.6.0...v0.7.0-rc1) (2026-12-04)
+
+
+### New
+
+* a TRICERATOPS answer made without the star's own numbers, or the placeholder it gives then, is not measured instead of a score (deep_tests_v10, configs quick@4 and full@4) ([#59](https://github.com/derek/diplo/issues/59)) ([5601694](https://github.com/derek/diplo/commit/5601694f1142694716eb54fa580e6869e1286680))
+
+
+### Documentation
+
+* always keep at least two release threads open (docs/RELEASING.md) ([5601694](https://github.com/derek/diplo/commit/5601694f1142694716eb54fa580e6869e1286680))
+
+
+### Other
+
+* start the 0.7.0 release candidates (0.7.0-rc1) ([c861763](https://github.com/derek/diplo/commit/c8617637447e64f44999bd6bcb55de88c3326680))
+
+## [0.6.0](https://github.com/derek/diplo/compare/v0.6.0-rc1...v0.6.0) (2026-12-04)
+
+
+### Other
+
+* release 0.6.0 (official, not a release candidate) ([40b5d73](https://github.com/derek/diplo/commit/40b5d73988c777a08dff8a550f3f469adfef5c90))
+
+## [0.6.0-rc1](https://github.com/derek/diplo/compare/v0.5.1-rc1...v0.6.0-rc1) (2026-12-04)
+
+
+### New
+
+* the mirror test for pulsating stars (0.6, periodic_gates_v9) ([#60](https://github.com/derek/diplo/issues/60)) ([711ce92](https://github.com/derek/diplo/commit/711ce9265296b968edb1b19c274302ad074f3e79))
+
+
+### Fixed
+
+* correct TESS exposure times for sectors 14-26 (30 min), off until a new cutoff file switches them on ([#62](https://github.com/derek/diplo/issues/62)) ([e97f419](https://github.com/derek/diplo/commit/e97f41961296b944fe46c2855ef6de041f2e5994))
+* Gaia look-ups use ESA's archive when the Heidelberg copy does not answer ([#61](https://github.com/derek/diplo/issues/61)) ([5ce506d](https://github.com/derek/diplo/commit/5ce506d29f632bfb2c3f92980872965e8db6b92e))
+
 ## [0.5.1-rc1](https://github.com/derek/diplo/compare/v0.5.0...v0.5.1-rc1) (2026-12-03)
 
 

@@ -169,19 +169,31 @@ jobs:
             # the project's hand-checked answer
             diplo TIC278139343 --period 6.2016 --quiet --config tests/data/tt-quick.yaml --out out || return 1
             python -c "import json,sys; r=json.load(open('out/results.json')); print(r['result'], '-', r.get('why')); sys.exit(r['result'] != 'Ruled out')" || return 1
-            # the same star with the shipped quick config: a neutral report, same measurements, no tier
-            diplo TIC278139343 --period 6.2016 --quiet --config quick --out neutral || return 1
-            python - <<'PY'
-          import json, sys
-          a, b = json.load(open('neutral/results.json')), json.load(open('out/results.json'))
+            # the same star with the shipped quick config the project config extends (an exact version, e.g. quick@1):
+            # a neutral report, the same measurements, no tier
+            base=$(python -c "import yaml; print(yaml.safe_load(open('tests/data/tt-quick.yaml'))['extends'])")
+            diplo TIC278139343 --period 6.2016 --quiet --config "$base" --out neutral || return 1
+            # and with the newest shipped quick config: a neutral report that still runs every test the older one ran
+            # (a newer version may add tests, e.g. G1_mirror in quick@4, but never drops one: not measured stays listed)
+            diplo TIC278139343 --period 6.2016 --quiet --config quick --out newest || return 1
+            BASE="$base" python - <<'PY'
+          import json, os, sys
+          a, b, n = (json.load(open(f'{d}/results.json')) for d in ('neutral', 'out', 'newest'))
           same = lambda r: [(c['test'], c['outcome'], c.get('value')) for c in r['signals'][0]['checks']]
-          print(a['result'], '-', a.get('why'))
+          print(os.environ['BASE'], ':', a['result'], '-', a.get('why'))
           for x, y in zip(same(a), same(b)):
               if x != y:
-                  print(f'::warning::differs: quick config {x} | project config {y}')
+                  print(f'::warning::differs: {os.environ["BASE"]} {x} | project config {y}')
           if len(same(a)) != len(same(b)):
-              print(f'::warning::{len(same(a))} measurements with the quick config, {len(same(b))} with the project config')
-          sys.exit(0 if a['result'] == 'measured' and 'tier' not in a and same(a) == same(b) else 1)
+              print(f'::warning::{len(same(a))} measurements with {os.environ["BASE"]}, {len(same(b))} with the project config')
+          ok = a['result'] == 'measured' and 'tier' not in a and same(a) == same(b)
+          names = lambda r: {c['test'] for c in r['signals'][0]['checks']}
+          dropped = sorted(names(b) - names(n))
+          print('newest quick:', n['result'], '-', n.get('why'), '| added:', sorted(names(n) - names(b)) or 'none')
+          if dropped:
+              print(f'::warning::newest quick config dropped tests the project config ran: {dropped}')
+          ok = ok and n['result'] == 'measured' and 'tier' not in n and not dropped
+          sys.exit(0 if ok else 1)
           PY
           }
           check
@@ -200,6 +212,7 @@ jobs:
           path: |
             out/
             neutral/
+            newest/
 
   full-star:
     # Run on every release pull request (release-please.yml starts it): the one check of a whole run,
@@ -232,11 +245,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/saved_archive_data.sh "archive-data-full-star" /home/runner/archive-data "${{ inputs.archive_run }}"
       - name: Ember in full must come out Weak candidate with TRICERATOPS measured
-        env:
-          NO_PROXY: ""
-          # network off unless this is the nightly live run: release checks use only the saved data (GitHub env names ignore case, so these also cover https_proxy etc.; Python reads either)
-          HTTPS_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
-          HTTP_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
+        # Network on (Derek, 4 Dec 2026, until TRICERATOPS can replay saved data): Ember's catalogue answers and light
+        # curves still come from the nightly's saved copy, but TRICERATOPS makes its own MAST, TESScut and star-list
+        # calls that the saved copy does not cover, so with the network off it was never measured (0.6.0, 4 Dec 2026).
         run: |
           diplo TIC38699429 --quiet --config tests/data/tt-full.yaml --out ember
           python - <<'PY'

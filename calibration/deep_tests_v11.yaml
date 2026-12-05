@@ -3,7 +3,7 @@
 name: deep_tests
 version: 11
 status: "current from DIPLO 0.8 (30-minute full-frame exposures for sectors 14-26). v10 stays the record for results made before."
-motivated_by: "No star. A known fact about the archive, found while reading DIPLO's own exposure table (diplo #62, 3 Dec 2026): TESS full-frame images were 30-minute exposures through sector 26 (to July 2020), 10-minute for sectors 27-55 and 200-second after. DIPLO treated sectors 14-26 as 10 minutes. The table is the archive's, not a tuned number."
+motivated_by: "Transit Trials Ember (TIC 38699429, TTS-0164 cleaning recheck, 3 Dec 2026) is the star where the fault was noticed, so it is the star most likely to move; it is NOT evidence the change is good. The table is a known fact about the archive, found while reading DIPLO's own exposure table (diplo #62, 3 Dec 2026): TESS full-frame images were 30-minute exposures through sector 26 (to July 2020), 10-minute for sectors 27-55 and 200-second after. DIPLO treated sectors 14-26 as 10 minutes. The table is the archive's, not a tuned number."
 changes_from_v10:
   - "ffi_exposure_seconds (new): the exposure time the transit fit and TRICERATOPS integrate each full-frame sector over:
      30 minutes up to sector 26, 10 minutes up to sector 55, 200 seconds after. v10 had no table, so sectors 14-26

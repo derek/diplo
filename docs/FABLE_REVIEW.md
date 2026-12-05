@@ -1,0 +1,38 @@
+# Claude Fable reviews every science change
+
+**Since 4 Dec 2026** (Derek: "Yes"), a change that switches on new science gets a second reader before it merges: Claude
+Fable (`claude-fable-5-2`, Anthropic's most capable model). The deep scorecard checks that a fixed set of known answers did
+not get worse. The reviewer looks for what that set cannot show: a failure counted as a pass, real and upside-down data
+treated differently, a cutoff tuned to particular stars, a claim in the design note the code does not carry out.
+
+## When it runs
+- A pull request that adds a cutoff file in `calibration/` or changes a shipped config in `tools/transit/configs/` (the
+  bot's definition of a science change). Speed-only, install, docs and website changes skip it (they cannot move a
+  result, and the deep scorecard or the DIPLO case re-runs already cover them). Release pull requests skip it too: the
+  science change they carry was reviewed on its own pull request.
+- The release bot starts it (`.github/workflows/fable-review.yml`) once the tests pass, at the same time as the deep
+  scorecard, once per commit. A new push is reviewed again.
+- It reads the description, the diff (design note, cutoff file and tests included), `AGENTS.md`, `ROADMAP.md` and the
+  deep scorecard table if the scorecard has already commented. It changes no code.
+
+## What it says
+A comment on the pull request and a status called **fable review**:
+- `success`: nothing blocking (serious and minor notes are still posted).
+- `failure`: at least one **blocking** concern, meaning it can name the concrete way results get worse or a failure is
+  counted as a pass, with file and line. The pull request waits.
+- `error`: not measured (no key, API outage, refusal, cut-off answer). Waits, like every unmeasured check.
+
+To go ahead past a blocking review, a person reads it and adds the label **`review-answered`** (Derek, or a fix is
+pushed and the review runs again). The label lifts only this review, never the scorecard.
+
+## Cost and time
+Measured by replaying 0.6's mirror-test pull request (#60, 975 added lines, 27,000 tokens in): **4.1 minutes and
+$1.35** (49,235 tokens read incl. thinking, 23,962 written, at $8 / $40 per million). Expect about 2 to 10 minutes
+and $1 to $5 per science change; a very large diff is cut at 600,000 characters and the review says so. One run is not
+a distribution. The replay output is at `/mnt/project-files/fable-review/replay-pr60-mirror-test.md` in the project files.
+
+## Setup and stopping it
+- **Needs the repository secret `ANTHROPIC_API_KEY`** (Settings > Secrets and variables > Actions > Secrets), the Platform
+  credit key, which expires about 2 Jan 2027. Without it the status is `error` and science changes wait.
+- Stop asking for it: repository variable `FABLE_REVIEW` = `off`. Then science changes need only the scorecard, as before.
+- Rules the code enforces: the answer must be a finished, readable review; anything else is `error`, never `success`.
