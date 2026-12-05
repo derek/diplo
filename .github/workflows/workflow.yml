@@ -63,16 +63,27 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   wake-release-bot:
-    # A release candidate that has just reached PyPI can become the official version straight away (the release bot
-    # checks PyPI for it). Without this wake-up the bot only noticed at its next hourly sweep (Derek, 5 Dec 2026:
-    # the release cycle is slow).
-    needs: publish
+    # The release bot does not wait for this workflow (Derek, 5 Dec 2026: "keep [the re-test], but assume it will pass
+    # and get the next release rolling"): the next release candidate or official version can start while the install
+    # tests here still run. If they fail, nothing is uploaded, this job opens an issue, and the bot stops the next
+    # release until a person has looked (scripts/release_bot.py publish_failed). It also wakes the bot after a
+    # successful upload, so nothing waits for its hourly sweep.
+    needs: [tests, build, publish]
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
+      issues: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
-          sleep 45         # let PyPI's JSON page show the new version
+          if [ "$FAILED" = "true" ]; then
+            gh issue create --repo "${{ github.repository }}" \
+              --title "Release ${{ github.ref_name }} was NOT uploaded to PyPI" \
+              --body "The publish workflow failed for ${{ github.ref_name }} ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})): its install tests or the upload did not pass, so nothing was uploaded. The release bot starts no further release until this is looked at (docs/RELEASING.md). After fixing, re-run the failed jobs." || true
+          else
+            sleep 45         # let PyPI's JSON page show the new version
+          fi
           gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main || true

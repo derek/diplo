@@ -95,12 +95,12 @@ def science_files(files):
     return out
 
 
-def train_step(tags, proposed, pending_release_as, rc_on_pypi):
+def train_step(tags, proposed, pending_release_as, publish_failed):
     """What the release train should push next, or None.
 
     tags: every release tag (v0.5.0-rc1, v0.5.0, ...); proposed: the version on release-please's open pull request,
     or None; pending_release_as: a Release-As commit is already on main since the last release (wait for
-    release-please); rc_on_pypi: the newest release candidate can be installed from PyPI. (Until 5 Dec 2026 a
+    release-please); publish_failed: the newest release's PyPI upload (its publish workflow, which re-runs the install tests first) ended in failure. The bot assumes that re-test will pass and does not wait for the upload (Derek, 5 Dec 2026: "assume it will pass and get the next release rolling"); a failure stops the next step instead. (Until 5 Dec 2026 a
     passing nightly run that included the candidate was needed too, which could cost a day; Derek: "Let's absolutely
     get rid of" it. The official release pull request runs every check itself, so nothing is skipped.)
     Returns ('start-rc', '0.6.0-rc1') or ('promote', '0.5.0') or None.
@@ -120,7 +120,7 @@ def train_step(tags, proposed, pending_release_as, rc_on_pypi):
     if not versions or not is_rc(versions[-1]):
         return None
     x = base_version(versions[-1])
-    if parse_version(x)[0] >= 1 or not rc_on_pypi:
+    if parse_version(x)[0] >= 1 or publish_failed:
         return None
     return ('promote', x)
 
@@ -182,7 +182,8 @@ def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_sinc
     return 'merge', 'every check passed'
 
 
-def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tags, trackway_state='success'):
+def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tags, trackway_state='success',
+                      publish_failed=False):
     """('merge' | 'wait' | 'start-scorecard', why) for release-please's pull request."""
     if pr.get('draft'):
         return 'wait', 'draft'
@@ -190,6 +191,8 @@ def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tag
         return 'wait', 'labelled hold'
     if parse_version(version) is None:
         return 'wait', f'cannot read the version {version!r}'
+    if publish_failed:
+        return 'wait', 'the previous release failed to publish to PyPI: look at it first (an issue was opened)'
     if parse_version(version)[0] >= 1:
         return 'wait', f'{version} is 1.0 or later: Derek merges it after professional review'
     if release_state != 'success':
@@ -359,12 +362,17 @@ def release_as_pending(all_tags):
     return any('Release-As:' in c['commit']['message'] for c in cmp.get('commits', []))
 
 
-def on_pypi(version):
+def publish_failed(tag):
+    """The newest publish run on this release tag ended in failure (its install tests or the upload). Not finished, or
+    never started, is not a failure: the bot does not wait for the upload (5 Dec 2026)."""
     try:
-        with urllib.request.urlopen(f'https://pypi.org/pypi/diplo/{pypi_name(version)}/json', timeout=30) as r:
-            return r.status == 200
+        runs = gh(f'repos/{REPO}/actions/workflows/workflow.yml/runs?per_page=30')['workflow_runs']
     except Exception:
-        return False                                        # unreachable is not measured: do not promote
+        return False                                        # cannot tell: carry on, the failure alert is the net
+    for r in runs:                                          # newest first
+        if r['head_branch'] == tag:
+            return r['status'] == 'completed' and r['conclusion'] in ('failure', 'timed_out')
+    return False
 
 
 def manifest_version(ref):
@@ -542,8 +550,10 @@ def sweep(dry=False):
     # 1. release train
     newest = sorted((t for t in all_tags if parse_version(t)), key=parse_version)
     newest = newest[-1] if newest else None
-    rc_pypi = bool(newest and is_rc(newest) and not proposed and on_pypi(newest.lstrip('v')))
-    step = train_step(all_tags, proposed, release_as_pending(all_tags), rc_pypi)
+    failed_publish = publish_failed(newest) if newest else False
+    if failed_publish:
+        print(f'{newest} FAILED to publish to PyPI (publish workflow): no further release until a person looks at it')
+    step = train_step(all_tags, proposed, release_as_pending(all_tags), failed_publish)
     print(f'release train: newest {newest}, proposed {proposed}, nightly {nightly} -> {step or "nothing to do"}')
     if step:
         push_release_as(*step, dry=dry)
@@ -577,7 +587,7 @@ def sweep(dry=False):
                 except Exception as e:
                     print(f'  could not start {kind}: {e}')
             verdict, why = release_pr_verdict(pr, version, status_of(sha, RELEASE_STATUS), sc_state, nightly,
-                                              all_tags, tw_state)
+                                              all_tags, tw_state, failed_publish)
             post_poll(pr, sha, sc_state, tw_state, nightly, dry, version, all_tags)
             if verdict == 'start-trackway':
                 continue

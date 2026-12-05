@@ -91,13 +91,13 @@ def test_release_train():
     assert t(tags, '0.6.0-rc1', False, False) is None                     # already a candidate
     # newest release is a candidate, nothing waiting: promote as soon as PyPI has it (no nightly wait, 5 Dec 2026)
     rc = tags + ['v0.6.0-rc1', 'v0.6.0-rc2']
-    assert t(rc, None, False, True) == ('promote', '0.6.0')
-    assert t(rc, None, False, False) is None                              # not on PyPI (or PyPI unreachable)
-    assert t(rc, '0.6.0-rc3', False, True) is None                        # a newer candidate is on its way
-    assert t(rc, '0.6.0', False, True) is None                            # already promoted: release PR's turn
-    assert t(rc, None, True, True) is None
-    assert t(tags, None, False, True) is None                             # newest is official: nothing to do
-    assert t(['v1.0.0-rc1'], None, False, True) is None
+    assert t(rc, None, False, False) == ('promote', '0.6.0')              # no waiting for the upload itself
+    assert t(rc, None, False, True) is None                               # its publish failed: a person looks first
+    assert t(rc, '0.6.0-rc3', False, False) is None                        # a newer candidate is on its way
+    assert t(rc, '0.6.0', False, False) is None                            # already promoted: release PR's turn
+    assert t(rc, None, True, False) is None
+    assert t(tags, None, False, False) is None                            # newest is official: nothing to do
+    assert t(['v1.0.0-rc1'], None, False, False) is None
 
 
 def test_long_checks_on_a_release_pr_start_beside_the_release_checks():
@@ -157,3 +157,12 @@ def test_frozen_pull_request_waits_unless_it_fixes_the_release():
     assert v(pr(), None)[0] == 'merge'
     # go-red: a frozen code change still gets its scorecard started while it waits
     assert rb.ordinary_pr_verdict(pr(), CODE, True, None, None, 'success', 'rc')[0] == 'start-scorecard'
+
+
+def test_a_failed_publish_stops_the_next_release_but_a_running_one_does_not():
+    p = pr(ref=rb.RELEASE_BRANCH + 'x')
+    tags = ['v0.6.0']
+    ok = rb.release_pr_verdict(p, '0.7.0-rc1', 'success', None, 'success', tags, 'success', False)
+    assert ok[0] == 'merge'                                                     # the previous upload may still be running
+    bad = rb.release_pr_verdict(p, '0.7.0-rc1', 'success', None, 'success', tags, 'success', True)
+    assert bad[0] == 'wait' and 'failed to publish' in bad[1]
