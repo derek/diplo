@@ -59,6 +59,27 @@ the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats ar
    uses that same scorecard record and does not run a second 3-hour scorecard. It merges like any other Transit
    Trials pull request.
 
+## Speed: a scorecard is not run again for the same science
+
+A deep scorecard takes about an hour in 12 parallel slices, and used to start again from zero on every push to a pull
+request (the release pull request is rebuilt each time main moves; 0.7.1 lost 3 hours that way on 5 Dec 2026). Now the
+first job of `scorecard.yml` ("reuse") takes a **science fingerprint** of the commit (`scripts/science_fingerprint.py`):
+a hash of everything that can move a number, and the bot never has to know which stars a change touches.
+
+- In the fingerprint: every file in `tools/`, `calibration/`, `tests/data/single_dip/`, `pyproject.toml`; and from
+  Transit Trials the scorecard itself, its baseline, its star lists and its pinned packages (not the diplo pin).
+  Left out: the version number line, the changelog, docs, workflows, scripts, other tests.
+- Same fingerprint as an earlier scorecard that **passed**: its record is copied to this commit (status and pull
+  request comment say "reused" and from which commit; the `deep-scorecard` record is saved again for the pin bump).
+  About 2 minutes.
+- Same fingerprint as a scorecard still **running**: the new run waits for it (up to 5.5 hours) and takes its result.
+  A newer push no longer cancels the older run; it cancels runs only for commits that no open pull request has as its
+  head any more, and only when it is not waiting for one of them.
+- Anything else, anything that cannot be read, or an earlier run that failed, was cancelled, could not be measured or
+  whose record expired: the whole scorecard runs. Nothing is mapped to single stars: when in doubt, everything runs.
+- The fingerprint is written in the status text as `[fp ...]` and in `meta.json` (`science_fingerprint`; `reused_from`
+  when reused).
+
 ## The merge freeze
 
 From the moment the bot starts a release's candidates until the official version is tagged, **other pull requests

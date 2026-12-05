@@ -50,14 +50,55 @@ permissions:
   actions: write
 
 concurrency:
-  # per part: the continuation (part 2, 3) starts while its parent is still saving, and must not cancel it
-  group: scorecard-${{ inputs.ref || inputs.sha }}-part${{ inputs.part }}
+  # per commit and part: the continuation (part 2, 3) starts while its parent is still saving, and must not cancel it.
+  # A newer commit of the same branch no longer cancels the older one here: its "reuse" job waits for the older run
+  # when the science is the same (scripts/scorecard_reuse.py) and cancels it when it is not.
+  group: scorecard-${{ inputs.sha }}-part${{ inputs.part }}
   cancel-in-progress: true
 
 jobs:
+  reuse:
+    # first part only. Is this exact science (scripts/science_fingerprint.py) already scored, or being scored? Then take
+    # that result (about 2 minutes) instead of running the real-star searches again. Otherwise it says "running" and the
+    # jobs below go ahead as before. Docs: docs/RELEASING.md, "Speed".
+    if: ${{ inputs.part == '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    outputs:
+      reused: ${{ steps.r.outputs.reused }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          path: diplo-src
+      - uses: actions/checkout@v4
+        with:
+          repository: derek/transit-trials
+          path: tt
+      - name: Science fingerprint, then reuse or run
+        id: r
+        run: |
+          fp=$(python3 diplo-src/scripts/science_fingerprint.py --diplo diplo-src --tt tt 2> "$RUNNER_TEMP/fp-parts.json")
+          echo "Science fingerprint $fp: $(cat "$RUNNER_TEMP/fp-parts.json")" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 diplo-src/scripts/scorecard_reuse.py --repo "${{ github.repository }}" --sha "${{ inputs.sha }}" \
+            --ref "${{ inputs.ref }}" --run-id "${{ github.run_id }}" --fp "$fp" --out "$RUNNER_TEMP/reuse" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.r.outputs.reused == 'true' }}
+        with:
+          name: deep-scorecard
+          path: ${{ runner.temp }}/reuse/out
+          retention-days: 90
+      - name: Wake the release bot
+        if: ${{ steps.r.outputs.reused == 'true' }}
+        run: gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main || true
+
   shard:
     # only the first part of a scorecard: a continuation (part 2, 3) resumes from the finished results of its parent
-    if: ${{ inputs.part == '1' }}
+    needs: reuse
+    if: ${{ !cancelled() && inputs.part == '1' && needs.reuse.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
@@ -118,9 +159,10 @@ jobs:
           if-no-files-found: ignore
 
   fast:
+    needs: reuse
     # the fast tier (synthetic end-to-end checks, replays of frozen measurements: no downloads) on its own machine,
     # beside the real-star slices, instead of one after the other in the scorecard job (about 15 minutes saved)
-    if: ${{ inputs.part == '1' }}
+    if: ${{ !cancelled() && inputs.part == '1' && needs.reuse.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
@@ -168,9 +210,10 @@ jobs:
           if-no-files-found: ignore
 
   scorecard:
-    needs: [shard, fast]
-    # runs after the slices whether they finished, failed or were skipped (parts 2 and 3); not when cancelled
-    if: ${{ !cancelled() }}
+    needs: [reuse, shard, fast]
+    # runs after the slices whether they finished, failed or were skipped (parts 2 and 3); not when cancelled, and not
+    # when the reuse job took an earlier run's result
+    if: ${{ !cancelled() && needs.reuse.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
@@ -180,12 +223,8 @@ jobs:
       TT_MODEL: human-ci
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Show it running on the commit
-        run: |
-          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-          gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state=pending -f context="deep scorecard" \
-            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -f description="Transit Trials deep scorecard against this commit: running (part ${{ inputs.part }}, in 12 parallel slices, about 1 hour in all)"
+      - name: Start the clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.sha }}
@@ -194,6 +233,13 @@ jobs:
         with:
           repository: derek/transit-trials
           path: tt
+      - name: Show it running on the commit (with its science fingerprint, taken before anything is installed)
+        run: |
+          fp=$(python3 diplo-src/scripts/science_fingerprint.py --diplo diplo-src --tt tt)
+          echo "FP=$fp" >> "$GITHUB_ENV"
+          gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state=pending -f context="deep scorecard" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f description="Transit Trials deep scorecard against this commit: running (part ${{ inputs.part }}) [fp $fp]"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -287,7 +333,7 @@ jobs:
           json.dump(dict(diplo_sha='${{ inputs.sha }}', diplo_ref='${{ inputs.ref }}', tt_sha=os.environ['TT_SHA'],
                          new_cutoff_files=os.environ['NEW_CAL'].split(), run_id='${{ github.run_id }}',
                          run_url='${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
-                         part=${{ inputs.part }}, passed=$rc == 0), open(os.path.join(os.environ['RUNNER_TEMP'], 'out', 'meta.json'), 'w'), indent=1)
+                         part=${{ inputs.part }}, science_fingerprint=os.environ['FP'], passed=$rc == 0), open(os.path.join(os.environ['RUNNER_TEMP'], 'out', 'meta.json'), 'w'), indent=1)
           PY
           exit $rc
       - uses: actions/upload-artifact@v4
@@ -306,7 +352,7 @@ jobs:
         run: |
           gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state=pending -f context="deep scorecard" \
             -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -f description="Transit Trials deep scorecard: part ${{ inputs.part }} ran out of time, part $(( ${{ inputs.part }} + 1 )) continues"
+            -f description="Transit Trials deep scorecard: running, part $(( ${{ inputs.part }} + 1 )) continues [fp $FP]"
           gh workflow run scorecard.yml --repo "${{ github.repository }}" --ref main -f sha="${{ inputs.sha }}" \
             -f ref="${{ inputs.ref }}" -f part="$(( ${{ inputs.part }} + 1 ))" -f resume_from="${{ github.run_id }}"
       - uses: actions/upload-artifact@v4
@@ -327,7 +373,7 @@ jobs:
           else state=failure; text="a number is worse, or could not be measured: open the run"; fi
           gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}" -f state="$state" -f context="deep scorecard" \
             -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -f description="$text"
+            -f description="$text [fp $FP]"
           n=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:${{ inputs.ref }}" --jq '.[0].number // empty')
           if [ -n "$n" ] && [ -s "$RUNNER_TEMP/out/table.md" ]; then
             { echo "**Deep scorecard: $text** ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}), commit ${SHA::7}, Transit Trials ${TT_SHA::7}, new cutoff files:${NEW_CAL:- none})"
