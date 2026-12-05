@@ -49,7 +49,7 @@ def next_roadmap_minor(roadmap, last_official_minor):
 
 def fable_spend(comment_bodies):
     """Dollars the Fable reviews in these comments say they cost (their own 'about $x.xx' line)."""
-    return sum(float(m) for b in comment_bodies if "Fable review" in b for m in re.findall(r'about \$(\d+(?:\.\d+)?)', b))
+    return sum(float(m) for b in comment_bodies if "Fable review" in b and MARKER not in b for m in re.findall(r'about \$(\d+(?:\.\d+)?)', b))
 
 
 def poll(*, release_state, scorecard_state, trackway_state, tests_ok, nightly, saved_data_age_days,
@@ -165,6 +165,6 @@ def render(seats):
     final = 'GO for release' if all(s[1] == GO for s in seats) else 'NO-GO: the release waits'
     lines = [MARKER, f'### Release Go/No-Go: {final}', '', '| Seat | Call | Why |', '| --- | --- | --- |']
     lines += [f'| {n} | **{c}** | {w} |' for n, c, w in seats]
-    lines += ['', 'How this works: [docs/GO_NO_GO.md](https://github.com/derek/diplo/blob/main/docs/GO_NO_GO.md). The release goes ahead only when every '
-              'seat is Go; a check that has not finished counts as No-Go.']
+    lines += ['', 'How this works: [docs/GO_NO_GO.md](https://github.com/derek/diplo/blob/main/docs/GO_NO_GO.md). For now this card only reports: '
+              'the merge rules are the checks and the deep scorecard, and a No-Go here does not stop a release.']
     return '\n'.join(lines)
