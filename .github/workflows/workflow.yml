@@ -61,3 +61,18 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  wake-release-bot:
+    # A release candidate that has just reached PyPI can become the official version straight away (the release bot
+    # checks PyPI for it). Without this wake-up the bot only noticed at its next hourly sweep (Derek, 5 Dec 2026:
+    # the release cycle is slow).
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 45         # let PyPI's JSON page show the new version
+          gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main || true
