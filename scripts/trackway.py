@@ -108,13 +108,36 @@ def jobs(bench):
     return out
 
 
-def shard_jobs(js, i, n):
-    """The share of the stars for machine i of n: the heaviest stars are handed out first, each to the machine with
-    the least work so far (the same answer every time), and each share keeps the set's order."""
+def _measured_seconds():
+    """Seconds per star measured on earlier releases (benchmarks/job_seconds_v2.json), or {} if the file is not there."""
+    try:
+        return json.load(open(os.path.join(ROOT, 'benchmarks', 'job_seconds_v2.json')))['seconds']
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def job_weights(js, measured=None):
+    """How heavy each star is: its measured seconds when an earlier release timed it, else the median of the measured
+    ones (or, with nothing measured, the old guess by kind). 5 Dec 2026: guessing by kind left machines 1h46 to 3h10
+    apart (upside-down stars take 100-400 s, not 'light')."""
+    measured = _measured_seconds() if measured is None else measured
+    known = sorted(v for v in measured.values() if v)
+    typical = known[len(known) // 2] if known else None
+    out = []
+    for j in js:
+        w = measured.get(_job_id(j)) or typical
+        out.append(w if w else JOB_WEIGHT.get(j['kind'], 1))
+    return out
+
+
+def shard_jobs(js, i, n, measured=None):
+    """The share of the stars for machine i of n: the heaviest stars are handed out first (by measured seconds), each
+    to the machine with the least work so far (the same answer every time), and each share keeps the set's order."""
+    w = job_weights(js, measured)
     load, owner = [0] * n, {}
-    for k in sorted(range(len(js)), key=lambda k: (-JOB_WEIGHT.get(js[k]['kind'], 1), k)):
+    for k in sorted(range(len(js)), key=lambda k: (-w[k], k)):
         m = min(range(n), key=lambda m: (load[m], m))
-        owner[k] = m; load[m] += JOB_WEIGHT.get(js[k]['kind'], 1)
+        owner[k] = m; load[m] += w[k]
     return [j for k, j in enumerate(js) if owner[k] == i]
 
 
