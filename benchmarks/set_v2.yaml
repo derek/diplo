@@ -14,6 +14,9 @@
 # Picked by rule, not by result: every draw below used random.Random(20261205) in the order C, D, E (fake periods
 # and phases: random.Random(20261206)), written before anyone ran DIPLO on these stars. Nobody chooses or drops a
 # star because of how a DIPLO version does on it, and nobody designs a fix by looking at these stars' results.
+# One data rule: a drawn star with no light curve in the archive can never be measured, so it is replaced by the next
+# draw from the same generator and pool. Before freezing, TOI-3742.01 (TIC 286696848, off target: one faint sector)
+# had none, and was replaced by TOI-5381.01 (TIC 241174783), the next off-target draw.
 version: 2
 frozen: '2026-12-05'
 
@@ -42,7 +45,7 @@ planets:
   - {tic: 100100827, period: 0.94145223, name: "WASP-18 b (giant with a secondary eclipse)", expect: "outside", group: "E"}
   - {tic: 197650870, period: 2.1853174, name: "TOI-1481.01 (on target or eb)", expect: "outside", group: "E"}
   - {tic: 275111900, period: 8.0428575, name: "TOI-1326.01 (on target or eb)", expect: "outside", group: "E"}
-  - {tic: 286696848, period: 8.9279009, name: "TOI-3742.01 (off target)", expect: "outside", group: "E"}
+  - {tic: 241174783, period: 4.0802864, name: "TOI-5381.01 (off target)", expect: "outside", group: "E"}
   - {tic: 210337597, period: 0.5257499, name: "TOI-7324.01 (off target)", expect: "outside", group: "E"}
   - {tic: 103604037, period: 19.5202386, name: "TOI-4583.01 (false alarm)", expect: "outside", group: "E"}
   - {tic: 320417762, period: 1.03604, name: "TOI-692.01 (false alarm)", expect: "outside", group: "E"}

@@ -7,7 +7,7 @@ out (docs/TRACKWAY.md).
 
     # run two installed versions side by side on this machine (each python has its own DIPLO installed)
     python3 scripts/trackway.py run --python 0.2.0=old/bin/python --python 0.2.1=new/bin/python --out bench/
-    # compare two result files: before/after table, budgets flagged (report only for now)
+    # compare two result files: before/after table, budgets flagged (scripts/trackway.py gate decides what blocks)
     python3 scripts/trackway.py compare bench/0.2.0.json bench/0.2.1.json --markdown
     # Strata: one row per version, with charts (the history page)
     python3 scripts/trackway.py strata results/*.json --out STRATA.md
@@ -644,7 +644,7 @@ def markdown(c):
         lines.append(f"| {r['step']} | {r['before']:.0f} | {r['after']:.0f} | {ch} |")
     lines += ['', f"Stars whose results changed: {len(c['changed_stars'])}"
               + (f" ({', '.join(c['changed_stars'])})" if c['changed_stars'] else ' (identical results)'), '']
-    lines += (['**Flags (report only for now):**'] + [f'- {f}' for f in c['flags']]) if c['flags'] else ['No flags.']
+    lines += (['**Flags** (science, not measured and median speed flags block a release; the rest are reported):'] + [f'- {f}' for f in c['flags']]) if c['flags'] else ['No flags.']
     lines += ['', '_Archive lookups (light curves, Gaia, Kepler, NASA lists) depend on the archives and the cache, not on '
               'DIPLO, and are left out of the time per star and the speed budgets._']
     return '\n'.join(lines)
