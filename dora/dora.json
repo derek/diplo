@@ -1,0 +1,230 @@
+{
+ "as_of": "2026-12-05T07:53:06Z",
+ "repo": "derek/diplo",
+ "deploy": {
+  "official": 7,
+  "candidates": 19,
+  "gaps": [
+   {
+    "label": "0.2.0",
+    "days": 0.52
+   },
+   {
+    "label": "0.2.1",
+    "days": 0.56
+   },
+   {
+    "label": "0.3.0",
+    "days": 0.19
+   },
+   {
+    "label": "0.4.0",
+    "days": 0.43
+   },
+   {
+    "label": "0.5.0",
+    "days": 0.73
+   },
+   {
+    "label": "0.6.0",
+    "days": 1.78
+   }
+  ],
+  "per_week": 9.96,
+  "first": "2026-11-30T15:35:07.155728Z",
+  "last": "2026-12-04T20:44:28.918898Z",
+  "span_days": 4.7
+ },
+ "lead": {
+  "per_release": [
+   {
+    "label": "0.1.0",
+    "changes": 69,
+    "median_h": 17.7,
+    "max_h": 38.1,
+    "first_pypi_median_h": 1.6,
+    "science_changes": 4,
+    "science_median_h": 11.8
+   },
+   {
+    "label": "0.2.0",
+    "changes": 3,
+    "median_h": 7.7,
+    "max_h": 8.1,
+    "first_pypi_median_h": 0.6,
+    "science_changes": 0,
+    "science_median_h": null
+   },
+   {
+    "label": "0.2.1",
+    "changes": 4,
+    "median_h": 10.0,
+    "max_h": 13.0,
+    "first_pypi_median_h": 10.0,
+    "science_changes": 0,
+    "science_median_h": null
+   },
+   {
+    "label": "0.3.0",
+    "changes": 12,
+    "median_h": 3.4,
+    "max_h": 14.4,
+    "first_pypi_median_h": 2.1,
+    "science_changes": 0,
+    "science_median_h": null
+   },
+   {
+    "label": "0.4.0",
+    "changes": 7,
+    "median_h": 5.8,
+    "max_h": 10.6,
+    "first_pypi_median_h": 3.3,
+    "science_changes": 0,
+    "science_median_h": null
+   },
+   {
+    "label": "0.5.0",
+    "changes": 2,
+    "median_h": 11.2,
+    "max_h": 11.2,
+    "first_pypi_median_h": 4.7,
+    "science_changes": 1,
+    "science_median_h": 11.2
+   },
+   {
+    "label": "0.6.0",
+    "changes": 14,
+    "median_h": 33.2,
+    "max_h": 41.7,
+    "first_pypi_median_h": 2.6,
+    "science_changes": 1,
+    "science_median_h": 21.5
+   }
+  ],
+  "median_h": 14.7,
+  "changes": 111,
+  "science_median_h": 13.6,
+  "science_changes": 6,
+  "waiting": {
+   "changes": 14,
+   "oldest_h": 10.1,
+   "science": 1
+  }
+ },
+ "failure": {
+  "attempts": 26,
+  "blocked": 7,
+  "rate": 0.269,
+  "range": [
+   0.13704275525067386,
+   0.46083403419761304
+  ],
+  "per_release": [
+   {
+    "label": "0.1.0",
+    "attempts": 9,
+    "blocked": 1
+   },
+   {
+    "label": "0.2.0",
+    "attempts": 2,
+    "blocked": 0
+   },
+   {
+    "label": "0.2.1",
+    "attempts": 1,
+    "blocked": 0
+   },
+   {
+    "label": "0.3.0",
+    "attempts": 2,
+    "blocked": 2
+   },
+   {
+    "label": "0.4.0",
+    "attempts": 3,
+    "blocked": 2
+   },
+   {
+    "label": "0.5.0",
+    "attempts": 2,
+    "blocked": 1
+   },
+   {
+    "label": "0.5.1",
+    "attempts": 1,
+    "blocked": 0
+   },
+   {
+    "label": "0.6.0",
+    "attempts": 2,
+    "blocked": 1
+   },
+   {
+    "label": "0.7.0",
+    "attempts": 4,
+    "blocked": 0
+   }
+  ],
+  "official": 7,
+  "patched": 2,
+  "patched_versions": [
+   "0.2.0",
+   "0.5.0"
+  ]
+ },
+ "restore": {
+  "incidents": [
+   {
+    "label": "0.1.0rc5",
+    "hours": 4.3,
+    "kind": "blocked before release"
+   },
+   {
+    "label": "0.3.0rc1",
+    "hours": 4.9,
+    "kind": "blocked before release"
+   },
+   {
+    "label": "0.3.0",
+    "hours": 0.7,
+    "kind": "blocked before release"
+   },
+   {
+    "label": "0.4.0rc1",
+    "hours": 2.3,
+    "kind": "blocked before release"
+   },
+   {
+    "label": "0.4.0rc2",
+    "hours": 1.2,
+    "kind": "blocked before release"
+   },
+   {
+    "label": "0.5.0rc1",
+    "hours": 4.7,
+    "kind": "blocked before release"
+   },
+   {
+    "label": "0.6.0rc1",
+    "hours": 16.9,
+    "kind": "blocked before release"
+   },
+   {
+    "label": "0.2.0 -> 0.2.1",
+    "hours": 13.3,
+    "kind": "patched after release"
+   },
+   {
+    "label": "0.5.0 -> 0.5.1rc1",
+    "hours": 2.8,
+    "kind": "patched after release"
+   }
+  ],
+  "median_h": 4.3
+ },
+ "left_out": [
+  "change failure rate counts the \"tests\" and \"trackway\" workflows on release pull requests; the deep scorecard and \"fable review\" are commit statuses that GitHub keeps only for the latest commit, so a block by them alone is not counted",
+  "\"how long a found signal waits for a release\" is left out: no record says which signals were held up for a DIPLO fix, so it cannot be measured honestly yet"
+ ]
+}
