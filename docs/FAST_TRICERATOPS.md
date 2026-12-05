@@ -6,7 +6,11 @@ the science, and moved to a graphics card (GPU) later as a science change. The a
 it can run on every candidate that survives the quick checks instead of only a few at the end. The quick checks
 stay: they catch things TRICERATOPS does not look at.
 
-Update 4 Dec 2026: step A is now speed batch 2 in [ROADMAP.md](../ROADMAP.md#speed-work-new-4-dec-2026), and runs side by side on GitHub Actions instead of Modal (Modal never worked). Nothing here is built yet.
+Update 4 Dec 2026: step A is now speed batch 2 in [ROADMAP.md](../ROADMAP.md#speed-work-new-4-dec-2026), and runs side by side on GitHub Actions instead of Modal (Modal never worked). Built so far (DIPLO 0.7.1, 5 Dec 2026): the runs side by side **on one machine** (one process per core; 4 runs on 4
+cores took 301 s instead of 423 s on an Ember-sized light curve, about 1.4 times faster, because a quarter of each
+run used only one core) and the **star setup saved** in the cache (setup took 190 s live; replayed in under a
+second, and offline). Spreading the runs over several GitHub Actions machines is the next step: it needs the run
+inputs handed to other machines and the answers collected back, so it is planned separately.
 
 ## What TRICERATOPS does, in short
 
