@@ -165,17 +165,27 @@ jobs:
           HTTP_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
         run: |
           check() {
-            rm -rf out neutral
-            # the project's hand-checked answer
-            diplo TIC278139343 --period 6.2016 --quiet --config tests/data/tt-quick.yaml --out out || return 1
-            python -c "import json,sys; r=json.load(open('out/results.json')); print(r['result'], '-', r.get('why')); sys.exit(r['result'] != 'Ruled out')" || return 1
-            # the same star with the shipped quick config the project config extends (an exact version, e.g. quick@1):
-            # a neutral report, the same measurements, no tier
+            rm -rf out neutral newest
             base=$(python -c "import yaml; print(yaml.safe_load(open('tests/data/tt-quick.yaml'))['extends'])")
-            diplo TIC278139343 --period 6.2016 --quiet --config "$base" --out neutral || return 1
-            # and with the newest shipped quick config: a neutral report that still runs every test the older one ran
-            # (a newer version may add tests, e.g. G1_mirror in quick@4, but never drops one: not measured stays listed)
-            diplo TIC278139343 --period 6.2016 --quiet --config quick --out newest || return 1
+            # Three independent runs of the same star, side by side instead of one after the other (5 Dec 2026: this
+            # step took 36 of the job's 38 minutes; each run only reads the saved data, so they cannot disturb each
+            # other and each gives the same answer as when run alone):
+            #   out     the project's hand-checked answer (the project config)
+            #   neutral the shipped quick config the project config extends (an exact version, e.g. quick@1): a neutral
+            #           report, the same measurements, no tier
+            #   newest  the newest shipped quick config: a neutral report that still runs every test the older one ran
+            #           (a newer version may add tests, e.g. G1_mirror in quick@4, but never drops one: not measured
+            #           stays listed)
+            diplo TIC278139343 --period 6.2016 --quiet --config tests/data/tt-quick.yaml --out out > out.log 2>&1 & p1=$!
+            diplo TIC278139343 --period 6.2016 --quiet --config "$base" --out neutral > neutral.log 2>&1 & p2=$!
+            diplo TIC278139343 --period 6.2016 --quiet --config quick --out newest > newest.log 2>&1 & p3=$!
+            bad=0
+            wait $p1 || bad=1
+            wait $p2 || bad=1
+            wait $p3 || bad=1
+            for n in out neutral newest; do echo "::group::diplo run: $n"; cat $n.log; echo "::endgroup::"; done
+            [ $bad = 0 ] || return 1
+            python -c "import json,sys; r=json.load(open('out/results.json')); print(r['result'], '-', r.get('why')); sys.exit(r['result'] != 'Ruled out')" || return 1
             BASE="$base" python - <<'PY'
           import json, os, sys
           a, b, n = (json.load(open(f'{d}/results.json')) for d in ('neutral', 'out', 'newest'))
