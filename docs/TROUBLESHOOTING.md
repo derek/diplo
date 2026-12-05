@@ -168,3 +168,9 @@ Optional, off by default. Set `LCCACHE_REMOTE` to the web address of a folder th
 light-curve files (`lc/<source>/<bucket>/tic<TIC>.npz`). DIPLO tries it before the archive. If it is missing,
 down, or holds a file for the wrong star, DIPLO ignores it and asks the archive as usual, so it can only save time.
 It works with any web server or storage service; nothing is specific to one company.
+
+### A light-curve download fails because the archive refuses connections
+DIPLO now tries three routes for the TESS-SPOC full-frame and QLP light curves: the archive, then MAST's download
+API, then the public AWS Open Data copy (no account needed). They are the same files (57 of 57 tested were
+byte-identical), so which route answered never changes a result. The 2-minute SPOC files have no AWS copy. If
+every route fails the star is "not measured", never a pass.
