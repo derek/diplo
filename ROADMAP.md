@@ -126,11 +126,11 @@ that a missing value is never a measurement, and it has happened twice, so it is
 
 ### 0.8: correct exposure times for the 2019-20 northern sky (new, 3 Dec 2026)
 
-Switches on the corrected TESS full-frame exposure times shipped (off) in the diplo #62 patch: 30 minutes for
-sectors 1-26, 10 minutes for 27-55, 200 seconds after. Until now sectors 14-26 were treated as 10 minutes, which
-skews the transit fit (star-density and shape tests) and TRICERATOPS for northern stars. A new deep_tests file
-(after v10) lists `ffi_exposure_seconds`, with new config versions; deep scorecard with nothing worse. Derek, 3 Dec
-2026: its own release, right after 0.7.
+DIPLO now uses the real exposure times of TESS's full-frame images: 30 minutes for sectors 1-26, 10 minutes for
+sectors 27-55 and 200 seconds after. Before, sectors 14-26 (the 2019-20 northern sky) were treated as 10 minutes,
+which skewed the transit fit (the star-density and shape tests) and the exposure time given to TRICERATOPS for
+northern stars. The change is in a new cutoff file, `deep_tests_v11`, used by `quick@6` and `full@6`; older configs
+keep the old times, so older results reproduce exactly. Derek, 3 Dec 2026: its own release, right after 0.7.
 
 **Built (3-4 Dec 2026):** `deep_tests_v11` carries the table (30 min up to sector 26, 10 min up to 55, 200 s after)
 and is named by `quick@6` / `full@6` (`quick@5` / `full@5` are 0.7 and keep the old times, so older results reproduce
