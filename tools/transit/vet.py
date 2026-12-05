@@ -179,13 +179,36 @@ def measure(L, star, peak, prepped=None, invert=False, base=None, mirror=None, m
     o.update(stats(t2, f2, sd, P, t0, D))
     o['rotP'], o['rotPow'] = rotation(L, mask=(P, t0, D))
     if mirror is None and os.environ.get('DIPLO_MIRROR') == '1':   # set by gates.load for a cutoff file with G1_mirror
-        try:
-            mirror = periodic.prep(L, invert=not invert, star=star)
-        except _data.Unavailable:
-            mirror = None                                         # no mirror_sde: G1_mirror says not measured
+        mirror = _mirror_of(L, invert, star)
     if mirror is not None:
         o['mirror_sde'] = mirror_sde(mirror, star, peak, exclude=mirror_exclude(mirror, star, t0, D), **(mirror_kw or {}))
     return o
+
+
+_LAST_MIRROR = []      # [(L, invert, star, prep output)]: the last light curve's other-way-up copy
+
+
+def _same(a, b):
+    if a is b:
+        return True
+    try:
+        return bool(a == b)
+    except Exception:                   # e.g. a value that is an array: treat as different, make a fresh copy
+        return False
+
+
+def _mirror_of(L, invert, star):
+    """periodic.prep() of L the other way up, or None when it can't be made (G1_mirror then says not measured).
+    Every signal of one star asks for the same copy, so the last one is kept (DIPLO 0.7.2; same result: prep() is a
+    pure function of the light curve and star, and nothing changes its output in place)."""
+    if _LAST_MIRROR and _LAST_MIRROR[0][0] is L and _LAST_MIRROR[0][1] == bool(invert) and _same(_LAST_MIRROR[0][2], star):
+        return _LAST_MIRROR[0][3]
+    try:
+        m = periodic.prep(L, invert=not invert, star=star)
+    except _data.Unavailable:
+        m = None
+    _LAST_MIRROR[:] = [(L, bool(invert), star, m)]
+    return m
 
 
 def mirror_exclude(mirror, star, t0, D):

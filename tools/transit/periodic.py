@@ -428,7 +428,23 @@ def _bls_ex(t, y, P, KD, DB0, tref, tex, hw):
 
 
 def grid(baseline, D0, pmin, pmax, os_=1.5):
-    """Trial periods: step so the phase drifts by < 1/os of a duration over the baseline."""
+    """Trial periods: step so the phase drifts by < 1/os of a duration over the baseline.
+    The same arguments always give the same periods, so the last few grids are kept and a copy is handed out
+    (DIPLO 0.7.2: the mirror test asked for the same grid once per signal, and a long grid takes ~0.4 s to build)."""
+    key = (float(baseline), float(D0), float(pmin), float(pmax), float(os_))
+    P = _GRIDS.get(key)
+    if P is None:
+        P = _grid(*key)
+        if len(_GRIDS) >= 16:
+            _GRIDS.pop(next(iter(_GRIDS)))
+        _GRIDS[key] = P
+    return P.copy()
+
+
+_GRIDS = {}
+
+
+def _grid(baseline, D0, pmin, pmax, os_):
     P = [pmin]
     while P[-1] < pmax:
         D = D0 * (P[-1] / 10) ** (1 / 3) * 0.5
