@@ -281,8 +281,9 @@ def test_stars_are_shared_fairly_and_completely():
     shares = [tw.shard_jobs(js, i, 4) for i in range(4)]
     ids = [tw._job_id(j) for s in shares for j in s]
     assert sorted(ids) == sorted(tw._job_id(j) for j in js)          # every star exactly once
-    loads = [sum(tw.JOB_WEIGHT[j['kind']] for j in s) for s in shares]
-    assert max(loads) - min(loads) <= tw.JOB_WEIGHT['planet'] // 2     # no machine gets a much bigger share
+    w = dict(zip([tw._job_id(j) for j in js], tw.job_weights(js)))
+    loads = [sum(w[tw._job_id(j)] for j in s) for s in shares]
+    assert max(loads) / (sum(loads) / 4) < 1.1                           # no machine gets a much bigger share
     assert shares == [tw.shard_jobs(js, i, 4) for i in range(4)]       # the same answer every time
 
 
@@ -345,3 +346,17 @@ def test_known_gaps_names_the_unmeasured_checks():
     r = dict(stars=[dict(tic=1, expect='within', measured=True, within=False, why='17 tests within their cutoffs, 1 not measured (Dip is on this star)'),
                     dict(tic=2, expect='within', measured=True, within=True, why='18 tests within their cutoffs')])
     assert tw.known_gaps(r) == ['TIC 1 (1 not measured (Dip is on this star))']
+
+
+def test_stars_are_shared_by_measured_seconds_so_machines_finish_together():
+    """5 Dec 2026: sharing by a guess per kind left Trackway machines 1h46 to 3h10 apart."""
+    bench = tw._load_set(tw.DEFAULT_SET)
+    js = tw.jobs(bench)
+    measured = tw._measured_seconds()
+    assert measured, 'benchmarks/job_seconds_v2.json is missing'
+    w = dict(zip([tw._job_id(j) for j in js], tw.job_weights(js)))
+    for n in (4, 8):
+        loads = [sum(w[tw._job_id(j)] for j in tw.shard_jobs(js, i, n)) for i in range(n)]
+        assert max(loads) / (sum(loads) / n) < 1.1                       # slowest machine within 10% of the average
+        assert sorted(tw._job_id(j) for i in range(n) for j in tw.shard_jobs(js, i, n)) == sorted(w)   # every star once
+    assert tw.job_weights([dict(kind='fake', tic=1, period=1, depth=1)], {}) == [1]   # nothing measured: the old guess
