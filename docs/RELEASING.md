@@ -43,7 +43,7 @@ the exact commit that was checked (squash merge, as release-please needs).
    whether any result moved (the deep scorecard comment on the release pull request, or on the change's own pull
    request), every change since the previous official release with pull request links, speed (the Trackway
    comment), what is next, and the release candidates. A missing piece is stated, never skipped. Candidates keep
-   release-please's short notes. Older thin notes: `python3 scripts/release_notes.py --backfill --apply`. Keep a
+   release-please's short notes. Older thin notes: run the "release notes" workflow (or `scripts/release_notes.py --backfill --apply` with a token that may edit releases). Keep a
    version's ROADMAP.md section written in plain words before its release: it is the summary. The Astrobot release
    post reads these notes.
 6. Within a day, Transit Trials' own bot opens the **pin bump** (`.github/workflows/diplo-pin-bump.yml` there). It
