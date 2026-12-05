@@ -6,6 +6,13 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.0-rc4](https://github.com/derek/diplo/compare/v0.7.0-rc3...v0.7.0-rc4) (2026-12-05)
+
+
+### New
+
+* fall back to the public AWS copy of TESS light curves when the archive and MAST mirror fail ([#82](https://github.com/derek/diplo/issues/82)) ([b6f5dc9](https://github.com/derek/diplo/commit/b6f5dc915f8a2da3fb0f49839d4bf1513fefc59e))
+
 ## [0.7.0-rc3](https://github.com/derek/diplo/compare/v0.7.0-rc2...v0.7.0-rc3) (2026-12-05)
 
 
