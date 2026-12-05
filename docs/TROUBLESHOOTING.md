@@ -174,3 +174,22 @@ DIPLO now tries three routes for the TESS-SPOC full-frame and QLP light curves: 
 API, then the public AWS Open Data copy (no account needed). They are the same files (57 of 57 tested were
 byte-identical), so which route answered never changes a result. The 2-minute SPOC files have no AWS copy. If
 every route fails the star is "not measured", never a pass.
+
+### TRICERATOPS uses every core, or runs out of memory
+Since 0.7.1 DIPLO runs TRICERATOPS's repeated runs side by side, one per core (about 30% faster on 4 cores; each
+run is an independent random draw, so this changes no result). Each run needs about 0.5 GB. To use fewer cores, set
+`DIPLO_TRICERATOPS_WORKERS` (for example `1` for one run at a time); `NUMBA_NUM_THREADS` is also respected. If you
+score several stars at once, set it so the total stays within your cores.
+
+### TRICERATOPS's star setup is saved; how do I refresh it?
+Since 0.7.1 the tool's look-ups for a star (nearby stars from MAST, TESScut images, the Gaia field-star list) are
+saved once in the cache under `triceratops/setup/` and replayed, which saves 1 to 5 minutes per star and lets it run
+offline. A setup where a look-up failed is never saved. Delete the file to fetch it again, or set
+`DIPLO_TRICERATOPS_SETUP_CACHE=0` to always fetch.
+
+### Can TRICERATOPS use more than one machine?
+Yes, on GitHub Actions (optional, off by default): set `DIPLO_TRICERATOPS_FANOUT=github`,
+`DIPLO_TRICERATOPS_HELPERS` (how many helper machines, default 4) and `GH_TOKEN` (a token that may start workflows in
+the repository named by `GITHUB_REPOSITORY`, which needs `triceratops-helpers.yml`). Helpers that fail, are slow (over
+`DIPLO_TRICERATOPS_HELPER_WAIT_MIN`, default 30) or set the star up differently are ignored and their runs done
+locally.

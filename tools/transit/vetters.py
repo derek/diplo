@@ -89,6 +89,60 @@ TRICERATOPS_DEGRADED = ('TRILEGAL unavailable', 'No field-star population', 'Cou
                         'returned no field stars', 'could not be characterized', 'raised exception. Ignoring')
 
 
+class _RunSaver:
+    """Saves each finished TRICERATOPS run to a file the moment it ends, and hands back the runs a lost machine had
+    already finished (5 Dec 2026: on GitHub's runners every long TRICERATOPS job was lost, and all 20 runs with it).
+    Off unless a folder is given (env DIPLO_TRICERATOPS_CHECKPOINT), so nothing changes by default. The file is named
+    and checked by a fingerprint of everything that decides a run (star, period, depth, the light curve, the cadence,
+    the neighbours dropped), so a saved run is only ever reused for the very same question. Every run is an
+    independent random draw, so judging 7 saved plus 13 new runs is the same as judging 20 new runs. Only the main
+    process writes: results are handed over here as they arrive from the process pool (run_many's on_done)."""
+
+    def __init__(self, folder, key):
+        import hashlib, json
+        self.path = None
+        self.judged, self.raw = [], []
+        if not folder:
+            return
+        os.makedirs(folder, exist_ok=True)
+        self._key = json.loads(json.dumps(key, sort_keys=True, default=str))
+        self.path = os.path.join(folder, 'tri_' + hashlib.sha256(json.dumps(self._key, sort_keys=True).encode()).hexdigest()[:20] + '.json')
+        try:
+            with open(self.path) as fh:
+                d = json.load(fh)
+            if d.get('key') == self._key:
+                self.judged = [self._unpack(r) for r in d['judged']]
+                self.raw = [self._unpack(r) for r in d['raw']]
+        except (OSError, ValueError, KeyError, TypeError):
+            self.judged, self.raw = [], []            # no file, or a damaged one: start again, never trust half a file
+
+    @staticmethod
+    def _pack(r):
+        return [float(r[0]), float(r[1]), [float(x) for x in r[2]], r[3], r[4]]
+
+    @staticmethod
+    def _unpack(r):
+        return (float(r[0]), float(r[1]), np.asarray(r[2], float), r[3], r[4])
+
+    def _write(self):
+        if not self.path:
+            return
+        import json
+        tmp = self.path + '.tmp'
+        with open(tmp, 'w') as fh:
+            json.dump(dict(key=self._key, judged=[self._pack(r) for r in self.judged],
+                           raw=[self._pack(r) for r in self.raw]), fh, default=lambda o: o.tolist() if hasattr(o, 'tolist') else str(o))
+        os.replace(tmp, self.path)                    # a machine lost mid-write leaves the last good file
+
+    def add_judged(self, r):
+        self.judged.append(r)
+        self._write()
+
+    def set_all(self, judged, raw):
+        self.judged, self.raw = list(judged), list(raw)
+        self._write()
+
+
 def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, ra=None, dec=None, validate_below=0.015,
                 n_runs=1, nfpp_below=None, exptime=None, nsamples=None, parallel=False, inputs=None, pixel_exclusion=None,
                 guard=None):
@@ -115,6 +169,13 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
                sectors=[int(x) for x in sectors], n_runs=int(n_runs), parallel=bool(parallel),
                exptime_days=None if exptime is None else float(exptime), nsamples=nsamples, **(inputs or {}))
     log = io.StringIO()
+    import hashlib
+    saver = _RunSaver(os.environ.get('DIPLO_TRICERATOPS_CHECKPOINT'), dict(
+        tic=int(tic), sectors=[int(x) for x in sectors], P=float(P), depth=float(depth), flux_err=float(flux_err),
+        exptime=None if exptime is None else float(exptime), nsamples=nsamples, validate=[validate_below, nfpp_below],
+        lc=hashlib.sha256(np.asarray(phase, float).tobytes() + np.asarray(flux, float).tobytes()).hexdigest(),
+        px=None if pixel_exclusion is None else hashlib.sha256(repr(sorted((k, repr(v)) for k, v in pixel_exclusion.items())).encode()).hexdigest(),
+        apertures=None if apertures is None else hashlib.sha256(repr([np.asarray(x).tolist() for x in apertures]).encode()).hexdigest()))
     try:
         if int(n_runs) < 1:
             raise ValueError('n_runs must be at least 1')
@@ -126,11 +187,10 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
             kw['exptime'] = float(exptime)
         if nsamples is not None:
             kw['nsamples'] = int(nsamples)
-        runs = []
         from .progress import note
         with contextlib.redirect_stdout(log):
             note('finding nearby stars in Gaia', step='triceratops')
-            T = tr.target(ID=int(tic), sectors=np.array(sectors), search_radius=10)
+            T, rec['setup'] = triceratops_target(tr, int(tic), sectors, search_radius=10)
             if apertures is None:
                 apertures = []
                 for i in range(len(sectors)):
@@ -147,37 +207,283 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
                                  'with every scenario equally likely', extra=dict(inputs=rec, missing_star_inputs=missing))
             note('measuring how much light each nearby star adds', step='triceratops')
             T.calc_depths(tdepth=float(depth), all_ap_pixels=apertures)
-            probs = []
-
-            def calc():
-                T.calc_probs(time=np.asarray(phase), flux_0=np.asarray(flux), flux_err_0=float(flux_err), P_orb=float(P),
-                             parallel=bool(parallel), **kw)
-                probs.append(np.asarray(T.probs['prob'], float).copy())
-                return float(T.FPP), float(T.NFPP)
-            more = {}
+            args = dict(time=np.asarray(phase), flux_0=np.asarray(flux), flux_err_0=float(flux_err), P_orb=float(P),
+                        parallel=bool(parallel), **kw)
+            workers = triceratops_workers()
+            more, drop, raw_n = {}, [], 0
             if pixel_exclusion is not None:
                 px = pixel_exclusion
                 drop, more['pixel_exclusion'] = pixel_drops(T.stars, px.get('pixels'), px.get('host'), px['min_dchi2'],
                                                             px.get('match_arcsec', 2.0), px.get('max_dmag', 0.5))
                 if drop:
-                    raw = [calc() for _ in range(int(px.get('raw_runs', 0)))]
-                    del probs[:]                        # only the judged runs are checked for a placeholder answer
-                    more['pixel_exclusion']['raw_runs'] = raw
-                    T.stars.loc[T.stars['ID'].astype(str).isin(drop), 'tdepth'] = 0.0
-            for k in range(int(n_runs)):
-                so_far = f' (FPP so far {100 * np.mean([r[0] for r in runs]):.2g}%)' if runs else ''
-                note(f'run {k + 1} of {int(n_runs)}{so_far}', done=k / int(n_runs), step='triceratops')
-                runs.append(calc())
+                    raw_n = int(px.get('raw_runs', 0))
+            have_raw = saver.raw if drop and len(saver.raw) >= raw_n else []       # runs a lost machine had finished
+            have = saver.judged[:int(n_runs)]
+            need, need_raw = int(n_runs) - len(have), 0 if have_raw else raw_n
+            if have or have_raw:
+                note(f'{len(have)} judged and {len(have_raw)} other runs were saved by an earlier attempt', step='triceratops')
+            fan = _start_helpers(T, tic, sectors, depth, apertures, drop, need_raw, need, args) if need else None
+            if drop:
+                before = fan.copy_of(T) if fan else None
+                raw = list(have_raw[:raw_n])
+                for r in raw:
+                    print(r[4], end='')
+                raw += run_many(T, args, fan.mine(need_raw) if fan else need_raw, workers, label='run with every neighbour in')
+                T.stars.loc[T.stars['ID'].astype(str).isin(drop), 'tdepth'] = 0.0
+            for r in have:
+                print(r[4], end='')
+            judged = run_many(T, args, fan.mine(need) if fan else need, workers, on_done=saver.add_judged)
+            if fan:
+                got = fan.collect()
+                if drop:
+                    raw = raw[:len(have_raw)] + fan.complete(raw[len(have_raw):], got.get('raw', []), need_raw, lambda k: run_many(before, args, k, workers))
+                judged = fan.complete(judged, got.get('judged', []), need, lambda k: run_many(T, args, k, workers))
+                rec['helpers'] = fan.record()
+            judged = have + judged
+            saver.set_all(judged, raw if drop else [])
+            if drop:
+                more['pixel_exclusion']['raw_runs'] = [r[:2] for r in raw]
+            runs = [r[:2] for r in judged]
+            probs = [r[2] for r in judged]     # only the judged runs are checked for a placeholder answer
+            rec['workers'] = workers
         if more.get('pixel_exclusion', {}).get('dropped'):
             lab += '; neighbours the pixel test excluded are left out'
-        return _triceratops_result(runs, log.getvalue(), validate_below, nfpp_below, lab, rec,
-                                   T.probs.sort_values('prob', ascending=False).head(5)[['ID', 'scenario', 'prob']].values.tolist(),
+        return _triceratops_result(runs, log.getvalue(), validate_below, nfpp_below, lab, rec, judged[-1][3],
                                    more=more, guard=guard, probs=probs)
     except Exception as ex:
         from .outcome import outage_in
         bad = outage_in(log.getvalue())     # e.g. ESA's Gaia archive answering "Archive down for maintenance"
         why = f'not measured: an archive the tool needs was down ("{bad}"); ' if bad else ''
         return Check('fpp.triceratops', UNMEASURED, None, lab, (why + f'{type(ex).__name__}: {ex}')[:300], extra=dict(inputs=rec))
+
+
+# ---- Speed (DIPLO 0.7.1; ROADMAP "Speed work", batch 2). Neither changes a result: --------------------------------
+# * The tool's star setup (TIC neighbours from MAST, TESScut images, the Gaia field-star list) is saved once per star
+#   in the shared cache and replayed, so a re-score skips 1 to 5 minutes of look-ups and release checks can run with
+#   the network off (it was the last thing they fetched live: diplo #70).
+# * The runs (20 judged + 5 with every neighbour in) are independent random draws, so they run side by side in
+#   separate processes, each on one core. One run already used every core for its slowest part, but about a quarter
+#   of a run is single-core; on 4 cores, 4 runs took 301 s instead of 423 s (Ember-sized light curve, 5 Dec 2026).
+
+_SETUP_FAIL = TRICERATOPS_DEGRADED + ('Gaia DR3 query failed',)
+
+
+def _setup_path(tic, sectors, search_radius):
+    import triceratops as _t
+    from importlib.metadata import version
+    ver = getattr(_t, '__version__', None) or version('triceratops')
+    s = '-'.join(str(int(x)) for x in sectors)
+    return _data.lc._p('triceratops', 'setup', f'{int(tic)}_s{s}_r{int(search_radius)}_tri{ver}.pkl')
+
+
+def triceratops_target(tr, tic, sectors, search_radius=10):
+    """The tool's target object for this star and these sectors, from the saved copy when there is one: (target,
+    where it came from). A fresh setup is saved only when it is complete (its field-star list was found and the log
+    shows no lost star list), so a failed look-up is never replayed. DIPLO_TRICERATOPS_SETUP_CACHE=0 turns it off."""
+    import pickle, sys
+    use = os.environ.get('DIPLO_TRICERATOPS_SETUP_CACHE', '1') != '0'
+    path = None
+    if use:
+        try:
+            path = _setup_path(tic, sectors, search_radius)
+            if os.path.exists(path):
+                with open(path, 'rb') as f:
+                    saved = pickle.load(f)
+                T = saved['target']
+                if saved.get('background') is not None:     # the tool reads its field-star list from a file
+                    import tempfile
+                    d = tempfile.mkdtemp(prefix='diplo-triceratops-')
+                    T.trilegal_fname = os.path.join(d, f'{int(tic)}_gaia_background.csv')
+                    with open(T.trilegal_fname, 'wb') as f:
+                        f.write(saved['background'])
+                print(saved.get('log', ''), end='')     # what the setup printed, so the captured log is the same
+                return T, 'saved copy'
+        except Exception as ex:                     # unreadable or from another pandas: set up afresh
+            print(f'TRICERATOPS saved setup not used ({type(ex).__name__}: {ex})', file=sys.stderr)
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            T = tr.target(ID=int(tic), sectors=np.array(sectors), search_radius=search_radius)
+    finally:
+        print(out.getvalue(), end='')               # into the caller's captured log, as before (outages included)
+    if path is not None:
+        from .outcome import outage_in
+        bg = getattr(T, 'trilegal_fname', None)
+        if isinstance(bg, str) and os.path.exists(bg) and not outage_in(out.getvalue(), extra=_SETUP_FAIL):
+            try:
+                with open(bg, 'rb') as f:
+                    blob = pickle.dumps(dict(target=T, background=f.read(), log=out.getvalue(), saved_utc=_data.lc._now()))
+                _data.lc._atomic_write(path, blob)
+            except Exception as ex:
+                print(f'TRICERATOPS setup not saved ({type(ex).__name__}: {ex})', file=sys.stderr)
+    return T, 'archives'
+
+
+def triceratops_workers():
+    """How many runs go side by side: DIPLO_TRICERATOPS_WORKERS if set, else the cores this job may use
+    (NUMBA_NUM_THREADS when the caller limited it, else every core)."""
+    for k in ('DIPLO_TRICERATOPS_WORKERS', 'NUMBA_NUM_THREADS'):
+        v = os.environ.get(k)
+        if v:
+            return max(1, int(v))
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except AttributeError:
+        return max(1, os.cpu_count() or 1)
+
+
+def _one_run(T, args):
+    """One calc_probs on target T: (FPP, NFPP, scenario probabilities, top five rows, printed log)."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        T.calc_probs(**args)
+    top = T.probs.sort_values('prob', ascending=False).head(5)[['ID', 'scenario', 'prob']].values.tolist()
+    return float(T.FPP), float(T.NFPP), np.asarray(T.probs['prob'], float).copy(), top, out.getvalue()
+
+
+def _child_run(blob, args):
+    import pickle
+    with contextlib.redirect_stdout(io.StringIO()):
+        _patch_triceratops()
+    return _one_run(pickle.loads(blob), args)
+
+
+def _can_start_processes():
+    """False inside a run process (no pools inside pools) and in a script whose top level is being re-run by a
+    starting process (Python's 'spawn' start re-imports the main script; without an `if __name__ == '__main__':`
+    guard it would start TRICERATOPS again). Then the runs simply go one after another."""
+    import multiprocessing as mp
+    if mp.current_process().name != 'MainProcess':
+        return False
+    try:
+        from multiprocessing import spawn
+        return not getattr(spawn, '_inheriting', False) and not getattr(mp.current_process(), '_inheriting', False)
+    except Exception:
+        return True
+
+
+def run_many(T, args, n, workers, label='run', on_done=None):
+    """n independent calc_probs runs on target T, in order: [(FPP, NFPP, probs, top, log)]. Each log is printed
+    into the caller's captured log in run order, exactly as when the runs went one after another.
+    on_done: called in this process with each run's result the moment it arrives (not in run order when side by side),
+    so a caller can save it; the returned list is the same with or without it."""
+    from .progress import note
+    n = int(n)
+    if n <= 0:
+        return []
+    workers = min(int(workers), n)
+    if workers > 1 and not _can_start_processes():
+        workers = 1
+    if workers <= 1:
+        out = []
+        for k in range(n):
+            so_far = f' (FPP so far {100 * np.mean([r[0] for r in out]):.2g}%)' if out else ''
+            note(f'{label} {k + 1} of {n}{so_far}', done=k / n, step='triceratops')
+            out.append(_one_run(T, args))
+            if on_done:
+                on_done(out[-1])
+            print(out[-1][4], end='')
+        return out
+    import pickle, multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    from concurrent.futures.process import BrokenProcessPool
+    try:
+        blob = pickle.dumps(T)
+    except Exception:                               # a target that cannot be copied: one after another, as before
+        return run_many(T, args, n, 1, label, on_done)
+    before = os.environ.get('NUMBA_NUM_THREADS')
+    os.environ['NUMBA_NUM_THREADS'] = '1'           # one core per run; the children read it when they start
+    try:
+        ctx = mp.get_context(os.environ.get('DIPLO_MP_START', 'spawn'))
+        note(f'{n} {label}s, {workers} side by side', done=0, step='triceratops')
+        got = {}
+        try:
+            with ProcessPoolExecutor(workers, mp_context=ctx) as ex:
+                futs = {ex.submit(_child_run, blob, args): k for k in range(n)}
+                for fut in as_completed(futs):
+                    got[futs[fut]] = fut.result()
+                    if on_done:
+                        on_done(got[futs[fut]])
+                    note(f'{len(got)} of {n} {label}s done', done=len(got) / n, step='triceratops')
+        except BrokenProcessPool:                   # a run process could not start or was killed (memory):
+            got = None                              # the runs go one after another instead
+    finally:
+        if before is None:
+            os.environ.pop('NUMBA_NUM_THREADS', None)
+        else:
+            os.environ['NUMBA_NUM_THREADS'] = before
+    if got is None:
+        return run_many(T, args, n, 1, label, on_done)
+    out = [got[k] for k in range(n)]
+    for r in out:
+        print(r[4], end='')
+    return out
+
+
+class _Helpers:
+    """One score's runs shared with helper machines (fanout.py); every run they do not deliver is run here."""
+
+    def __init__(self, remote, helpers, sp, handle):
+        self.remote, self.helpers, self.sp, self.handle = remote, helpers, sp, handle
+        self.delivered, self.answers = {}, 0
+
+    def mine(self, n):
+        from . import fanout
+        return fanout.shares(n, self.helpers + 1)[self.helpers]
+
+    @staticmethod
+    def copy_of(T):
+        import pickle
+        return pickle.loads(pickle.dumps(T))
+
+    def collect(self):
+        import time
+        from . import fanout
+        wait = 60 * float(os.environ.get('DIPLO_TRICERATOPS_HELPER_WAIT_MIN', '30'))
+        answers = self.remote.collect(self.handle, self.handle['started'] + wait)
+        if not answers:
+            self.remote.cancel(self.handle)
+        got = {}
+        for a in answers:
+            use = fanout.usable(a, self.sp)
+            self.answers += bool(use)
+            for lab, runs in use.items():
+                got.setdefault(lab, []).extend(runs)
+        return got
+
+    def complete(self, local, remote, n, run_here):
+        """The local runs, then the helpers' (at most what was asked), then any still missing run here."""
+        out = list(local) + list(remote)[:max(0, n - len(local))]
+        self.delivered[len(self.delivered)] = len(out) - len(local)
+        for r in out[len(local):]:          # the helpers' printed logs join the captured log, in run order
+            print(r[4], end='')
+        if len(out) < n:
+            out += run_here(n - len(out))   # (run_many prints its own)
+        return out
+
+    def record(self):
+        return dict(service=type(self.remote).__name__.lower(), helpers=self.helpers, answered=self.answers,
+                    runs_from_helpers=sum(self.delivered.values()), run=self.handle.get('run'))
+
+
+def _start_helpers(T, tic, sectors, depth, apertures, drop, raw_n, n_runs, args):
+    """Hand part of the runs to helper machines when DIPLO_TRICERATOPS_FANOUT names a service; else None."""
+    import sys
+    from . import fanout
+    remote, helpers = fanout.backend()
+    if remote is None or raw_n + n_runs < 2:
+        return None
+    try:
+        after = _Helpers.copy_of(T)
+        if drop:
+            after.stars.loc[after.stars['ID'].astype(str).isin(drop), 'tdepth'] = 0.0
+        phases = ([('raw', raw_n, [], fanout.fingerprint(T))] if raw_n else []) + \
+                 [('judged', n_runs, list(drop), fanout.fingerprint(after))]
+        sp = fanout.spec(tic, sectors, 10, depth, apertures, phases, args)
+        return _Helpers(remote, helpers, sp, remote.start(fanout.pack(sp), helpers))
+    except Exception as ex:                         # no helpers: every run here, as before
+        print(f'TRICERATOPS helpers not started ({type(ex).__name__}: {ex})', file=sys.stderr)
+        return None
 
 
 def missing_star_inputs(stars, need):

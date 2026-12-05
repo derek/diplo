@@ -1,0 +1,70 @@
+# TRICERATOPS helper machines (DIPLO 0.7.1 speed work; tools/transit/fanout.py, docs/FAST_TRICERATOPS.md).
+# Started through the API by a check whose TRICERATOPS step has DIPLO_TRICERATOPS_FANOUT=github (the Ember check in
+# tests.yml). Each helper sets the star up itself, does its share of the runs and prints the answers in its log, where
+# the starting check reads them. The starting check throws away any answer set up differently from its own, and runs
+# every run a helper did not deliver itself, so a failure here can only cost time, never change a result.
+name: triceratops helpers
+run-name: TRICERATOPS helpers ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: what to run (packed by fanout.pack)
+        required: true
+        type: string
+      helpers:
+        description: how many helper machines
+        required: true
+        type: string
+      tag:
+        description: names this run so the starting check finds it
+        required: true
+        type: string
+      sha:
+        description: the commit to run (the starting check's)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.m.outputs.list }}
+    steps:
+      - id: m
+        env:
+          N: ${{ inputs.helpers }}
+        run: python3 -c "import os, json; n = max(0, min(8, int(os.environ['N']))); print('list=' + json.dumps(list(range(n))))" >> "$GITHUB_OUTPUT"
+
+  helper:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        i: ${{ fromJSON(needs.plan.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+          python -m pip install "$(ls dist/*.whl)"
+          diplo-setup
+      - name: This helper's share of the runs
+        env:
+          SPEC: ${{ inputs.spec }}
+          I: ${{ matrix.i }}
+          N: ${{ inputs.helpers }}
+        run: python -m transit.fanout "$I" "$N"

@@ -20,7 +20,7 @@ never-get-worse rule, no number may drop.
 | Code, cutoffs or dependencies (`tools/`, `calibration/`, `pyproject.toml`) | the above, then the **deep scorecard** with nothing worse (about 1 hour, split over 8 parallel runners since 3 Dec 2026; the bot starts it once the tests pass) | merges |
 | **Science change**: a new cutoff file in `calibration/` or a change to a shipped config (`tools/transit/configs/`) | the above, **Claude Fable's review** with no blocking concern ([FABLE_REVIEW.md](FABLE_REVIEW.md); status "fable review", run beside the scorecard), and no other science change merged since the last official release (status "one science change per release") | merges; a second one waits for the next release |
 | Release candidate (`release x.y.z-rcN`) | the "release checks" (installs, test suite, the ruled-out real star) and the latest nightly run on main not failed | merges, tags, publishes to PyPI |
-| Official release (`release x.y.z`, below 1.0) | a release candidate of it on PyPI, the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), Trackway, and the deep scorecard on the release commit; all of these start together, as soon as the release pull request exists | merges, tags, publishes to PyPI |
+| Official release (`release x.y.z`, below 1.0) | a release candidate of it (tagged; the upload need not be finished), the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), Trackway, and the deep scorecard on the release commit; all of these start together, as soon as the release pull request exists | merges, tags, publishes to PyPI |
 | 1.0 and later, a pull request from a fork, any draft, anything labelled `hold` | a person | waits |
 
 Not measured is never a pass. A check that is missing or still running, or a scorecard that an archive outage left
@@ -36,11 +36,13 @@ the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats ar
 2. If that version has had no release candidate yet, the bot pushes the "start the release candidates" commit
    (`Release-As: x.y.z-rc1`). This is the commit a person used to open by hand (#38, #47).
 3. The candidate's checks pass, so it merges and goes to PyPI. Further fixes become rc2, rc3 and so on.
-4. The candidate becomes official once it is on PyPI and nothing new is waiting. The bot then pushes the "official
+4. The candidate becomes official once nothing new is waiting. It does not wait for the upload to PyPI to finish (Derek, 5 Dec 2026). The bot then pushes the "official
    release" commit (`Release-As: x.y.z`, as in #48). Since 5 Dec 2026 it does not wait for a nightly run (Derek: "Let's
    absolutely get rid of" the overnight wait, "the science is being held back"): the official release pull request
-   runs every check itself. The publish workflow wakes the bot the moment a candidate reaches PyPI, so this step
-   follows within a minute or two.
+   runs every check itself. The publish workflow (which re-runs the install tests before uploading) runs beside the
+   next step: the bot assumes it will pass. If it fails, nothing is uploaded, an issue is opened, and the bot starts
+   no further release until a person has looked. The freeze below lifts when the official version is tagged, not when
+   it is uploaded.
 5. The official release pull request runs everything, including the deep scorecard. The release checks, Trackway and
    the deep scorecard run side by side (they used to run one after the other, so a release waited for the sum of
    their times, not the longest). That scorecard run is the
@@ -57,14 +59,46 @@ the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats ar
    uses that same scorecard record and does not run a second 3-hour scorecard. It merges like any other Transit
    Trials pull request.
 
+## Speed: a scorecard is not run again for the same science
+
+A deep scorecard takes about an hour in 16 parallel slices, and used to start again from zero on every push to a pull
+request (the release pull request is rebuilt each time main moves; 0.7.1 lost 3 hours that way on 5 Dec 2026). Now the
+first job of `scorecard.yml` ("reuse") takes a **science fingerprint** of the commit (`scripts/science_fingerprint.py`):
+a hash of everything that can move a number, and the bot never has to know which stars a change touches.
+
+- In the fingerprint: every file in `tools/`, `calibration/`, `tests/data/single_dip/`, `pyproject.toml`; and from
+  Transit Trials the scorecard itself, its baseline, its star lists and its pinned packages (not the diplo pin).
+  Left out: the version number line, the changelog, docs, workflows, scripts, other tests.
+- Same fingerprint as an earlier scorecard that **passed**: its record is copied to this commit (status and pull
+  request comment say "reused" and from which commit; the `deep-scorecard` record is saved again for the pin bump).
+  About 2 minutes.
+- Same fingerprint as a scorecard still **running**: the new run waits for it (up to 5.5 hours) and takes its result.
+  A newer push no longer cancels the older run; it cancels runs only for commits that no open pull request has as its
+  head any more, and only when it is not waiting for one of them.
+- Anything else, anything that cannot be read, or an earlier run that failed, was cancelled, could not be measured or
+  whose record expired: the whole scorecard runs. Nothing is mapped to single stars: when in doubt, everything runs.
+- The fingerprint is written in the status text as `[fp ...]` and in `meta.json` (`science_fingerprint`; `reused_from`
+  when reused).
+
+## The merge freeze
+
+From the moment the bot starts a release's candidates until the official version is tagged, **other pull requests
+wait** (Derek, 5 Dec 2026: "yes"). Before this, every merge rebuilt the release pull request and restarted its checks
+(0.7 reached rc4 that way). A waiting pull request still gets its tests and deep scorecard, so it merges the moment
+the release is out (the release wakes the bot). The status reads `frozen: ...`. Ways through:
+
+- A pull request that fixes the release itself carries the label `release-fix` and merges normally.
+- A draft or `hold` on the release pull request (a person has taken over) lifts the freeze, so a stuck release cannot
+  lock the repository.
+- The repository variable `RELEASE_FREEZE` set to `off` lifts it for everyone.
+
 ## Release threads
 
-The project keeps **at least two release threads open** at all times, one for each of the next releases on the
-[roadmap](../ROADMAP.md), named "Diplo 0.X" (Derek, 3 Dec 2026: "We should always have two release threads
-running", "at least two. Might need some patch releases"). When a release ships, the project's coordinator opens a
-thread for the next roadmap release that has none, so the next change is always being built. Patch releases may add
-more. The release rules still apply to each: one science change per minor release, and a release built on an
-unreleased one waits for it (for example 0.7 waits for 0.6).
+Every DIPLO release gets its **own thread**: each release candidate, each official release and each patch (for
+example "Diplo 0.7.1-rc1", then "Diplo 0.7.1"). Derek, 5 Dec 2026, replacing the 3 Dec rule of keeping at least two
+threads open. When a release ships, the project's coordinator opens the thread for the next one in the same turn, so
+the next change is always being built. The release rules still apply to each: one science change per minor release,
+and a release built on an unreleased one waits for it (for example 0.7 waits for 0.6).
 
 ## Stopping it
 

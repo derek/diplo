@@ -50,6 +50,11 @@ jobs:
             # Trackway, the release benchmark (docs/TRACKWAY.md): its "trackway" status gates the release (release bot)
             gh workflow run trackway.yml --repo "${{ github.repository }}" --ref "$b" || echo "Trackway could not start: the release bot starts it before merging"
           done
+      - name: Wake the release bot (a release just merged, so pull requests queued behind it can go)
+        if: ${{ steps.rp.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main || true
       - name: Write the full notes of an official release (scripts/release_notes.py)
         # release-please's own text for an official version is nearly empty ("release 0.6.0"); replace it with the
         # whole story since the previous official release. A failure here never holds the upload below.

@@ -1,0 +1,10 @@
+host,noise,timing,duration,extra_stack,extra_single,null_false_alarms,null_checked,null_not_measured
+neptune,quiet,4.481,4.388,3.303,4.627,14,1000,0
+neptune,typical,6.79,6.58,3.491,4.283,25,1000,0
+neptune,noisy,22.49,9.867,3.66,4.86,14,1000,0
+saturn,quiet,4.533,4.5,4.799,4.875,17,1000,0
+saturn,typical,4.953,5.163,4.722,4.803,8,1000,0
+saturn,noisy,4.755,5.152,4.591,5.353,11,1000,0
+jupiter,quiet,4.291,5.674,6.386,5.129,21,1000,0
+jupiter,typical,5.882,4.092,5.539,5.413,13,1000,0
+jupiter,noisy,5.16,5.516,5.658,5.777,10,1000,0

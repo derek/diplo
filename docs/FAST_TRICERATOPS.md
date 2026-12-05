@@ -6,7 +6,18 @@ the science, and moved to a graphics card (GPU) later as a science change. The a
 it can run on every candidate that survives the quick checks instead of only a few at the end. The quick checks
 stay: they catch things TRICERATOPS does not look at.
 
-Update 4 Dec 2026: step A is now speed batch 2 in [ROADMAP.md](../ROADMAP.md#speed-work-new-4-dec-2026), and runs side by side on GitHub Actions instead of Modal (Modal never worked). Nothing here is built yet.
+Update 4 Dec 2026: step A is now speed batch 2 in [ROADMAP.md](../ROADMAP.md#speed-work-new-4-dec-2026), and runs side by side on GitHub Actions instead of Modal (Modal never worked). Built so far (DIPLO 0.7.1, 5 Dec 2026): the runs side by side **on one machine** (one process per core; 4 runs on 4
+cores took 301 s instead of 423 s on an Ember-sized light curve, about 1.4 times faster, because a quarter of each
+run used only one core) and the **star setup saved** in the cache (setup took 190 s live; replayed in under a
+second, and offline). Also built: **runs spread over helper machines** (`tools/transit/fanout.py`, workflow
+`triceratops-helpers.yml`). With `DIPLO_TRICERATOPS_FANOUT=github` and `DIPLO_TRICERATOPS_HELPERS=4`, the
+TRICERATOPS step starts 4 helper machines on GitHub Actions, hands each a share of the runs (star, sectors, dip depth,
+apertures, neighbours left out and the light-curve points: about 14 KB) and does its own share meanwhile. Each helper
+sets the star up itself and reports a fingerprint of the star table and the set of field stars it ran on; answers
+with a different fingerprint are thrown away, and any run not delivered within 30 minutes is run on the main machine,
+so this can cost time but never change a result. Checked on Ember from a fresh machine (live setup): fingerprint
+matched and both runs were used. The Ember release check uses it. Without the setting nothing changes: DIPLO stays
+plain Python that runs anywhere, and GitHub is only one way to get helpers.
 
 ## What TRICERATOPS does, in short
 
