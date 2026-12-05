@@ -106,6 +106,16 @@ we learn how much timings normally vary between GitHub machines. After that, a r
 candidates. Until then it does not hold any release: since 2 Dec 2026, official 0.x releases merge by themselves
 too ([RELEASING.md](RELEASING.md)), so the table is posted on the release pull request for the record.
 
+## Reading the numbers honestly (5 Dec 2026)
+
+- **95% ranges.** Strata shows a 95% range (Wilson) under the newest numbers: with 4 known planets, 4 of 4 is only
+  known to be 51% to 100%. One star changing is inside the range.
+- **Known gaps.** "Planets within 2/4" is not half a score: two checks (GJ 357 b's radius, pi Men c's host check)
+  could not be measured in any version. Strata names them.
+- **Speed noise.** Run the workflow by hand with `noise_check` on: this branch runs twice, taking turns, and the table
+  ends with how far two identical runs differ. A speed change smaller than that is noise, and the speed budget should
+  sit above it before speed is ever allowed to block.
+
 ## When it runs and what it costs
 
 - **Every release pull request:** release-please.yml starts it on the release branch. It compares the

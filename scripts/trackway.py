@@ -487,6 +487,59 @@ def compare(a, b):
                 same_machines=same_machines)
 
 
+def wilson(k, n, z=1.96):
+    """95% range (Wilson interval) for k out of n, as (low, high) fractions. Few trials mean a wide range: 4 of 4 is
+    only known to be 51% to 100%. (Transit Trials rule: quote the range with every fraction from under 200 trials.)"""
+    if not n:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / d
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+
+def known_gaps(r):
+    """Known planets that should pass every test but have a test that could not be measured, in plain words. They
+    look like a score of 2/4 but are checks that have never run in any version."""
+    return [f"TIC {s['tic']} ({s['why'].split(', ', 1)[-1]})" for s in r['stars']
+            if s.get('expect') == 'within' and s.get('measured') and not s.get('within') and 'not measured' in (s.get('why') or '')]
+
+
+def noise(a, b):
+    """Speed noise: the same version run twice in one run, on the same machines, taking turns. How far apart can two
+    identical runs be? That is the floor under any speed budget (a slowdown smaller than this is not a finding)."""
+    sb = {r['id']: r for r in b['stars'] if r.get('measured')}
+    ch = []
+    for r in a['stars']:
+        y = sb.get(r['id'])
+        if r.get('measured') and y:
+            x_ = r['seconds_total'] - sum(r['seconds'].get(k, 0) for k in LOOKUP_STEPS)
+            y_ = y['seconds_total'] - sum(y['seconds'].get(k, 0) for k in LOOKUP_STEPS)
+            if x_ > 0:
+                ch.append(y_ / x_ - 1)
+    if len(ch) < 4:
+        return None
+    ch.sort()
+    q = lambda f: ch[min(len(ch) - 1, int(f * len(ch)))]
+    steps = {k: (b['timing']['steps'].get(k, 0) / v - 1) for k, v in a['timing']['steps'].items()
+             if k not in LOOKUP_STEPS and v >= BUDGET_MIN_SECONDS}
+    return dict(stars=len(ch), median_change=statistics.median(ch), p10=q(0.1), p90=q(0.9),
+                worst_step=max(steps.items(), key=lambda kv: abs(kv[1])) if steps else None,
+                total_change=b['timing']['total_without_lookups'] / a['timing']['total_without_lookups'] - 1)
+
+
+def noise_markdown(n):
+    if not n:
+        return '_Noise check: too few stars measured in both runs._'
+    w = n['worst_step']
+    return ('### Speed noise: the same version run twice\n\n'
+            f"Over {n['stars']} stars the median change star by star was {100 * n['median_change']:+.1f}% (80% of stars "
+            f"within {100 * n['p10']:+.0f}% to {100 * n['p90']:+.0f}%); the whole set changed {100 * n['total_change']:+.1f}%"
+            + (f"; the noisiest step was {w[0]} at {100 * w[1]:+.0f}%." if w else '.')
+            + ' A speed change smaller than this is machine noise, not a finding.')
+
+
 def gate(c):
     """('success' | 'failure', one line): the release gate (Derek, 5 Dec 2026). Only the science numbers block: a
     worse science number, a star not measured, or a changed benchmark. Speed flags are still only reported."""
@@ -610,7 +663,7 @@ def strata_html(paths):
                  unmeasured=len(r['unmeasured']), median=adjusted_timing(r)[0], index=adjusted_timing(r)[2],
                  total=r['timing'].get('total_without_lookups', r['timing'].get('total_without_download')),
                  steps={k: v for k, v in adjusted_timing(r)[1].items() if k not in LOOKUP_STEPS},
-                 machine=r['machine']) for r in rs]
+                 machine=r['machine'], gaps=known_gaps(r)) for r in rs]
     words = {k: w for k, (_, w) in METRICS.items()}
     better = {k: d for k, (d, _) in METRICS.items()}
     changes = {str(k): v for k, v in TRACKWAY_CHANGES.items()}
@@ -656,6 +709,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   finds, and how fast it runs. <a href="https://github.com/derek/diplo/blob/main/docs/TRACKWAY.md">How it works</a>.
   <span id="twv"></span></p>
   <div id="latest"></div>
+  <p class="lead" id="ranges"></p>
   <h2>Science by test: one bar per release, oldest to newest</h2>
   <div class="chart"><canvas id="sci"></canvas></div>
   <h2>Speed by step: one bar per release, oldest to newest (seconds for the whole set, less is better)</h2>
@@ -679,6 +733,7 @@ const TW = ALL.length ? Math.max(...ALL.map(d => d.trackway)) : 0;
 const D = ALL.filter(d => d.trackway === TW), OLD = ALL.filter(d => d.trackway !== TW);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const keys = Object.keys(W);
+const SHORTS = { planets_found: 'planets found', planets_within: 'planets within', false_positives_caught: 'false positives caught', fakes_found: 'fakes found', fakes_within: 'fakes within' };
 const last = D[D.length - 1], prev = D[D.length - 2];
 const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function delta(k, a, b) {
@@ -695,6 +750,14 @@ if (last) {
   const t = prev && prev.median ? Math.round(100 * (last.median - prev.median) / prev.median) : null;
   h += `<div class="card"><div class="n">${Math.round(last.median)} s${t !== null ? `<span class="delta ${t <= 0 ? 'up' : 'down'}">${t > 0 ? '+' : ''}${t}%</span>` : ''}</div><div class="w">median time per star</div></div></div>`;
   document.getElementById('latest').innerHTML = h;
+  // 95% ranges (Wilson): with this few stars a perfect score is still a wide range
+  const wil = (k, n) => { const p = k / n, z = 1.96, d = 1 + z * z / n, m = (p + z * z / (2 * n)) / d,
+    hf = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [Math.max(0, m - hf), Math.min(1, m + hf)]; };
+  const rng = keys.filter(k => last.out_of[k]).map(k => { const [lo, hi] = wil(last.metrics[k], last.out_of[k]);
+    return `${esc(SHORTS[k] || k)} ${last.metrics[k]}/${last.out_of[k]}: ${Math.round(100 * lo)}% to ${Math.round(100 * hi)}%`; });
+  document.getElementById('ranges').innerHTML = '<b>How sure is a score this small?</b> 95% ranges for the true rate: ' + rng.join('; ') +
+    '. A change of one star is inside these ranges.' + (last.gaps && last.gaps.length ? '<br><b>Known gaps:</b> a "planets within 2/4" is not a score of half: ' +
+    last.gaps.map(esc).join('; ') + ' (not measured in any version since 0.1.0).' : '');
 }
 const labels = D.map(d => d.label), pal = ['--a','--b','--c','--d','--e','--f'].map(css);
 const grid = { color: css('--line') }, tick = { color: css('--muted') };
@@ -778,6 +841,8 @@ def main(argv=None):
     c.add_argument('before'); c.add_argument('after'); c.add_argument('--markdown', action='store_true')
     q = sub.add_parser('gate', help='release gate for two result files: prints "state|one line"; exit 1 if blocked')
     q.add_argument('before'); q.add_argument('after')
+    nz = sub.add_parser('noise', help='speed noise: the same version run twice in one run')
+    nz.add_argument('first'); nz.add_argument('second')
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
     h.add_argument('results', nargs='+'); h.add_argument('--out', required=True)
     h.add_argument('--html', help='also write the web page version (index.html, for GitHub Pages)')
@@ -800,6 +865,8 @@ def main(argv=None):
     elif a.cmd == 'compare':
         res = compare(json.load(open(a.before)), json.load(open(a.after)))
         print(markdown(res) if a.markdown else json.dumps(res, indent=1))
+    elif a.cmd == 'noise':
+        print(noise_markdown(noise(json.load(open(a.first)), json.load(open(a.second)))))
     elif a.cmd == 'gate':
         state, text = gate(compare(json.load(open(a.before)), json.load(open(a.after))))
         print(f'{state}|{text}')

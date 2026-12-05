@@ -28,6 +28,10 @@ on:
         description: 'Keep the results on the trackway-results branch and redraw Strata'
         type: boolean
         default: true
+      noise_check:
+        description: 'Also run this branch a second time, to measure how far two identical runs differ (speed noise)'
+        type: boolean
+        default: false
       machines:
         description: 'How many machines share the stars (each runs every version on its share)'
         required: false
@@ -67,6 +71,7 @@ jobs:
           BEFORE: ${{ inputs.before }}
           INCLUDE_THIS: ${{ inputs.include_this }}
           MACHINES: ${{ inputs.machines }}
+          NOISE_CHECK: ${{ inputs.noise_check }}
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import os, re, subprocess
@@ -113,6 +118,9 @@ jobs:
           runs = [dict(label=str(Version(v)), ref=tag_of[str(Version(v))]) for v in before]
           if os.environ.get('INCLUDE_THIS', 'true') != 'false':
               runs.append(dict(label=this, ref=os.environ['GITHUB_SHA']))
+          if os.environ.get('NOISE_CHECK') == 'true' and os.environ.get('INCLUDE_THIS', 'true') != 'false':
+              # the same code again, taking turns with the first: any difference between the two is noise
+              runs.append(dict(label=this + '+repeat', ref=os.environ['GITHUB_SHA']))
           print('runs=' + json.dumps(runs))
           print('labels=' + ' '.join(r['label'] for r in runs))
           n = max(1, min(8, int(os.environ.get('MACHINES') or 4)))
@@ -208,7 +216,8 @@ jobs:
             fs=$(ls parts/*/"$v.json" 2>/dev/null || true)
             [ -n "$fs" ] && python scripts/trackway.py merge $fs --out "out/$v.json"
           done
-          set -- $(for v in $LABELS; do [ -e "out/$v.json" ] && echo "out/$v.json"; done)
+          # the repeat of this branch (noise_check) is only for the noise table, never compared as a release
+          set -- $(for v in $LABELS; do case "$v" in *+repeat) continue ;; esac; [ -e "out/$v.json" ] && echo "out/$v.json"; done)
           if [ "$#" -ge 2 ]; then
             eval "a=\${$(($# - 1))}"; eval "b=\${$#}"
             python scripts/trackway.py compare "$a" "$b" --markdown > out/compare.md
@@ -217,6 +226,10 @@ jobs:
           else
             echo "Fewer than two versions finished: nothing to compare (see the run's artifacts for partial results)." > out/compare.md
           fi
+          for rep in out/*+repeat.json; do
+            [ -e "$rep" ] || continue
+            { echo ""; python scripts/trackway.py noise "${rep%+repeat.json}.json" "$rep"; } >> out/compare.md
+          done
           cat out/compare.md >> "$GITHUB_STEP_SUMMARY"
           # the release gate: science numbers only (scripts/trackway.py gate); fewer than two versions = not measured
           if [ "$#" -ge 2 ]; then
