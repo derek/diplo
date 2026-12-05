@@ -9,8 +9,8 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | --- | --- | --- |
 | 0.1 to 0.4 | Same results as the old toolkit; configs and rule files; flatness and clipping fixes; hold-out fix | Released (0.4.0 on 2 Dec; Transit Trials pins it) |
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
-| 0.6 | The "mirror test" for pulsating stars | Graded; deep scorecard 28 of 28 the same; pull request open |
-| 0.7 | TRICERATOPS: a broken answer counts as not measured | Built 3 Dec; pull request, released after 0.6 |
+| 0.6 | The "mirror test" for pulsating stars | Released (0.6.0 on 4 Dec) |
+| 0.7 | TRICERATOPS: a broken answer counts as not measured | Release candidate 0.7.0-rc1 (4 Dec); deep scorecard 28 of 28 the same |
 | 0.8 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec) |
 | 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8) |
 | 0.10 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9) |
@@ -106,10 +106,12 @@ LEO-Vetter (Tremor, TOI-4505.01). That needs the waves removed first (pre-whiten
 
 ### 0.7: TRICERATOPS, a broken answer counts as not measured (new, 2 Dec 2026)
 
-When TRICERATOPS is missing an input it needs (seen when the star's mass was missing), it does not stop: it gives
-the same false-positive score in every run, with every scenario equally likely (FPP 0.857, NFPP 0.286 on Mimic,
-TOI-2265.01; also on Sidecar, TOI-2670.01). DIPLO currently reports that as a real score. That breaks the rule
-that a missing value is never a measurement, and it has happened twice, so it is scheduled.
+TRICERATOPS is the tool that estimates how likely a signal is to be a false alarm rather than a planet. When a fact
+it needs about the star is missing (seen when the star's mass was missing), it does not stop: it hands back a
+placeholder, the same score on every run with every possible explanation rated equally likely. Before 0.7, DIPLO
+reported that placeholder as a real score (a false-alarm chance of 0.857 on Mimic, TOI-2265.01, and a placeholder
+on Sidecar, TOI-2670.01). From 0.7, a placeholder answer counts as *not measured*, like any other missing value.
+It has happened twice, which is why it got its own release.
 
 - The change: TRICERATOPS is *not measured* when its inputs are incomplete (star mass or radius missing) or its
   answer is degenerate (every run identical, or every scenario equally likely). The same rule for every star; no
