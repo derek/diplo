@@ -6,7 +6,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'assets/**', 'scripts/trackway.py', '.github/workflows/pages.yml']
+    paths: ['site/**', 'assets/**', 'scripts/trackway.py', 'scripts/dora.py', '.github/workflows/pages.yml']
   workflow_run:
     workflows: [trackway]
     types: [completed]
@@ -40,9 +40,10 @@ jobs:
           if git ls-remote --exit-code origin trackway-results > /dev/null; then
             git fetch -q origin trackway-results
             mkdir -p results && git archive FETCH_HEAD results | tar -x
+            git archive FETCH_HEAD dora 2>/dev/null | tar -x 2>/dev/null || true     # delivery numbers (dora.yml); absent until its first run
           fi
           if ls results/*.json > /dev/null 2>&1; then
-            python scripts/trackway.py strata 'results/*.json' 'results/*/*.json' --out _site/strata/STRATA.md --html _site/strata/index.html
+            python scripts/trackway.py strata 'results/*.json' 'results/*/*.json' --out _site/strata/STRATA.md --html _site/strata/index.html --dora dora/dora.json
           else
             printf '<!doctype html><meta charset="utf-8"><title>Strata</title><p>No Trackway results yet.</p>' > _site/strata/index.html
           fi
