@@ -83,3 +83,34 @@ def test_remote_problems_fall_back_to_the_archive(lc, monkeypatch, resp):
     p = lc.lc_path(7, 'tess-spoc')
     assert lc._remote_bundle(7, 'tess-spoc', p) is False      # wrong star, wrong source, junk, outage: ignored
     assert not os.path.exists(p)
+
+
+def test_aws_url_maps_only_the_hlsp_pipelines(lc):
+    u = ('https://archive.stsci.edu/hlsps/tess-spoc/s0027/target/0000/0000/3869/9429/'
+         'hlsp_tess-spoc_tess_phot_0000000038699429-s0027_tess_v1_lc.fits')
+    assert lc.aws_url(u) == ('https://stpubdata.s3.amazonaws.com/mast/hlsp/tess-spoc/s0027/target/0000/0000/3869/9429/'
+                             'hlsp_tess-spoc_tess_phot_0000000038699429-s0027_tess_v1_lc.fits')
+    q = 'https://archive.stsci.edu/hlsps/qlp/s0027/0000/0000/3869/9429/x.fits'
+    assert lc.aws_url(q).startswith('https://stpubdata.s3.amazonaws.com/mast/hlsp/qlp/s0027/')
+    assert lc.aws_url('https://archive.stsci.edu/missions/tess/tid/s0027/a.fits') is None
+    assert lc.aws_url(None) is None
+
+
+def test_fallback_order_and_all_routes_down_is_an_error(lc, monkeypatch):
+    u = 'https://archive.stsci.edu/hlsps/tess-spoc/s0001/target/0000/0000/0000/0007/f.fits'
+    asked = []
+
+    def fake(url, **kw):
+        asked.append(url)
+        if url.startswith('https://stpubdata'):
+            return b'bytes'
+        raise lc.FetchError('down')
+    monkeypatch.setattr(lc, '_http', fake)
+    assert lc._http_lc(u) == b'bytes'
+    assert asked[0] == u and 'mast.stsci.edu' in asked[1] and asked[2].startswith('https://stpubdata')
+
+    def alldown(url, **kw):
+        raise lc.FetchError('down')
+    monkeypatch.setattr(lc, '_http', alldown)
+    with pytest.raises(lc.FetchError):        # never a pass: nothing measured
+        lc._http_lc(u)

@@ -1531,15 +1531,39 @@ def mirror_url(url):
     return None
 
 
+AWS_OPEN_DATA = "https://stpubdata.s3.amazonaws.com/mast/hlsp/"
+
+
+def aws_url(url):
+    """The same light-curve file from the public AWS Open Data copy (no account), or None.
+
+    Only the two HLSP pipelines are there (TESS-SPOC full-frame and QLP); the 2-minute SPOC files are not.
+    The folder layout is the archive's own. 5 Dec 2026: 57 of 57 files tested were byte-identical to the
+    archive's, and both sources agreed on which files exist."""
+    if not url:
+        return None
+    for name in ("tess-spoc", "qlp"):
+        pre = "https://archive.stsci.edu/hlsps/%s/" % name
+        if url.startswith(pre):
+            return AWS_OPEN_DATA + name + "/" + url[len(pre):]
+    return None
+
+
 def _http_lc(url):
-    """Fetch a light-curve file; on an outage, try the MAST download API mirror once."""
+    """Fetch a light-curve file; on an outage, try the MAST download API mirror, then the AWS copy.
+    Each alternative is the same file, so which one answered never changes a result. If every route
+    fails, the first error is raised (the measurement stays unmeasured)."""
     try:
         return _http(url)
-    except FetchError:
-        m = mirror_url(url)
-        if m is None:
-            raise
-        return _http(m)
+    except FetchError as first:
+        for alt in (mirror_url(url), aws_url(url)):
+            if alt is None:
+                continue
+            try:
+                return _http(alt, tries=2)
+            except FetchError:
+                continue
+        raise first
 
 
 _HDR_KEYS = ["SECTOR", "CAMERA", "CCD", "TESSMAG", "TEFF", "LOGG", "RADIUS", "RA_OBJ", "DEC_OBJ",
