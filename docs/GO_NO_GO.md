@@ -9,8 +9,11 @@ Seats are named by job title only. Each seat is an existing check, so a seat add
 
 | Seat | Owns | Its Go/No-Go comes from | Cost |
 | --- | --- | --- | --- |
-| **Science Officer** | Can the science results quietly get worse? | Claude Fable's review, status "fable review" ([FABLE_REVIEW.md](FABLE_REVIEW.md)), asked once per release on the change's final state | about $0.70 to $1.40 per release |
+| **Science Officer** | Can the science results quietly get worse? | Claude Fable's review of each science change on its own pull request ([FABLE_REVIEW.md](FABLE_REVIEW.md)), asked once per release on the change's final state | about $0.70 to $1.40 per release |
+| **Chief Engineer** | Does it install and run, and is it not slower? | installs on Linux and both Macs, "release checks", Trackway (science numbers and the 20% slower gate) | none |
+| **Chief Medical Officer** | Is the pipeline healthy? | the latest nightly run on main, and saved archive data no more than 3 days old (the offline checks replay it) | none |
+| **Flight Director** | Is everything in, and nothing worse? | the deep scorecard with nothing worse, no draft or `hold`, and every other seat Go | none |
 
-More seats (Chief Engineer, Chief Medical Officer and others) are proposed in the project thread and are added to this
-table when Derek agrees to them. Until then the other release checks (installs, deep scorecard, Trackway) run exactly
-as in [RELEASING.md](RELEASING.md).
+The poll is one comment on the release pull request, edited in place by the release bot (`scripts/go_no_go.py`). It
+reports the checks the bot already waits for, so it does not change what merges. Ideas for more seats (a Quartermaster
+for API credit and key expiry, for example) go in a GitHub Discussion.

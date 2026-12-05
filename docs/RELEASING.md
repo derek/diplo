@@ -28,7 +28,7 @@ incomplete, all mean "wait". The scorecard tries an incomplete run once more aft
 the exact commit that was checked (squash merge, as release-please needs).
 
 The release is also a **Go/No-Go poll**, as in mission control: each seat reports Go or No-Go with a one-line reason and
-the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The Science Officer (Claude Fable) is the first seat.
+the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats are the Science Officer (Claude Fable), Chief Engineer, Chief Medical Officer and Flight Director; the poll is one comment on the release pull request.
 
 ## The release train
 

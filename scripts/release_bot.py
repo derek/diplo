@@ -35,6 +35,8 @@ import subprocess
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 REPO = os.environ.get('GITHUB_REPOSITORY', 'derek/diplo')
 RELEASE_BRANCH = 'release-please--'
 SCORECARD_STATUS = 'deep scorecard'
@@ -380,6 +382,42 @@ def start_review(pr, sha, state, dry=False):
     return 'pending'
 
 
+def saved_data_age_days():
+    """Age in days of the newest unexpired nightly archive-data artifact, or None if there is none."""
+    arts = gh(f'repos/{REPO}/actions/artifacts?per_page=100')['artifacts']
+    times = [a['created_at'] for a in arts if a['name'].startswith('archive-data-') and not a['expired']]
+    if not times:
+        return None
+    t = datetime.datetime.fromisoformat(max(times).replace('Z', '+00:00'))
+    return (datetime.datetime.now(datetime.timezone.utc) - t).total_seconds() / 86400
+
+
+def post_poll(pr, sha, sc_state, tw_state, nightly, dry=False):
+    """Show the Go/No-Go poll (docs/GO_NO_GO.md) as one comment on the release pull request, edited in place. It only
+    reports; the merge rules above are unchanged. Never lets a comment failure stop the sweep."""
+    try:
+        import go_no_go
+        tw = next((s['description'] for s in gh(f'repos/{REPO}/commits/{sha}/statuses?per_page=100') or []
+                   if s['context'] == TRACKWAY_STATUS), '')
+        held = bool(pr.get('draft')) or any(lb['name'] == 'hold' for lb in pr.get('labels', []))
+        body = go_no_go.render(go_no_go.poll(
+            release_state=status_of(sha, RELEASE_STATUS), scorecard_state=sc_state, trackway_state=tw_state,
+            tests_ok=tests_ok(sha), nightly=nightly, saved_data_age_days=saved_data_age_days(),
+            trackway_note=tw, held=held))
+        mine = [c for c in gh_pages(f"repos/{REPO}/issues/{pr['number']}/comments") if go_no_go.MARKER in c['body']]
+        if mine and mine[-1]['body'] == body:
+            return
+        print('  Go/No-Go poll:', body.splitlines()[1])
+        if dry:
+            return
+        if mine:
+            gh(f"repos/{REPO}/issues/comments/{mine[-1]['id']}", 'PATCH', dict(body=body))
+        else:
+            gh(f"repos/{REPO}/issues/{pr['number']}/comments", 'POST', dict(body=body))
+    except Exception as e:
+        print(f'  could not post the Go/No-Go poll: {e}')
+
+
 def merge(pr, why, dry=False):
     print(f"  MERGE #{pr['number']} ({why})")
     if dry:
@@ -465,6 +503,7 @@ def sweep(dry=False):
                     print(f'  could not start {kind}: {e}')
             verdict, why = release_pr_verdict(pr, version, status_of(sha, RELEASE_STATUS), sc_state, nightly,
                                               all_tags, tw_state)
+            post_poll(pr, sha, sc_state, tw_state, nightly, dry)
             if verdict == 'start-trackway':
                 continue
         else:
