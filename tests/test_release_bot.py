@@ -91,13 +91,13 @@ def test_release_train():
     assert t(tags, '0.6.0-rc1', False, False) is None                     # already a candidate
     # newest release is a candidate, nothing waiting: promote as soon as PyPI has it (no nightly wait, 5 Dec 2026)
     rc = tags + ['v0.6.0-rc1', 'v0.6.0-rc2']
-    assert t(rc, None, False, True) == ('promote', '0.6.0')
-    assert t(rc, None, False, False) is None                              # not on PyPI (or PyPI unreachable)
-    assert t(rc, '0.6.0-rc3', False, True) is None                        # a newer candidate is on its way
-    assert t(rc, '0.6.0', False, True) is None                            # already promoted: release PR's turn
-    assert t(rc, None, True, True) is None
-    assert t(tags, None, False, True) is None                             # newest is official: nothing to do
-    assert t(['v1.0.0-rc1'], None, False, True) is None
+    assert t(rc, None, False, False) == ('promote', '0.6.0')              # no waiting for the upload itself
+    assert t(rc, None, False, True) is None                               # its publish failed: a person looks first
+    assert t(rc, '0.6.0-rc3', False, False) is None                        # a newer candidate is on its way
+    assert t(rc, '0.6.0', False, False) is None                            # already promoted: release PR's turn
+    assert t(rc, None, True, False) is None
+    assert t(tags, None, False, False) is None                            # newest is official: nothing to do
+    assert t(['v1.0.0-rc1'], None, False, False) is None
 
 
 def test_long_checks_on_a_release_pr_start_beside_the_release_checks():
@@ -138,6 +138,34 @@ def test_a_science_change_also_needs_the_fable_review():
     assert v(pr(), DOCS, True, None, None, 'error')[0] == 'merge'
     assert v(pr(), CODE, True, 'success', None, 'error')[0] == 'merge'
 
+
+def test_merge_freeze_while_a_release_is_in_flight():
+    f = rb.freeze_reason
+    off = ['v0.6.0', 'v0.7.0-rc1']
+    assert f(off, '0.7.0-rc2') and f(off, None) and f(off, '0.7.0')             # candidate being checked / promoted / official PR
+    assert f(['v0.6.0'], None) is None and f(['v0.6.0'], '0.7.0') is None       # nothing in flight
+    assert f(['v0.6.0', 'v0.7.0-rc1', 'v0.7.0'], '0.7.1') is None               # the official one is out: unfrozen
+    assert f(off, '0.7.0-rc2', release_pr_held=True) is None                    # a person took over
+    assert f(off, '0.7.0-rc2', freeze_on=False) is None                         # RELEASE_FREEZE=off
+    assert f(['v1.0.0-rc1'], None) is None                                      # 1.0 is Derek's, not the bot's
+
+
+def test_frozen_pull_request_waits_unless_it_fixes_the_release():
+    v = lambda p, frozen: rb.ordinary_pr_verdict(p, DOCS, True, 'success', None, 'success', frozen)
+    assert v(pr(), 'rc is being checked') == ('wait', 'frozen: rc is being checked')
+    assert v(pr(labels=['release-fix']), 'rc is being checked')[0] == 'merge'
+    assert v(pr(), None)[0] == 'merge'
+    # go-red: a frozen code change still gets its scorecard started while it waits
+    assert rb.ordinary_pr_verdict(pr(), CODE, True, None, None, 'success', 'rc')[0] == 'start-scorecard'
+
+
+def test_a_failed_publish_stops_the_next_release_but_a_running_one_does_not():
+    p = pr(ref=rb.RELEASE_BRANCH + 'x')
+    tags = ['v0.6.0']
+    ok = rb.release_pr_verdict(p, '0.7.0-rc1', 'success', None, 'success', tags, 'success', False)
+    assert ok[0] == 'merge'                                                     # the previous upload may still be running
+    bad = rb.release_pr_verdict(p, '0.7.0-rc1', 'success', None, 'success', tags, 'success', True)
+    assert bad[0] == 'wait' and 'failed to publish' in bad[1]
 
 def test_go_red_saved_archive_data_is_found_by_name_not_among_the_newest(monkeypatch):
     """5 Dec 2026: the poll read only the 100 newest artifacts (of 749), all scorecard and Trackway outputs, and said
