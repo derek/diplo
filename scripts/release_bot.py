@@ -9,8 +9,8 @@ scorecard's "never get worse" rule (docs/RELEASING.md).
 
 One sweep does, in order:
 1. Release train. When release-please proposes an official version that has had no release candidate yet, it pushes
-   the "start the release candidates" commit (Release-As: X.Y.Z-rc1); a patch (X.Y.Z, Z > 0) has no candidates and
-   goes straight to its official release pull request (5 Dec 2026). When the newest release is a candidate that is
+   the "start the release candidates" commit (Release-As: X.Y.Z-rc1). Below 1.0 there are no candidates since
+   5 Dec 2026: the bot only corrects the number (Release-As: X.Y.Z) when the roadmap rule disagrees with release-please. When the newest release is a candidate that is
    on PyPI and nothing new is waiting, it pushes the "official release" commit (no wait for a nightly run since
    5 Dec 2026; the official release pull request runs every check itself) (Release-As: X.Y.Z). Never for 1.0 or later: those stay Derek's.
 2. Each open pull request from this repository that is not a draft and has no `hold` label:
@@ -78,16 +78,35 @@ def base_version(v):
     return f'{a}.{b}.{c}'
 
 
-def is_patch(v):
-    """'0.7.1' (or '0.7.1-rc1') is a patch: no science change, so it needs no release candidates (Derek, 5 Dec 2026:
-    "Do we actually need rc releases for patch releases?" ... "Yes"). Its official pull request runs every check."""
+def no_candidates(v):
+    """A version below 1.0 has no release candidates: it goes straight to its official release pull request, which runs
+    every check (installs, Ember, the known answers, Trackway, the deep scorecard), and nothing installs a candidate.
+    Derek, 5 Dec 2026: first for patches ("Do we actually need rc releases for patch releases?" ... "Yes"), then for
+    minor versions too ("Could all those be lumped together?"). 1.0 and later keep them; they are Derek's anyway."""
     p = parse_version(v) if v else None
-    return bool(p) and p[2] > 0
+    return bool(p) and p[0] < 1
 
 
 def pypi_name(v):
     """release-please's '0.5.0-rc1' is '0.5.0rc1' on PyPI."""
     return v.replace('-rc', 'rc')
+
+
+RELEASABLE = re.compile(r'^(feat|fix|perf|deps|revert)(\([^)]*\))?!?:', re.I)
+
+
+def releasable(messages):
+    """Whether these commit messages (everything on main since the newest release) are worth a release.
+
+    A docs, ci, chore, test or build commit alone is not (5 Dec 2026): release-please treats a Python package's
+    `docs:` commit as releasable, so a roadmap edit (#111) could start a whole release, about 80 minutes of checks,
+    and freeze every other pull request behind it. Such commits now wait and ride along with the next real release
+    (they still appear in its notes). A Release-As footer or a breaking change always counts."""
+    for m in messages:
+        first = (m or '').splitlines()[0] if m else ''
+        if RELEASABLE.match(first) or 'Release-As:' in (m or '') or 'BREAKING CHANGE' in (m or ''):
+            return True
+    return False
 
 
 def needs_scorecard(files):
@@ -138,9 +157,10 @@ def train_step(tags, proposed, pending_release_as, publish_failed, planned=None)
     get rid of" it. The official release pull request runs every check itself, so nothing is skipped.)
     planned: the version the roadmap rule picks (planned_version); when given, the candidates start at it instead of
     release-please's proposal.
-    A patch (planned or proposed x.y.Z, Z > 0) skips the candidates (5 Dec 2026): if release-please's number is already
-    right its official pull request goes ahead, otherwise the bot pushes Release-As: x.y.Z.
-    Returns ('start-rc', '0.6.0-rc1'), ('patch', '0.7.1'), ('promote', '0.5.0') or None.
+    Below 1.0 there are no candidates (5 Dec 2026, no_candidates): if release-please's number is already right its
+    official pull request goes ahead, otherwise the bot pushes Release-As: x.y.z (the roadmap's number). A candidate
+    still in flight from before that rule is promoted as before.
+    Returns ('official', '0.7.1'), ('start-rc', '1.1.0-rc1' -- never below 1.0), ('promote', '0.5.0') or None.
     """
     if pending_release_as:
         return None
@@ -150,8 +170,8 @@ def train_step(tags, proposed, pending_release_as, publish_failed, planned=None)
         if parse_version(x)[0] >= 1 or parse_version(base_version(proposed))[0] >= 1:
             return None                                     # 1.0 and later: Derek
         if not any(is_rc(t) and base_version(t) == x for t in versions):
-            if is_patch(x):                                 # no candidates for a patch: straight to official
-                return None if x == base_version(proposed) else ('patch', x)
+            if no_candidates(x):                            # straight to the official release pull request
+                return None if x == base_version(proposed) else ('official', x)
             return ('start-rc', f'{x}-rc1')
         return None                                         # already promoted: the release PR handles it
     if proposed:                                            # a newer candidate is still waiting to be released
@@ -183,8 +203,8 @@ def freeze_reason(tags, proposed, release_pr_held=False, freeze_on=True):
     versions = sorted((t for t in tags if parse_version(t)), key=parse_version)
     if proposed and is_rc(proposed):
         return f'release candidate {proposed} is being checked: other merges wait for the next release'
-    if proposed and is_patch(proposed) and parse_version(proposed)[0] < 1:
-        return f'patch release {proposed} is being checked: other merges wait for the next release'
+    if proposed and no_candidates(proposed):
+        return f'release {proposed} is being checked: other merges wait for the next release'
     if versions and is_rc(versions[-1]) and parse_version(base_version(versions[-1]))[0] < 1:
         return f'{versions[-1]} is not official yet: other merges wait for the next release'
     return None
@@ -247,7 +267,7 @@ def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tag
         if nightly not in ('success', 'none'):
             return 'wait', f"the latest nightly run on main ended '{nightly}': fix it before a release candidate merges"
         return 'merge', 'release candidate: every release check passed'
-    if not is_patch(version) and not any(is_rc(t) and base_version(t) == version for t in tags):
+    if not no_candidates(version) and not any(is_rc(t) and base_version(t) == version for t in tags):
         return 'wait', f'no release candidate of {version} yet'
     if scorecard_state is None:
         return 'start-scorecard', 'official release: deep scorecard on the release commit needed'
@@ -271,7 +291,7 @@ def release_pr_starts(pr, version, scorecard_state, trackway_state, tags):
     out = []
     if trackway_state is None:
         out.append('trackway')
-    if not is_rc(version) and scorecard_state is None and (is_patch(version) or
+    if not is_rc(version) and scorecard_state is None and (no_candidates(version) or
                                                            any(is_rc(t) and base_version(t) == version for t in tags)):
         out.append('scorecard')
     return out
@@ -394,6 +414,19 @@ def science_since(tag):
         if sci:
             return f"{sci[0]} ({c['sha'][:7]})"
     return None
+
+
+def releasable_since_release(all_tags):
+    """releasable() over every commit on main since the newest release tag (True if there is no tag, or on error:
+    when in doubt, release)."""
+    vs = sorted((t for t in all_tags if parse_version(t)), key=parse_version)
+    if not vs:
+        return True
+    try:
+        cmp = gh(f'repos/{REPO}/compare/{vs[-1]}...main')
+    except Exception:
+        return True
+    return releasable(c['commit']['message'] for c in cmp.get('commits', []))
 
 
 def release_as_pending(all_tags):
@@ -587,11 +620,11 @@ def push_release_as(kind, version, dry=False):
         title = f'chore: start the {base_version(version)} release candidates ({version})'
         body = ('Opened by the release bot (docs/RELEASING.md): release-please proposed an official version that '
                 'has had no release candidate yet.')
-    elif kind == 'patch':
-        title = f'chore: release {version} (a patch: no release candidates)'
-        body = ('Pushed by the release bot (docs/RELEASING.md): no science change since the last official release, so '
-                'this is a patch, and a patch goes straight to its official release pull request, which runs every '
-                'check (Derek, 5 Dec 2026).')
+    elif kind == 'official':
+        title = f'chore: release {version} (no release candidates below 1.0)'
+        body = ('Pushed by the release bot (docs/RELEASING.md): release-please proposed another number; the roadmap rule '
+                'says this one (a science change makes a minor version, anything else a patch). Below 1.0 a release goes '
+                'straight to its official release pull request, which runs every check (Derek, 5 Dec 2026).')
     else:
         title = f'chore: release {version} (official, not a release candidate)'
         body = ('Pushed by the release bot (docs/RELEASING.md): the newest release candidate is on PyPI and nothing '
@@ -619,6 +652,12 @@ def sweep(dry=False):
     prs = gh_pages(f'repos/{REPO}/pulls?state=open')
     release_prs = [p for p in prs if p['head']['ref'].startswith(RELEASE_BRANCH)]
     proposed = manifest_version(release_prs[0]['head']['ref']) if release_prs else None
+    if proposed and not is_rc(proposed) and not releasable_since_release(all_tags):
+        # only docs/ci/chore/test since the last release: the release pull request waits for a real change; no
+        # checks, no freeze, nothing merged (5 Dec 2026)
+        print(f'release {proposed}: only docs, ci, chore or test changes since the last release: it waits for a real one')
+        release_prs, proposed = [], None
+        prs = [p for p in prs if not p['head']['ref'].startswith(RELEASE_BRANCH)]
     nightly, _ = nightly_state()
 
     # 1. release train
@@ -737,9 +776,15 @@ def sweep(dry=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('command', choices=['sweep'])
+    ap.add_argument('command', choices=['sweep', 'releasable'],
+                    help='sweep: one pass of the bot; releasable: exit 0 if main has a change worth releasing since '
+                         'the newest release, 1 if only docs/ci/chore/test (release-please.yml asks before starting checks)')
     ap.add_argument('--dry-run', action='store_true', help='print what it would do, change nothing')
     a = ap.parse_args(argv)
+    if a.command == 'releasable':
+        ok = releasable_since_release(tags())
+        print('releasable' if ok else 'only docs, ci, chore or test changes since the newest release')
+        return 0 if ok else 1
     if os.environ.get('RELEASE_BOT', '').lower() == 'off':
         print('RELEASE_BOT=off: the release bot is switched off (repository variable)')
         return 0

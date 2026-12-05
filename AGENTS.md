@@ -27,7 +27,7 @@ switch-over.
 - **Never merge, release or push a tag by hand, and never switch on Zenodo**, without Derek. Since 2 Dec 2026 the
   release bot does merging and releasing ([docs/RELEASING.md](docs/RELEASING.md); Derek: "Yes, all of it"). Pull
   requests merge when their checks pass. Code, cutoff and dependency changes also need the deep scorecard with
-  nothing worse. Release candidates become official versions after a passing nightly run. 1.0 and later are
+  nothing worse. Below 1.0 a release goes straight to its official release pull request, with no release candidates (5 Dec 2026). 1.0 and later are
   Derek's, after the "Before 1.0" checklist in docs/STANDALONE.md. A draft or the `hold` label stops the bot. Zenodo
   is switched on for derek/diplo only, just before 1.0.
 - Never commit secrets or files over 5 MB; never force-push main.

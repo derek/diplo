@@ -31,27 +31,33 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      - uses: actions/checkout@v4      # scripts/release_bot.py, for the "is there anything to release" question
+        if: ${{ !steps.rp.outputs.release_created }}
       - name: Run the full checks on the release pull request (a PR opened by the built-in token starts none itself)
         if: ${{ !steps.rp.outputs.release_created }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # only docs, ci, chore or test changes since the newest release: no release yet, so no checks (5 Dec 2026);
+          # they ride along with the next real release (scripts/release_bot.py releasable)
+          python3 scripts/release_bot.py releasable || exit 0
           for b in $(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq '.[].head.ref | select(startswith("release-please--"))'); do
             # a release candidate gets the install checks and the real star; the slow Ember run and the known
             # answers run nightly (nightly.yml, since 30 Nov 2026); an official version gets everything
             v=$(gh api "repos/${{ github.repository }}/contents/.release-please-manifest.json?ref=$b" --jq '.content' | base64 -d | python3 -c "import json,sys; print(json.load(sys.stdin)['.'])")
             case "$v" in *-rc*) full=false ;; *) full=true ;; esac
-            # an official minor version (X.Y.0) that has had no release candidate yet: the release bot first turns it
-            # into X.Y.0-rc1 (docs/RELEASING.md), so its checks would be thrown away; wake the bot instead. A patch
-            # (X.Y.Z, Z > 0) has no candidates (5 Dec 2026) and gets its full checks straight away.
-            patch=false; case "$v" in *.*.0|*.*.0-*) ;; *) patch=true ;; esac
-            if [ "$full" = true ] && [ "$patch" = false ] && [ "$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/v$v-rc" --jq length)" = 0 ]; then
+            # below 1.0 there are no release candidates (5 Dec 2026): an official version gets its full checks straight
+            # away. 1.0 and later with no candidate yet: wake the bot instead (those are Derek's).
+            major=${v%%.*}
+            if [ "$full" = true ] && [ "$major" -ge 1 ] && [ "$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/v$v-rc" --jq length)" = 0 ]; then
               gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main
               continue
             fi
             gh workflow run tests.yml --repo "${{ github.repository }}" --ref "$b" -f real_star=true -f full_star=$full
             # Trackway, the release benchmark (docs/TRACKWAY.md): its "trackway" status gates the release (release bot)
             gh workflow run trackway.yml --repo "${{ github.repository }}" --ref "$b" || echo "Trackway could not start: the release bot starts it before merging"
+            # the bot may correct the number (roadmap rule) or start the deep scorecard: let it look now, not at :17
+            gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main || true
           done
       - name: Wake the release bot (a release just merged, so pull requests queued behind it can go)
         if: ${{ steps.rp.outputs.release_created }}
