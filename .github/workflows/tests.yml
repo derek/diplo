@@ -43,8 +43,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'release' && github.event_name != 'workflow_call' }}
 
 jobs:
+  changes:
+    # Docs-only pushes (Derek, 5 Dec 2026: "Why are we running Diplo CI testing on docs changes?") skip the install work.
+    # Only a push to a branch other than main can be docs-only, judged by the files that differ from main: every one
+    # is a .md file (docs/**/*.md or a top-level .md file other than CHANGELOG.md, which release-please writes with a
+    # version bump). Docs data files (csv, sha256) and every code, config or workflow file still run everything.
+    # The jobs below are NOT skipped as jobs (a skipped job would read as "not success" to the release bot, which
+    # reads each job's result: scripts/release_bot.py tests_ok); their steps are, so they finish green in seconds.
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          echo docs_only=false >> "$GITHUB_OUTPUT"
+          [ "$EVENT" = push ] || exit 0
+          case "$REF" in refs/heads/main|refs/tags/*) exit 0;; esac
+          git fetch -q origin main || { echo "::warning::could not read main; running every check"; exit 0; }
+          files=$(git diff --name-only origin/main...HEAD) || exit 0
+          [ -n "$files" ] || exit 0
+          echo "$files"
+          if echo "$files" | grep -qvE '^(docs/.*\.md|(ROADMAP|README|AGENTS|CLAUDE|DRIFT|SECURITY|CITATION)\.md)$'; then exit 0; fi
+          echo "::notice::only documentation changed: the install checks are skipped"
+          echo docs_only=true >> "$GITHUB_OUTPUT"
   install:
     name: install (${{ matrix.os }})
+    needs: changes
     strategy:
       fail-fast: false
       matrix:
@@ -52,25 +82,32 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.docs_only != 'true'
       - uses: actions/setup-python@v5
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           python-version: "3.13"
       - name: Install from a built wheel, as pip users get it
+        if: needs.changes.outputs.docs_only != 'true'
         run: |
           python -m pip install --upgrade pip build
           python -m build --wheel
           python -m pip install "$(ls dist/*.whl)[leo]" pytest   # as users are told to install it; a run with deep tests needs LEO-Vetter (0.2)
       - name: diplo-setup (TRICERATOPS must import)
+        if: needs.changes.outputs.docs_only != 'true'
         run: |
           diplo-setup | tee setup.log
           grep -q "TRICERATOPS imports: yes" setup.log
       - name: Quick tests (against the installed package)
+        if: needs.changes.outputs.docs_only != 'true'
         run: |
           mkdir -p /tmp/t && cp -r tests scripts benchmarks /tmp/t/ && cd /tmp/t   # scripts + benchmarks for the Trackway tests
           python -m pytest -q tests
       - name: The command starts
+        if: needs.changes.outputs.docs_only != 'true'
         run: diplo --help
       - name: diplo check --local (imports, setup, folders), for the default config and for quick
+        if: needs.changes.outputs.docs_only != 'true'
         # Only this computer: an outside archive that is down must not stop a release candidate (Derek,
         # 1 Dec 2026, after Gaia Heidelberg and the NASA Exoplanet Archive timed out). The archives are checked in
         # the "archives" job below, which reports but does not block.
@@ -79,6 +116,8 @@ jobs:
           diplo check --config quick --local
 
   archives:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     # Is every outside archive DIPLO uses reachable right now? Report only: a failure here means an archive was down
     # during this run, not that DIPLO is broken, so it is not in release-status's needs. It tries
     # three times (1, 3 and 5 minutes apart); if an archive is still down it leaves a yellow warning, never a red X
@@ -111,13 +150,17 @@ jobs:
           echo "::warning::an outside archive was still unreachable after 4 tries (report only: this does not block a merge or a release)"
 
   old-python-refused:
+    needs: changes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.docs_only != 'true'
       - uses: actions/setup-python@v5
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           python-version: "3.12"
       - name: pip must refuse Python 3.12 with a clear message (not fall back to TRICERATOPS 1.0.x)
+        if: needs.changes.outputs.docs_only != 'true'
         run: |
           python -m pip install --upgrade pip build
           python -m build --wheel
