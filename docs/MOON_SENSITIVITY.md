@@ -81,7 +81,7 @@ that keeps step with the transits is invisible to timing), so on a real star a m
 - The planet's dip shape, depth and ephemeris are known exactly. Real catalogue values are off by a few percent.
 - Noise is white plus one kind of slow red noise. Real Kepler stars have spots, flares, pointing jumps and a changing noise level. The red-noise level is a guess, so the quiet/typical/noisy rows are the least certain part.
 - One moon, circular orbits, no moon-moon or planet-moon overlap handling, moon fixed during a transit. A bigger moon orbit would smear.
-- Per-dip timing here is a simple template fit. DIPLO 0.14 is meant to do this properly (with slow-noise errors) and may change these numbers.
+- Per-dip timing here is a simple template fit. DIPLO 0.15 is meant to do this properly (with slow-noise errors) and may change these numbers.
 - Only the screens ran, not the expensive moon fit, so this is the *screening* limit.
 - Real Kepler: 4 years of data gives 4 to 13 transits for these periods; planets with 3 or fewer are *not measured*.
 
@@ -111,5 +111,5 @@ stars has been looked at). The archive was the only source for this table (no mi
   rerun on every change, and a "moon recovery" scorecard column (the strategy's last item) is affordable.
 - The expensive step, a real planet-plus-moon fit, is the one that costs hours per star in the literature. This generator
   is what lets us grade a fast approximate fit against it before spending on that.
-- The generator is deliberately not tied to Kepler files, so the Kepler release (0.13) can take its real light curves
+- The generator is deliberately not tied to Kepler files, so the Kepler release (0.14) can take its real light curves
   and plant the same moons into them (`moons.simulate` gives the same `t`, `f`, `e`, `q` dictionary).
