@@ -6,6 +6,14 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.0-rc2](https://github.com/derek/diplo/compare/v0.7.0-rc1...v0.7.0-rc2) (2026-12-05)
+
+
+### Documentation
+
+* add speed work to the roadmap (four batches, no result may move) ([#72](https://github.com/derek/diplo/issues/72)) ([45ac948](https://github.com/derek/diplo/commit/45ac948d6928207ab816ecfec404749be76afb06))
+* plain-words 0.7 summary for the release notes; roadmap states for 0.6 and 0.7 ([#76](https://github.com/derek/diplo/issues/76)) ([0234005](https://github.com/derek/diplo/commit/0234005e7b6eb2bdcbb97a7ae772502b34d4c7e9))
+
 ## [0.7.0-rc1](https://github.com/derek/diplo/compare/v0.6.0...v0.7.0-rc1) (2026-12-04)
 
 
