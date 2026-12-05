@@ -17,15 +17,15 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.11 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9) |
 | 0.12 | NASA 2-minute and QLP light curves | Planned |
 | 0.13 | Kepler and K2 | Planned |
-| 0.14 | TRICERATOPS scored per season and exposure length; the worst score sets the tier | Planned (new, 5 Dec); after 0.7.1 |
-| 0.15 | The hold-out test says "not measured" instead of failing real planets | Planned (new, 5 Dec) |
-| 0.16 | Whole multiples of a strong variable star are not new signals | Planned (new, 5 Dec) |
-| 0.17 | Pixel and shape tests for 30-minute (QLP) light curves | Planned (new, 5 Dec); after 0.12 |
-| 0.18 | A "dips stay dips" control from empty pixels | Planned (new, 5 Dec) |
-| 0.19 | Shape test for faint stars (PSF photometry) | Planned (new, 5 Dec) |
-| 0.20 | Transit timing that moves (dip-by-dip times) | Planned (new, 5 Dec) |
-| 0.21 | Gaia light curves in DIPLO, with cleaning and a planted-planet check | Planned (new, 5 Dec); needs Derek's OK |
-| 0.22 | Exomoons on Kepler | Planned (new, 5 Dec); after 0.13 |
+| 0.14 | Transit timing that moves (dip-by-dip times) | Planned (new, 5 Dec) |
+| 0.15 | Exomoons on Kepler | Planned (new, 5 Dec; Derek: right after Kepler) |
+| 0.16 | TRICERATOPS scored per season and exposure length; the worst score sets the tier | Planned (new, 5 Dec); after 0.7.1 |
+| 0.17 | The hold-out test says "not measured" instead of failing real planets | Planned (new, 5 Dec) |
+| 0.18 | Whole multiples of a strong variable star are not new signals | Planned (new, 5 Dec) |
+| 0.19 | Pixel and shape tests for 30-minute (QLP) light curves | Planned (new, 5 Dec); after 0.12 |
+| 0.20 | A "dips stay dips" control from empty pixels | Planned (new, 5 Dec) |
+| 0.21 | Shape test for faint stars (PSF photometry) | Planned (new, 5 Dec) |
+| 0.22 | Gaia light curves in DIPLO, with cleaning and a planted-planet check | Planned (new, 5 Dec); needs Derek's OK |
 | 0.23 | The Gaia wobble search comes into DIPLO | Planned (new, 5 Dec) |
 | Speed patches (new, 4 Dec) | Speed on the scorecard, mirror-test reuse, faster TRICERATOPS (step A) with shared saved archive answers, cheap-tests-first as an opt-in config | Planned in [four batches](#speed-work-new-4-dec-2026); none may move a result |
 | Other patches alongside | Clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
@@ -238,7 +238,29 @@ Real planets are lost faster than false alarms get in, so most of the queue is a
 a cutoff to let a candidate through: each fix replaces a test that measures the wrong thing with one that measures
 the right thing, and every fix ships with something that can only make a result stricter.
 
-### 0.14: TRICERATOPS judged on stable data, worst case first (new, 5 Dec 2026)
+### 0.14: transit timing that moves (new, 5 Dec 2026)
+
+Dips that come early or late (transit timing variations, planets tugging on each other) break the tests that stack
+all dips together. The change: fit each dip's own time first, then stack. The timing-aware fit has been asked for
+twice by third-star cases as well.
+
+- **Evidence.** Stutter (TOI-1434.01), the TTS-0138 and later timing-fit suggestions; moved from [On watch](#on-watch)
+  because it has now come up on Stutter and in two third-star timing fits.
+- **Unlocks.** Planets that pull on each other (often the most interesting), and a stable fit for third-star
+  timing. Moves some current "not settled" TOIs.
+- **Size** L.
+
+### 0.15: exomoons on Kepler (new, 5 Dec 2026)
+
+After 0.13 reads Kepler and K2, and 0.14 times each dip on its own, look for a second, smaller signal in a known planet's dips and timing. The hunt
+is parked in the ledger as waiting on this.
+
+- **Order.** Derek, 5 Dec 2026: right after the Kepler release (0.13). It needs per-dip timing (0.14) first, so that
+  moved up with it. Graded on planted moons, which need their own fake-moon set built beforehand.
+- **Unlocks.** The exomoon search.
+- **Size** L.
+
+### 0.16: TRICERATOPS judged on stable data, worst case first (new, 5 Dec 2026)
 
 TRICERATOPS's false-alarm score swings with how the data are sliced and cleaned (Ember: 11% on one cleaning, 54%
 on another; earlier the same star gave 7.5 to 34%). Today one number goes into the tier. From this release DIPLO
@@ -252,7 +274,7 @@ that was measured.
 - **Size** M. It multiplies TRICERATOPS runs by 2 to 3, so it goes after the speed patch 0.7.1 (otherwise the
   extra runs cost hours each).
 
-### 0.15: the hold-out test becomes usable (new, 5 Dec 2026)
+### 0.17: the hold-out test becomes usable (new, 5 Dec 2026)
 
 The hold-out test splits the data in half and asks whether the second half shows the same signal. It is shown
 but cannot change a tier (`holdout.split_half`, record-only). It passes 84 real signals and only 2 of 405
@@ -266,7 +288,7 @@ then let Derek decide whether it may judge.
   stricter once switched on.
 - **Size** S to build; the "may it judge" decision is Derek's, with the numbers.
 
-### 0.16: whole multiples of a strong variable are not new signals (new, 5 Dec 2026)
+### 0.18: whole multiples of a strong variable are not new signals (new, 5 Dec 2026)
 
 A strong, fast variable star (a contact binary) can make the search report whole multiples of its period as new
 signals: 2.835 d and 3.350 d were 11 and 13 times BB Men's 0.2577 d. The "already known" match accepts ratios up to
@@ -277,7 +299,7 @@ signals: 2.835 d and 3.350 d were 11 and 13 times BB Men's 0.2577 d. The "alread
 - **Unlocks.** Hunts of eclipsing-binary-heavy fields stop spending TRICERATOPS time on impostors.
 - **Size** S.
 
-### 0.17: shape and pixel tests for 30-minute light curves (new, 5 Dec 2026)
+### 0.19: shape and pixel tests for 30-minute light curves (new, 5 Dec 2026)
 
 After 0.12 reads QLP light curves, the pixel test's control often fails on 30-minute data (1 of 14 stars in one
 hunt, 2 to 3 of 11 in another): too few points fall inside a dip. The change: judge the control with the number
@@ -288,7 +310,7 @@ of in-dip points that 30-minute data really have, and say *not measured* when it
   leads cannot be settled by the pixel test.
 - **Size** M.
 
-### 0.18: a "dips stay dips" control from empty pixels (new, 5 Dec 2026)
+### 0.20: a "dips stay dips" control from empty pixels (new, 5 Dec 2026)
 
 The upside-down copy imitates noise that is as likely to go up as down. Instrument effects that only make dips
 (and not bumps) are not covered. The control: build light curves from pixels that do not hold the star, run the
@@ -300,7 +322,7 @@ same search and cutoff on them, and require a real dip to stand out from those t
 - **Size** L (needs the pixel images for every star; an expensive step, so only for signals that pass everything
   else, as 0.5 did).
 
-### 0.19: shape test for faint stars (PSF photometry) (new, 5 Dec 2026)
+### 0.21: shape test for faint stars (PSF photometry) (new, 5 Dec 2026)
 
 The shape test cannot rule out a larger body for stars fainter than about magnitude 14 from the standard light
 curve (outcome *not measured*), although separate point-spread-function photometry could. Build that photometry
@@ -311,19 +333,7 @@ from the image cutouts into `transit.fit`. Parked until now as "Fix 2".
 - **Unlocks.** Faint M dwarfs are the best places to find small planets; today their shape test is *not measured*.
 - **Size** L.
 
-### 0.20: transit timing that moves (new, 5 Dec 2026)
-
-Dips that come early or late (transit timing variations, planets tugging on each other) break the tests that stack
-all dips together. The change: fit each dip's own time first, then stack. The timing-aware fit has been asked for
-twice by third-star cases as well.
-
-- **Evidence.** Stutter (TOI-1434.01), the TTS-0138 and later timing-fit suggestions; moved from [On watch](#on-watch)
-  because it has now come up on Stutter and in two third-star timing fits.
-- **Unlocks.** Planets that pull on each other (often the most interesting), and a stable fit for third-star
-  timing. Moves some current "not settled" TOIs.
-- **Size** L.
-
-### 0.21: Gaia light curves into DIPLO, with outlier cleaning and a planted-planet check (new, 5 Dec 2026)
+### 0.22: Gaia light curves into DIPLO, with outlier cleaning and a planted-planet check (new, 5 Dec 2026)
 
 The 4 Dec search of 55,030 Gaia light curves gave a weak negative, but stray points set the control bar at a
 signal-to-noise of 1,300 and no planted planets were tried, so the negative is not trusted. Move that search into
@@ -332,14 +342,6 @@ DIPLO with outlier cleaning and a check that planted planets are found first.
 - **Evidence.** Gaps audit (5 Dec), item 7. Needs Derek's go-ahead (asked 4 Dec).
 - **Unlocks.** The first honest answer on Gaia epoch photometry, the one data set nobody else has searched.
 - **Size** M to L.
-
-### 0.22: exomoons on Kepler (new, 5 Dec 2026)
-
-After 0.13 reads Kepler and K2, look for a second, smaller signal in a known planet's dips and timing. The hunt
-is parked in the ledger as waiting on this.
-
-- **Unlocks.** The exomoon search.
-- **Size** L.
 
 ### 0.23: the Gaia wobble search comes into DIPLO (new, 5 Dec 2026)
 
@@ -363,7 +365,7 @@ above cannot be graded honestly. They come first in time.
 | C. "Which stars flipped" report | Each gate change lists the stars whose answer changed, both ways, not just the counts | Counts hide a gain and a loss that cancel | S |
 | D. A harder Trackway set (`set_v2`) | More stars, including faint, restless and long-transit ones, kept separate from set_v1 | The current Trackway set is small and easy; speed and science numbers on it say little about the hard stars | M |
 | E. Same numbers on Linux and Mac | Run a fixed set of stars on Linux, Intel Mac and Apple silicon and compare to the digit | Install checks only prove it installs, not that it gives the same answer; volunteers on other machines depend on it | S to M |
-| F. TRICERATOPS seed | Fix or record the random seed, and record the spread | See 0.14 | S |
+| F. TRICERATOPS seed | Fix or record the random seed, and record the spread | See 0.16 | S |
 
 ## Patches alongside (no result may move)
 
@@ -428,7 +430,7 @@ How this sits with the releases:
 
 ## On watch (seen once; not scheduled)
 
-Moved to the queue on 5 Dec 2026: dips that arrive early or late (now [0.20](#020-transit-timing-that-moves-new-5-dec-2026)).
+Moved to the queue on 5 Dec 2026: dips that arrive early or late (now [0.14](#014-transit-timing-that-moves-new-5-dec-2026)).
 
 Each line says what would put it on the plan. "Seen again" means on a different star.
 

@@ -416,10 +416,17 @@ def start_review(pr, sha, state, dry=False):
     return 'pending'
 
 
+SAVED_DATA_ARTIFACTS = ('archive-data-real-star', 'archive-data-full-star')    # what the offline release checks replay
+
+
 def saved_data_age_days():
     """Age in days of the newest unexpired nightly archive-data artifact, or None if there is none."""
-    arts = gh(f'repos/{REPO}/actions/artifacts?per_page=100')['artifacts']
-    times = [a['created_at'] for a in arts if a['name'].startswith('archive-data-') and not a['expired']]
+    # Asked by name: the newest 100 artifacts of any kind can all be scorecard slices, Trackway and helper outputs
+    # (5 Dec 2026: 749 artifacts, none of the 100 newest was archive data, so the poll said "none found").
+    times = []
+    for name in SAVED_DATA_ARTIFACTS:
+        arts = gh(f'repos/{REPO}/actions/artifacts?name={name}&per_page=10')['artifacts']
+        times += [a['created_at'] for a in arts if not a['expired']]
     if not times:
         return None
     t = datetime.datetime.fromisoformat(max(times).replace('Z', '+00:00'))
@@ -464,7 +471,9 @@ def poll_extras(pr, version, all_tags):
     except Exception as e:
         print(f'  poll: science count not readable: {e}')
     try:
-        with urllib.request.urlopen('https://astrobot.derek.io/how', timeout=15) as r:
+        # with a User-Agent: Astrobot's host refuses Python's default one with 403 (5 Dec 2026), which read as "down"
+        req = urllib.request.Request('https://astrobot.derek.io/how', headers={'User-Agent': 'diplo-release-bot'})
+        with urllib.request.urlopen(req, timeout=15) as r:
             x['astrobot_up'] = r.status == 200
     except Exception:
         x['astrobot_up'] = False

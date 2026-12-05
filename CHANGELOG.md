@@ -6,6 +6,21 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.0](https://github.com/derek/diplo/compare/v0.7.0-rc5...v0.7.0) (2026-12-05)
+
+
+### Other
+
+* release 0.7.0 (official, not a release candidate) ([b1b4b97](https://github.com/derek/diplo/commit/b1b4b97144a18918283a9acbe1ab503355d64935))
+
+## [0.7.0-rc5](https://github.com/derek/diplo/compare/v0.7.0-rc4...v0.7.0-rc5) (2026-12-05)
+
+
+### Documentation
+
+* bigger roadmap (0.13 to 0.23 queue, test bench) ([#89](https://github.com/derek/diplo/issues/89)) ([3753295](https://github.com/derek/diplo/commit/3753295546030f2e3f1a7fa627ef6d5d5f150e7d))
+* per-dip timing is 0.14 and exomoons 0.15, right after Kepler; later queue moves down ([#95](https://github.com/derek/diplo/issues/95)) ([089d664](https://github.com/derek/diplo/commit/089d6649d7bf4d725ef5807ac62cc0cd5c03b336))
+
 ## [0.7.0-rc4](https://github.com/derek/diplo/compare/v0.7.0-rc3...v0.7.0-rc4) (2026-12-05)
 
 

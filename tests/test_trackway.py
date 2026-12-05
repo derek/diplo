@@ -100,9 +100,54 @@ def test_strata_newest_on_top(tmp_path):
 
 
 @pytest.mark.parametrize('kind', ['planets', 'upside_down', 'fakes'])
-def test_frozen_set_has_every_part(kind):
-    bench = tw._load_set(tw.DEFAULT_SET)
-    assert bench['version'] == 1 and bench[kind]
+@pytest.mark.parametrize('version', [1, 2])
+def test_frozen_set_has_every_part(kind, version):
+    bench = tw._load_set(tw.SETS[version])
+    assert bench['version'] == version and bench[kind]
+
+
+def test_set_v2_is_the_planned_100_runs():
+    bench = tw._load_set(tw.SETS[2])
+    js = tw.jobs(bench)
+    ids = [tw._job_id(j) for j in js]
+    assert len(js) == 100 and len(set(ids)) == 100                  # every run has its own id
+    assert len(bench['planets']) == 22 and len(bench['long_orbits']) == 6
+    assert len(bench['upside_down']) == 40 and len(bench['fakes']) == 32
+    assert sum(p['expect'] == 'outside' for p in bench['planets']) == 8
+    assert set(bench['speed_subset']) <= set(ids) and len(bench['speed_subset']) == 8
+    assert {f['snr'] for f in bench['fakes']} == {6, 8, 11, 16}
+    assert tw.DEFAULT_SET == tw.SETS[2] and tw.TRACKWAY_VERSION == 5
+
+
+def test_long_orbits_have_their_own_line():
+    rows = base_rows() + [row('long', 9, 10.0, found=True, within=False), row('long', 10, 10.0, found=False, within=False)]
+    s = tw.summarize(rows, 'a', 2)
+    assert s['metrics']['long_found'] == 1 and s['out_of']['long_found'] == 2 and s['metrics']['long_within'] == 0
+    assert 'long_found' not in tw.summarize(base_rows(), 'a', 1)['metrics']     # set v1: no line, not a zero
+
+
+def test_one_star_moving_in_a_big_line_is_noise_but_a_big_drop_blocks():
+    assert not tw._beyond_noise('fakes_found', 23, 22, 32)          # one star of 32: inside the 95% range
+    assert tw._beyond_noise('fakes_found', 23, 10, 32)              # a big drop: outside it
+    assert tw._beyond_noise('false_positives_caught', 8, 7, 8)      # small lines keep the strict rule
+
+
+def test_speed_from_the_subset_science_from_the_saved_result():
+    before = tw.summarize(base_rows(), 'a', 2); before['run'] = 'old'
+    after = tw.summarize(base_rows(20.0), 'b', 2); after['run'] = 'r1'
+    sub = tw.summarize(base_rows()[:2], 'a', 2); sub['run'] = 'r1'
+    c = tw.compare(before, after, sub)
+    assert c['same_machines']                                       # the subset ran in the same run
+    assert c['timing'][0]['before'] == sub['timing']['median_star_seconds']
+    assert tw.gate(c)[0] == 'failure'                               # 2x slower on the subset
+    assert not any(f.startswith('science') for f in c['flags'])     # science from the saved result: unchanged
+
+
+def test_merge_reports_a_machine_that_stopped_early():
+    p = tw.summarize(base_rows()[:1], 'a', 2)
+    p = tw._tag(p, (0, 1), ['planet-1', 'planet-2'])
+    m = tw.merge([p])
+    assert 'planet-2' in m['unmeasured']
 
 
 def test_strata_web_page_carries_every_layer(tmp_path):
