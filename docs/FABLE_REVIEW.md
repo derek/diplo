@@ -10,8 +10,12 @@ treated differently, a cutoff tuned to particular stars, a claim in the design n
   bot's definition of a science change). Speed-only, install, docs and website changes skip it (they cannot move a
   result, and the deep scorecard or the DIPLO case re-runs already cover them). Release pull requests skip it too: the
   science change they carry was reviewed on its own pull request.
-- The release bot starts it (`.github/workflows/fable-review.yml`) once the tests pass, at the same time as the deep
-  scorecard, once per commit. A new push is reviewed again.
+- The release bot starts it (`.github/workflows/fable-review.yml`) **once the tests and the deep scorecard have both
+  passed** on the commit, so it reads the change in its final state: once per release, not once per push (Derek,
+  5 Dec 2026: "do it once per release"). A push that fails the tests or the scorecard costs nothing. A push after a
+  review is a new final state and is reviewed again. Before 5 Dec it ran on every push, beside the scorecard.
+- Fable is the release's **Science Officer** in the Go/No-Go poll ([GO_NO_GO.md](GO_NO_GO.md)): `success` is Go,
+  `failure` or `error` is No-Go.
 - It reads the description, the diff (design note, cutoff file and tests included), `AGENTS.md`, `ROADMAP.md` and the
   deep scorecard table if the scorecard has already commented. It changes no code.
 

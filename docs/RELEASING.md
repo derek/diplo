@@ -27,6 +27,9 @@ Not measured is never a pass. A check that is missing or still running, or a sco
 incomplete, all mean "wait". The scorecard tries an incomplete run once more after 10 minutes. A scorecard that would run past GitHub's 6-hour job limit (a slow archive, 3 Dec 2026) stops itself, keeps what it finished and continues in a new run, up to three runs; still unfinished after that, it is red ("could not be measured"). The release checks run with the network switched off (Derek, 3 Dec 2026: "Can we not have dependencies on external services in CI?"). The real star, Ember and the ten known answers replay the archive data (catalogue answers and light curves) that the latest nightly run on main saved, so an archive outage on release day does not hold a release. Only the nightly run, the report-only `archives` job and, for now, TRICERATOPS in the Ember check talk to the archives (Derek, 4 Dec 2026: TRICERATOPS makes its own catalogue, image and star-list calls that the saved data does not cover yet; an offline fix is planned). If no saved data is found, the check fails ("not measured") rather than going online; run the nightly workflow on main to save fresh data. The bot merges only
 the exact commit that was checked (squash merge, as release-please needs).
 
+The release is also a **Go/No-Go poll**, as in mission control: each seat reports Go or No-Go with a one-line reason and
+the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats are the Science Officer (Claude Fable), Chief Engineer, Chief Medical Officer and Flight Director; the poll is one comment on the release pull request.
+
 ## The release train
 
 1. A change merges, and release-please proposes the next version.
