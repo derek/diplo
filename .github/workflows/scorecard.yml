@@ -292,6 +292,13 @@ jobs:
             echo "Only $have of 16 slices saved anything: failing on purpose so that 'retry lost runners' re-runs the failed slices (attempt ${{ github.run_attempt }} of 3)" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+      - name: Seconds each job took (shares the jobs fairly next time; Transit Trials tests/scorecard_job_seconds.json)
+        if: ${{ inputs.part == '1' }}
+        continue-on-error: true
+        working-directory: tt
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          python3 tools/scorecard.py --resume-dir "$RUNNER_TEMP/resume" --write-costs "$RUNNER_TEMP/out/job_seconds.json" || true
       - name: Count the slices' results
         if: ${{ inputs.part == '1' }}
         run: echo "Collected $(ls "$RUNNER_TEMP/resume" 2>/dev/null | wc -l) finished real-star results from the parallel slices" | tee -a "$GITHUB_STEP_SUMMARY"
