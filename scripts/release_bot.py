@@ -392,7 +392,52 @@ def saved_data_age_days():
     return (datetime.datetime.now(datetime.timezone.utc) - t).total_seconds() / 86400
 
 
-def post_poll(pr, sha, sc_state, tw_state, nightly, dry=False):
+def science_count_since(tag):
+    """How many commits on main since this tag change science files (the Helmsman counts these)."""
+    if not tag:
+        return None
+    n = 0
+    for c in gh(f'repos/{REPO}/compare/{tag}...main').get('commits', []):
+        if science_files(gh(f"repos/{REPO}/commits/{c['sha']}").get('files', [])):
+            n += 1
+    return n
+
+
+def poll_extras(pr, version, all_tags):
+    """What the four newer seats read: Fable spend, the roadmap section, the changelog text, Astrobot, science count.
+    An input that cannot be read stays None, which the poll counts as No-Go (not measured)."""
+    import go_no_go
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import release_notes
+    x = dict(version=parse_version(version)[:3] if parse_version(version) else None, official=not is_rc(version))
+    try:
+        since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        x['fable_spend'] = go_no_go.fable_spend(c['body'] for c in gh_pages(f'repos/{REPO}/issues/comments?since={since}'))
+        x['fable_budget'] = float(os.environ.get('FABLE_BUDGET') or go_no_go.FABLE_BUDGET)
+    except Exception as e:
+        print(f'  poll: Fable spend not readable: {e}')
+    try:
+        sec = release_notes.roadmap_section(open('ROADMAP.md').read(), '.'.join(version.lstrip('v').split('.')[:2]))
+        x['roadmap_body'] = sec[1] if sec else ''
+        x['pr_body'] = pr.get('body') or ''
+        last = last_official_tag(all_tags)
+        lp = parse_version(last) if last else None
+        x['next_minor'] = go_no_go.next_roadmap_minor(open('ROADMAP.md').read(), lp[:2]) if lp else None
+    except Exception as e:
+        print(f'  poll: roadmap not readable: {e}')
+    try:
+        x['science_count'] = science_count_since(last_official_tag(all_tags))
+    except Exception as e:
+        print(f'  poll: science count not readable: {e}')
+    try:
+        with urllib.request.urlopen('https://astrobot.derek.io/how', timeout=15) as r:
+            x['astrobot_up'] = r.status == 200
+    except Exception:
+        x['astrobot_up'] = False
+    return x
+
+
+def post_poll(pr, sha, sc_state, tw_state, nightly, dry=False, version=None, all_tags=()):
     """Show the Go/No-Go poll (docs/GO_NO_GO.md) as one comment on the release pull request, edited in place. It only
     reports; the merge rules above are unchanged. Never lets a comment failure stop the sweep."""
     try:
@@ -403,7 +448,7 @@ def post_poll(pr, sha, sc_state, tw_state, nightly, dry=False):
         body = go_no_go.render(go_no_go.poll(
             release_state=status_of(sha, RELEASE_STATUS), scorecard_state=sc_state, trackway_state=tw_state,
             tests_ok=tests_ok(sha), nightly=nightly, saved_data_age_days=saved_data_age_days(),
-            trackway_note=tw, held=held))
+            trackway_note=tw, held=held, extra=poll_extras(pr, version, all_tags) if version else None))
         mine = [c for c in gh_pages(f"repos/{REPO}/issues/{pr['number']}/comments") if go_no_go.MARKER in c['body']]
         if mine and mine[-1]['body'] == body:
             return
@@ -503,7 +548,7 @@ def sweep(dry=False):
                     print(f'  could not start {kind}: {e}')
             verdict, why = release_pr_verdict(pr, version, status_of(sha, RELEASE_STATUS), sc_state, nightly,
                                               all_tags, tw_state)
-            post_poll(pr, sha, sc_state, tw_state, nightly, dry)
+            post_poll(pr, sha, sc_state, tw_state, nightly, dry, version, all_tags)
             if verdict == 'start-trackway':
                 continue
         else:
