@@ -1,0 +1,30 @@
+# Rewrite the GitHub release text of official versions with the full notes (scripts/release_notes.py, docs/RELEASING.md).
+# The release-please workflow does this by itself for each new official release; run this by hand for older thin
+# ones: tag = v0.6.0 for one release, or empty for every official release whose text is still short.
+name: release notes
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'official release tag (v0.6.0), or empty for every official release with thin notes'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Write the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${{ inputs.tag }}" ]; then python3 scripts/release_notes.py "${{ inputs.tag }}" --apply
+          else python3 scripts/release_notes.py --backfill --apply; fi
