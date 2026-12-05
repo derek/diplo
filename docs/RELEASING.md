@@ -20,7 +20,7 @@ never-get-worse rule, no number may drop.
 | Code, cutoffs or dependencies (`tools/`, `calibration/`, `pyproject.toml`) | the above, then the **deep scorecard** with nothing worse (about 1 hour, split over 8 parallel runners since 3 Dec 2026; the bot starts it once the tests pass) | merges |
 | **Science change**: a new cutoff file in `calibration/` or a change to a shipped config (`tools/transit/configs/`) | the above, **Claude Fable's review** with no blocking concern ([FABLE_REVIEW.md](FABLE_REVIEW.md); status "fable review", run beside the scorecard), and no other science change merged since the last official release (status "one science change per release") | merges; a second one waits for the next release |
 | Release candidate (`release x.y.z-rcN`) | the "release checks" (installs, test suite, the ruled-out real star) and the latest nightly run on main not failed | merges, tags, publishes to PyPI |
-| Official release (`release x.y.z`, below 1.0) | a release candidate of it on PyPI, the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), and the deep scorecard on the release commit | merges, tags, publishes to PyPI |
+| Official release (`release x.y.z`, below 1.0) | a release candidate of it on PyPI, the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), Trackway, and the deep scorecard on the release commit; all of these start together, as soon as the release pull request exists | merges, tags, publishes to PyPI |
 | 1.0 and later, a pull request from a fork, any draft, anything labelled `hold` | a person | waits |
 
 Not measured is never a pass. A check that is missing or still running, or a scorecard that an archive outage left
@@ -33,10 +33,14 @@ the exact commit that was checked (squash merge, as release-please needs).
 2. If that version has had no release candidate yet, the bot pushes the "start the release candidates" commit
    (`Release-As: x.y.z-rc1`). This is the commit a person used to open by hand (#38, #47).
 3. The candidate's checks pass, so it merges and goes to PyPI. Further fixes become rc2, rc3 and so on.
-4. The candidate becomes official once it is on PyPI, nothing new is waiting, and a nightly run on main that
-   includes it has passed (at most a day). The bot then pushes the "official release" commit
-   (`Release-As: x.y.z`, as in #48).
-5. The official release pull request runs everything, including the deep scorecard. That scorecard run is the
+4. The candidate becomes official once it is on PyPI and nothing new is waiting. The bot then pushes the "official
+   release" commit (`Release-As: x.y.z`, as in #48). Since 5 Dec 2026 it does not wait for a nightly run (Derek: "Let's
+   absolutely get rid of" the overnight wait, "the science is being held back"): the official release pull request
+   runs every check itself. The publish workflow wakes the bot the moment a candidate reaches PyPI, so this step
+   follows within a minute or two.
+5. The official release pull request runs everything, including the deep scorecard. The release checks, Trackway and
+   the deep scorecard run side by side (they used to run one after the other, so a release waited for the sum of
+   their times, not the longest). That scorecard run is the
    version's record. It merges, tags and publishes.
    Right after, the release-please workflow replaces the GitHub release's text with the full notes
    (`scripts/release_notes.py`, since 5 Dec 2026): a plain-language summary from the version's ROADMAP.md section,

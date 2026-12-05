@@ -10,8 +10,8 @@ scorecard's "never get worse" rule (docs/RELEASING.md).
 One sweep does, in order:
 1. Release train. When release-please proposes an official version that has had no release candidate yet, it pushes
    the "start the release candidates" commit (Release-As: X.Y.Z-rc1). When the newest release is a candidate that is
-   on PyPI, nothing new is waiting, and a nightly run on main that includes it passed, it pushes the "official
-   release" commit (Release-As: X.Y.Z). Never for 1.0 or later: those stay Derek's.
+   on PyPI and nothing new is waiting, it pushes the "official release" commit (no wait for a nightly run since
+   5 Dec 2026; the official release pull request runs every check itself) (Release-As: X.Y.Z). Never for 1.0 or later: those stay Derek's.
 2. Each open pull request from this repository that is not a draft and has no `hold` label:
    - ordinary pull request: the tests workflow passed on its newest commit; if it touches code, cutoffs or
      dependencies, the deep scorecard passed on that commit too (the bot starts it once the tests are green);
@@ -93,13 +93,14 @@ def science_files(files):
     return out
 
 
-def train_step(tags, proposed, pending_release_as, nightly_includes_rc, rc_on_pypi):
+def train_step(tags, proposed, pending_release_as, rc_on_pypi):
     """What the release train should push next, or None.
 
     tags: every release tag (v0.5.0-rc1, v0.5.0, ...); proposed: the version on release-please's open pull request,
     or None; pending_release_as: a Release-As commit is already on main since the last release (wait for
-    release-please); nightly_includes_rc: the latest nightly run on main passed and ran on a commit that includes
-    the newest release; rc_on_pypi: the newest release candidate can be installed from PyPI.
+    release-please); rc_on_pypi: the newest release candidate can be installed from PyPI. (Until 5 Dec 2026 a
+    passing nightly run that included the candidate was needed too, which could cost a day; Derek: "Let's absolutely
+    get rid of" it. The official release pull request runs every check itself, so nothing is skipped.)
     Returns ('start-rc', '0.6.0-rc1') or ('promote', '0.5.0') or None.
     """
     if pending_release_as:
@@ -117,7 +118,7 @@ def train_step(tags, proposed, pending_release_as, nightly_includes_rc, rc_on_py
     if not versions or not is_rc(versions[-1]):
         return None
     x = base_version(versions[-1])
-    if parse_version(x)[0] >= 1 or not nightly_includes_rc or not rc_on_pypi:
+    if parse_version(x)[0] >= 1 or not rc_on_pypi:
         return None
     return ('promote', x)
 
@@ -180,6 +181,26 @@ def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tag
     if scorecard_state != 'success':
         return 'wait', f'deep scorecard {scorecard_state}'
     return 'merge', 'official release: release checks and deep scorecard passed'
+
+
+def release_pr_starts(pr, version, scorecard_state, trackway_state, tags):
+    """Which long checks to start on release-please's pull request right now, without waiting for the release checks
+    (Derek, 5 Dec 2026: the release cycle is held back by waiting). The release checks (~75 min for an official
+    version), Trackway (~40 min) and the deep scorecard (~80 min) used to run one after the other; they do not need
+    each other, so they run side by side and the pull request merges when all have passed. Returns a list of
+    'trackway' and/or 'scorecard'. Nothing is started for a draft, a `hold`, 1.0 or later, or an official version
+    that has no release candidate yet (the bot first turns that into a candidate)."""
+    if pr.get('draft') or any(lb['name'] == 'hold' for lb in pr.get('labels', [])):
+        return []
+    p = parse_version(version)
+    if p is None or p[0] >= 1:
+        return []
+    out = []
+    if trackway_state is None:
+        out.append('trackway')
+    if not is_rc(version) and scorecard_state is None and any(is_rc(t) and base_version(t) == version for t in tags):
+        out.append('scorecard')
+    return out
 
 
 # ---------------------------------------------------------------- GitHub
@@ -277,12 +298,6 @@ def nightly_state():
             ok = all(j['conclusion'] in ('success', 'skipped') for j in jobs if not j['name'].endswith('/ archives'))
             return ('success' if ok else 'failure'), run['head_sha']
     return 'none', None
-
-
-def includes(base_sha, head_sha):
-    if not base_sha or not head_sha:
-        return False
-    return gh(f'repos/{REPO}/compare/{base_sha}...{head_sha}')['status'] in ('ahead', 'identical')
 
 
 def tags():
@@ -388,8 +403,8 @@ def push_release_as(kind, version, dry=False):
                 'has had no release candidate yet.')
     else:
         title = f'chore: release {version} (official, not a release candidate)'
-        body = ('Pushed by the release bot (docs/RELEASING.md): the newest release candidate is on PyPI, nothing '
-                'new is waiting, and a nightly run on main that includes it passed.')
+        body = ('Pushed by the release bot (docs/RELEASING.md): the newest release candidate is on PyPI and nothing '
+                'new is waiting. The official release pull request runs every check itself.')
     print(f'  push to main: {title} / Release-As: {version}')
     if dry:
         return
@@ -413,18 +428,13 @@ def sweep(dry=False):
     prs = gh_pages(f'repos/{REPO}/pulls?state=open')
     release_prs = [p for p in prs if p['head']['ref'].startswith(RELEASE_BRANCH)]
     proposed = manifest_version(release_prs[0]['head']['ref']) if release_prs else None
-    nightly, nightly_sha = nightly_state()
+    nightly, _ = nightly_state()
 
     # 1. release train
     newest = sorted((t for t in all_tags if parse_version(t)), key=parse_version)
     newest = newest[-1] if newest else None
-    nightly_ok = False
-    rc_pypi = False
-    if newest and is_rc(newest) and not proposed:
-        tag_sha = gh(f'repos/{REPO}/commits/{newest}')['sha']
-        nightly_ok = nightly == 'success' and includes(tag_sha, nightly_sha)
-        rc_pypi = on_pypi(newest.lstrip('v'))
-    step = train_step(all_tags, proposed, release_as_pending(all_tags), nightly_ok, rc_pypi)
+    rc_pypi = bool(newest and is_rc(newest) and not proposed and on_pypi(newest.lstrip('v')))
+    step = train_step(all_tags, proposed, release_as_pending(all_tags), rc_pypi)
     print(f'release train: newest {newest}, proposed {proposed}, nightly {nightly} -> {step or "nothing to do"}')
     if step:
         push_release_as(*step, dry=dry)
@@ -439,16 +449,23 @@ def sweep(dry=False):
         print(f"#{pr['number']} {pr['title']} ({pr['head']['ref']} @ {sha[:7]})")
         if pr['head']['ref'].startswith(RELEASE_BRANCH):
             version = manifest_version(pr['head']['ref'])
-            verdict, why = release_pr_verdict(pr, version, status_of(sha, RELEASE_STATUS),
-                                              status_of(sha, SCORECARD_STATUS), nightly, all_tags,
-                                              status_of(sha, TRACKWAY_STATUS))
-            if verdict == 'start-trackway':
-                print(f'  -> {verdict}: {why}')
+            sc_state, tw_state = status_of(sha, SCORECARD_STATUS), status_of(sha, TRACKWAY_STATUS)
+            for kind in release_pr_starts(pr, version, sc_state, tw_state, all_tags):
+                print(f'  -> start {kind} now, beside the release checks')
                 try:
-                    dispatch('trackway.yml', pr['head']['ref'], dry=dry)
-                    set_status(sha, TRACKWAY_STATUS, 'pending', 'queued (about 40 minutes)', dry=dry)
+                    if kind == 'trackway':
+                        dispatch('trackway.yml', pr['head']['ref'], dry=dry)
+                        set_status(sha, TRACKWAY_STATUS, 'pending', 'queued (about 40 minutes)', dry=dry)
+                        tw_state = 'pending'
+                    else:
+                        dispatch('scorecard.yml', 'main', dry=dry, sha=sha, ref=pr['head']['ref'])
+                        set_status(sha, SCORECARD_STATUS, 'pending', 'queued (about 1 hour)', dry=dry)
+                        sc_state = 'pending'
                 except Exception as e:
-                    print(f'  could not start Trackway: {e}')
+                    print(f'  could not start {kind}: {e}')
+            verdict, why = release_pr_verdict(pr, version, status_of(sha, RELEASE_STATUS), sc_state, nightly,
+                                              all_tags, tw_state)
+            if verdict == 'start-trackway':
                 continue
         else:
             files = gh_pages(f"repos/{REPO}/pulls/{pr['number']}/files")
