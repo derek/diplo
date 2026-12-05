@@ -298,11 +298,14 @@ def test_fanout_is_off_unless_asked(monkeypatch):
     assert fanout.backend() == (None, 0)                     # no token: no helpers, nothing breaks
 
 
+WF = os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows')
+
+
+@pytest.mark.skipif(not os.path.isdir(WF), reason='run from a checkout, not the installed package')
 def test_ember_check_asks_for_helpers():
-    wf = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows', 'tests.yml')))
+    wf = yaml.safe_load(open(os.path.join(WF, 'tests.yml')))
     env = wf['jobs']['full-star']['env']
     assert env['DIPLO_TRICERATOPS_FANOUT'] == 'github' and int(env['DIPLO_TRICERATOPS_HELPERS']) >= 1
     assert wf['jobs']['full-star']['permissions']['actions'] == 'write'
-    hw = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
-                                          'triceratops-helpers.yml')))
+    hw = yaml.safe_load(open(os.path.join(WF, 'triceratops-helpers.yml')))
     assert 'helper' in hw['jobs']
