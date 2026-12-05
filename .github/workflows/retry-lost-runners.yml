@@ -7,7 +7,7 @@ name: retry lost runners
 # GitHub reads this file from the default branch, so it works for runs from any branch.
 on:
   workflow_run:
-    workflows: [nightly, trackway]
+    workflows: [nightly, trackway, deep scorecard]
     types: [completed]
 
 permissions:

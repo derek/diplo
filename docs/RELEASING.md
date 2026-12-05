@@ -61,7 +61,7 @@ the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats ar
 
 ## Speed: a scorecard is not run again for the same science
 
-A deep scorecard takes about an hour in 12 parallel slices, and used to start again from zero on every push to a pull
+A deep scorecard takes about an hour in 16 parallel slices, and used to start again from zero on every push to a pull
 request (the release pull request is rebuilt each time main moves; 0.7.1 lost 3 hours that way on 5 Dec 2026). Now the
 first job of `scorecard.yml` ("reuse") takes a **science fingerprint** of the commit (`scripts/science_fingerprint.py`):
 a hash of everything that can move a number, and the bot never has to know which stars a change touches.
