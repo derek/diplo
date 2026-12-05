@@ -695,7 +695,8 @@ p.lead { color:var(--muted); margin:0 0 20px }
 .chart { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; height:320px }
 .minis { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px }
 .mini { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px }
-.mini h3 { font-size:.9rem; font-weight:600; margin:0 0 6px } .mini .mc { height:170px }
+.mini h3 { font-size:.9rem; font-weight:600; margin:0 0 6px; display:flex; justify-content:space-between; gap:8px }
+.mini .dir { font-size:.75rem; font-weight:500; color:var(--good); white-space:nowrap } .mini .mc { height:170px }
 .tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px }
 table { border-collapse:collapse; width:100%; font-size:.9rem } th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap }
 th:first-child, td:first-child { text-align:left } th { color:var(--muted); font-weight:600 }
@@ -713,9 +714,10 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   <span id="twv"></span></p>
   <div id="latest"></div>
   <p class="lead" id="ranges"></p>
-  <h2>Science: one chart per test (taller is better, except false alarms)</h2>
+  <p class="pick"><label><input type="checkbox" id="rcs"> Show release candidates (rc)</label></p>
+  <h2>Science: one chart per test</h2>
   <div class="minis" id="scigrid"></div>
-  <h2>Speed: one chart per step (seconds, less is better)</h2>
+  <h2>Speed: one chart per step (seconds)</h2>
   <div class="minis" id="spdgrid"></div>
   <h2>Compare two releases</h2>
   <div class="pick"><label>Before <select id="pa"></select></label><label>After <select id="pb"></select></label></div>
@@ -771,25 +773,38 @@ const SHORT = { planets_found: 'planets found', planets_within: 'planets passing
 // one colour per release, oldest (light) to newest (dark), so the bars of a test read left to right in time
 const ramp = i => `hsl(215, 70%, ${80 - 50 * (D.length < 2 ? 1 : i / (D.length - 1))}%)`;
 const legend = { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } };
-// small charts, one per test and one per speed step: one bar per release, oldest (light) to newest (dark)
-function mini(grid, title, values, top, whole) {
+// small charts, one per test and one per speed step: one bar per release, oldest (light) to newest (dark).
+// Release candidates are hidden unless the switch is on. Each chart says which way is better.
+const isRC = d => /rc\d*$/.test(d.label);
+let charts = [];
+function mini(grid, rows, title, values, better, top, whole) {
   const box = document.createElement('div'); box.className = 'mini';
-  box.innerHTML = `<h3>${esc(title)}</h3><div class="mc"><canvas></canvas></div>`;
+  const dir = better > 0 ? '↑ higher is better' : '↓ lower is better';
+  box.innerHTML = `<h3><span>${esc(title)}</span><span class="dir">${dir}</span></h3><div class="mc"><canvas></canvas></div>`;
   document.getElementById(grid).appendChild(box);
-  new Chart(box.querySelector('canvas'), { type: 'bar',
-    data: { labels, datasets: [{ data: values, backgroundColor: D.map((d, i) => ramp(i)) }] },
+  const shade = i => `hsl(215, 70%, ${80 - 50 * (rows.length < 2 ? 1 : i / (rows.length - 1))}%)`;
+  charts.push(new Chart(box.querySelector('canvas'), { type: 'bar',
+    data: { labels: rows.map(d => d.label), datasets: [{ data: values, backgroundColor: rows.map((d, i) => shade(i)) }] },
     options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
-      scales: { x: { grid: { display: false }, ticks: { ...tick, autoSkip: true, maxRotation: 0, font: { size: 10 } } },
-                y: { beginAtZero: true, max: top || undefined, grid: { color: css('--line') }, ticks: { ...tick, precision: whole ? 0 : undefined, font: { size: 10 } } } } } });
+      scales: { x: { grid: { display: false }, ticks: { color: css('--muted'), autoSkip: true, maxRotation: 0, font: { size: 10 } } },
+                y: { beginAtZero: true, max: top || undefined, grid: { color: css('--line') },
+                     ticks: { color: css('--muted'), precision: whole ? 0 : undefined, font: { size: 10 } } } } } }));
 }
-for (const k of keys) {
-  const top = Math.max(0, ...D.map(d => d.out_of[k] || 0));
-  mini('scigrid', (SHORT[k] || W[k]) + (top ? ` (out of ${top})` : ''), D.map(d => d.metrics[k]), top || 1, true);
+function drawMinis() {
+  charts.forEach(c => c.destroy()); charts = [];
+  for (const g of ['scigrid', 'spdgrid']) document.getElementById(g).innerHTML = '';
+  const rows = document.getElementById('rcs').checked ? D : D.filter(d => !isRC(d));
+  for (const k of keys) {
+    const top = Math.max(0, ...rows.map(d => d.out_of[k] || 0));
+    mini('scigrid', rows, (SHORT[k] || W[k]).replace(' (fewer is better)', '') + (top ? ` (out of ${top})` : ''),
+         rows.map(d => d.metrics[k]), B[k] || -1, top || 1, true);
+  }
+  mini('spdgrid', rows, 'median seconds per star', rows.map(d => d.median), -1);
+  const stepNames = [...new Set(rows.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
+    Math.max(...rows.map(d => d.steps[b] || 0)) - Math.max(...rows.map(d => d.steps[a] || 0)));
+  for (const st of stepNames) mini('spdgrid', rows, st + ' (all stars)', rows.map(d => d.steps[st] || 0), -1);
 }
-mini('spdgrid', 'median seconds per star', D.map(d => d.median));
-const stepNames = [...new Set(D.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
-  Math.max(...D.map(d => d.steps[b] || 0)) - Math.max(...D.map(d => d.steps[a] || 0)));
-for (const st of stepNames) mini('spdgrid', st + ' (all stars)', D.map(d => d.steps[st] || 0));
+document.getElementById('rcs').onchange = drawMinis; drawMinis();
 let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
 for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
 document.getElementById('layers').innerHTML = t;
