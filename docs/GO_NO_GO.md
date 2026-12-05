@@ -1,7 +1,8 @@
 # Release Go/No-Go
 
 **Since 5 Dec 2026** (Derek: "mission control's Go. No Go.") a release is a poll. Each seat in the control room
-looks at its own part of the release and answers **Go** or **No-Go** with a one-line reason. The release goes ahead
+looks at its own part of the release and answers **Go** or **No-Go** with a one-line reason. This poll is report-only for now: the release bot
+merges on the checks and the deep scorecard, and a No-Go here does not stop it. Meant rule: the release goes ahead
 only when every seat says Go. A seat that cannot tell (a check missing, an outage, not measured) says No-Go: not
 measured is never a pass.
 

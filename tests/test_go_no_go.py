@@ -82,6 +82,12 @@ def test_next_roadmap_minor_and_spend():
     assert g.fable_spend(['Fable review ... about $1.35, 4 min', 'other about $9.00']) == 1.35
 
 
+def test_spend_ignores_the_crew_card_itself():
+    card = g.MARKER + '\n| Quartermaster | **No-Go** | Fable reviews cost about $990 in 30 days |'
+    assert g.fable_spend([card, 'Fable review ... about $0.69, 3 min']) == 0.69
+    assert 'only reports' in g.render([('Helmsman', g.GO, 'x')])
+
+
 def test_quoted_tool_message_is_not_a_hit():
     assert g.banned_words('The tool said ("Insufficient information to validate") and we kept it.') == []
     assert g.banned_words('we validate the result') == ['validate']
