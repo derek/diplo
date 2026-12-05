@@ -186,3 +186,10 @@ Since 0.7.1 the tool's look-ups for a star (nearby stars from MAST, TESScut imag
 saved once in the cache under `triceratops/setup/` and replayed, which saves 1 to 5 minutes per star and lets it run
 offline. A setup where a look-up failed is never saved. Delete the file to fetch it again, or set
 `DIPLO_TRICERATOPS_SETUP_CACHE=0` to always fetch.
+
+### Can TRICERATOPS use more than one machine?
+Yes, on GitHub Actions (optional, off by default): set `DIPLO_TRICERATOPS_FANOUT=github`,
+`DIPLO_TRICERATOPS_HELPERS` (how many helper machines, default 4) and `GH_TOKEN` (a token that may start workflows in
+the repository named by `GITHUB_REPOSITORY`, which needs `triceratops-helpers.yml`). Helpers that fail, are slow (over
+`DIPLO_TRICERATOPS_HELPER_WAIT_MIN`, default 30) or set the star up differently are ignored and their runs done
+locally.

@@ -188,3 +188,121 @@ def test_saved_setup_is_per_star_sectors_and_tool_version(tool, monkeypatch):
     assert a != vetters._setup_path(1000, [40], 10) and a != vetters._setup_path(1001, [40, 41], 10)
     monkeypatch.setattr(sys.modules['triceratops'], '__version__', '9.10')
     assert a != vetters._setup_path(1000, [40, 41], 10)
+
+
+# ---- runs shared with helper machines (fanout.py) ----
+
+from transit import fanout                                              # noqa: E402
+
+
+class FakeHelpers:
+    """Stands in for GitHub: start() keeps the spec, collect() runs each helper here and reads its printed line."""
+    def __init__(self, helpers, tweak=None, fail=()):
+        self.helpers, self.tweak, self.fail, self.cancelled = helpers, tweak, set(fail), False
+
+    def start(self, spec_text, helpers):
+        self.spec_text = spec_text
+        return dict(tag='t', run=42, started=0.0)
+
+    def collect(self, h, deadline):
+        import io, contextlib
+        out = []
+        for i in range(self.helpers):
+            if i in self.fail:
+                out.append(None)
+                continue
+            if self.tweak:
+                self.tweak(i)
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                fanout.helper(self.spec_text, i, self.helpers)
+            out.append(fanout.parse('2026-12-05T09:00:00Z ' + log.getvalue()))
+            Tool.mass = 1.0
+        return out
+
+    def cancel(self, h):
+        self.cancelled = True
+
+
+def _with_helpers(monkeypatch, fake):
+    monkeypatch.setattr(fanout, 'backend', lambda: (fake, fake.helpers))
+
+
+def test_helpers_do_their_share_and_the_answers_come_back(tool, monkeypatch):
+    fake = FakeHelpers(3)
+    _with_helpers(monkeypatch, fake)
+    c = _score(n_runs=8)
+    assert c.outcome != UNMEASURED and len(c.extra['runs']) == 8
+    h = c.extra['inputs']['helpers']
+    assert h['answered'] == 3 and h['runs_from_helpers'] == 6       # 8 runs over 4 machines: 2 each
+    assert _count('runs') == 8 and len(set(r[0] for r in c.extra['runs'])) == 8
+
+
+def test_go_red_a_helper_set_up_differently_is_not_used(tool, monkeypatch):
+    def other_star(i):
+        if i == 1:
+            Tool.mass = 0.9                         # helper 1 sees a different star mass
+    fake = FakeHelpers(3, tweak=other_star)
+    _with_helpers(monkeypatch, fake)
+    c = _score(n_runs=8)
+    h = c.extra['inputs']['helpers']
+    assert h['answered'] == 2 and h['runs_from_helpers'] == 4 and len(c.extra['runs']) == 8
+    assert _count('runs') == 2 + 2 + 2 + 2 + 2      # main 2 + three helpers 2 each + 2 redone here
+
+
+def test_missing_helpers_mean_every_run_here(tool, monkeypatch):
+    fake = FakeHelpers(3, fail={0, 1, 2})
+    _with_helpers(monkeypatch, fake)
+    c = _score(n_runs=8)
+    assert len(c.extra['runs']) == 8 and c.extra['inputs']['helpers']['runs_from_helpers'] == 0
+
+
+def test_helpers_that_never_finish_are_cancelled_and_the_runs_done_here(tool, monkeypatch):
+    fake = FakeHelpers(3)
+    monkeypatch.setattr(FakeHelpers, 'collect', lambda self, h, d: [])     # waited until the deadline
+    _with_helpers(monkeypatch, fake)
+    c = _score(n_runs=8)
+    assert len(c.extra['runs']) == 8 and fake.cancelled and _count('runs') == 8
+
+
+def test_go_red_helpers_still_hand_back_the_placeholder(tool, monkeypatch):
+    """The helpers' logs and probabilities reach the placeholder check like local ones."""
+    tool.mass = float('nan')
+    fake = FakeHelpers(3)
+    monkeypatch.setattr(FakeHelpers, 'collect', lambda self, h, d: [
+        (setattr(Tool, 'mass', float('nan')), _helper_answer(self, i))[1] for i in range(self.helpers)])
+    _with_helpers(monkeypatch, fake)
+    c = _score(n_runs=8, guard=dict(GUARD, require_star=[]))
+    assert c.outcome == UNMEASURED and 'Insufficient information' in c.reason
+
+
+def _helper_answer(fake, i):
+    import io, contextlib
+    with contextlib.redirect_stdout(io.StringIO()) as log:
+        fanout.helper(fake.spec_text, i, fake.helpers)
+    return fanout.parse(log.getvalue())
+
+
+def test_spec_round_trip_and_shares():
+    assert fanout.shares(25, 5) == [5, 5, 5, 5, 5] and fanout.shares(5, 4) == [2, 1, 1, 1] and sum(fanout.shares(20, 3)) == 20
+    sp = dict(a=[1.5, 2.0], b='x')
+    assert fanout.unpack(fanout.pack(sp)) == sp
+    assert fanout.parse('noise\n2026 ' + fanout.MARK + fanout.pack(sp) + '\nmore') == sp
+    assert fanout.parse('no answer here') is None
+
+
+def test_fanout_is_off_unless_asked(monkeypatch):
+    monkeypatch.delenv('DIPLO_TRICERATOPS_FANOUT', raising=False)
+    assert fanout.backend() == (None, 0)
+    monkeypatch.setenv('DIPLO_TRICERATOPS_FANOUT', 'github')
+    monkeypatch.delenv('GH_TOKEN', raising=False); monkeypatch.delenv('GITHUB_TOKEN', raising=False)
+    assert fanout.backend() == (None, 0)                     # no token: no helpers, nothing breaks
+
+
+def test_ember_check_asks_for_helpers():
+    wf = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows', 'tests.yml')))
+    env = wf['jobs']['full-star']['env']
+    assert env['DIPLO_TRICERATOPS_FANOUT'] == 'github' and int(env['DIPLO_TRICERATOPS_HELPERS']) >= 1
+    assert wf['jobs']['full-star']['permissions']['actions'] == 'write'
+    hw = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
+                                          'triceratops-helpers.yml')))
+    assert 'helper' in hw['jobs']

@@ -149,16 +149,27 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
             args = dict(time=np.asarray(phase), flux_0=np.asarray(flux), flux_err_0=float(flux_err), P_orb=float(P),
                         parallel=bool(parallel), **kw)
             workers = triceratops_workers()
-            more = {}
+            more, drop, raw_n = {}, [], 0
             if pixel_exclusion is not None:
                 px = pixel_exclusion
                 drop, more['pixel_exclusion'] = pixel_drops(T.stars, px.get('pixels'), px.get('host'), px['min_dchi2'],
                                                             px.get('match_arcsec', 2.0), px.get('max_dmag', 0.5))
                 if drop:
-                    raw = run_many(T, args, int(px.get('raw_runs', 0)), workers, label='run with every neighbour in')
-                    more['pixel_exclusion']['raw_runs'] = [r[:2] for r in raw]
-                    T.stars.loc[T.stars['ID'].astype(str).isin(drop), 'tdepth'] = 0.0
-            judged = run_many(T, args, int(n_runs), workers)
+                    raw_n = int(px.get('raw_runs', 0))
+            fan = _start_helpers(T, tic, sectors, depth, apertures, drop, raw_n, int(n_runs), args)
+            if drop:
+                before = fan.copy_of(T) if fan else None
+                raw = run_many(T, args, fan.mine(raw_n) if fan else raw_n, workers, label='run with every neighbour in')
+                T.stars.loc[T.stars['ID'].astype(str).isin(drop), 'tdepth'] = 0.0
+            judged = run_many(T, args, fan.mine(int(n_runs)) if fan else int(n_runs), workers)
+            if fan:
+                got = fan.collect()
+                if drop:
+                    raw = fan.complete(raw, got.get('raw', []), raw_n, lambda k: run_many(before, args, k, workers))
+                judged = fan.complete(judged, got.get('judged', []), int(n_runs), lambda k: run_many(T, args, k, workers))
+                rec['helpers'] = fan.record()
+            if drop:
+                more['pixel_exclusion']['raw_runs'] = [r[:2] for r in raw]
             runs = [r[:2] for r in judged]
             probs = [r[2] for r in judged]     # only the judged runs are checked for a placeholder answer
             rec['workers'] = workers
@@ -328,6 +339,72 @@ def run_many(T, args, n, workers, label='run'):
     for r in out:
         print(r[4], end='')
     return out
+
+
+class _Helpers:
+    """One score's runs shared with helper machines (fanout.py); every run they do not deliver is run here."""
+
+    def __init__(self, remote, helpers, sp, handle):
+        self.remote, self.helpers, self.sp, self.handle = remote, helpers, sp, handle
+        self.delivered, self.answers = {}, 0
+
+    def mine(self, n):
+        from . import fanout
+        return fanout.shares(n, self.helpers + 1)[self.helpers]
+
+    @staticmethod
+    def copy_of(T):
+        import pickle
+        return pickle.loads(pickle.dumps(T))
+
+    def collect(self):
+        import time
+        from . import fanout
+        wait = 60 * float(os.environ.get('DIPLO_TRICERATOPS_HELPER_WAIT_MIN', '30'))
+        answers = self.remote.collect(self.handle, self.handle['started'] + wait)
+        if not answers:
+            self.remote.cancel(self.handle)
+        got = {}
+        for a in answers:
+            use = fanout.usable(a, self.sp)
+            self.answers += bool(use)
+            for lab, runs in use.items():
+                got.setdefault(lab, []).extend(runs)
+        return got
+
+    def complete(self, local, remote, n, run_here):
+        """The local runs, then the helpers' (at most what was asked), then any still missing run here."""
+        out = list(local) + list(remote)[:max(0, n - len(local))]
+        self.delivered[len(self.delivered)] = len(out) - len(local)
+        for r in out[len(local):]:          # the helpers' printed logs join the captured log, in run order
+            print(r[4], end='')
+        if len(out) < n:
+            out += run_here(n - len(out))   # (run_many prints its own)
+        return out
+
+    def record(self):
+        return dict(service=type(self.remote).__name__.lower(), helpers=self.helpers, answered=self.answers,
+                    runs_from_helpers=sum(self.delivered.values()), run=self.handle.get('run'))
+
+
+def _start_helpers(T, tic, sectors, depth, apertures, drop, raw_n, n_runs, args):
+    """Hand part of the runs to helper machines when DIPLO_TRICERATOPS_FANOUT names a service; else None."""
+    import sys
+    from . import fanout
+    remote, helpers = fanout.backend()
+    if remote is None or raw_n + n_runs < 2:
+        return None
+    try:
+        after = _Helpers.copy_of(T)
+        if drop:
+            after.stars.loc[after.stars['ID'].astype(str).isin(drop), 'tdepth'] = 0.0
+        phases = ([('raw', raw_n, [], fanout.fingerprint(T))] if raw_n else []) + \
+                 [('judged', n_runs, list(drop), fanout.fingerprint(after))]
+        sp = fanout.spec(tic, sectors, 10, depth, apertures, phases, args)
+        return _Helpers(remote, helpers, sp, remote.start(fanout.pack(sp), helpers))
+    except Exception as ex:                         # no helpers: every run here, as before
+        print(f'TRICERATOPS helpers not started ({type(ex).__name__}: {ex})', file=sys.stderr)
+        return None
 
 
 def missing_star_inputs(stars, need):
