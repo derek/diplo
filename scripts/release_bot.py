@@ -20,7 +20,10 @@ One sweep does, in order:
    - release-please's pull request: the "release checks" passed; a release candidate also needs the latest nightly
      run on main not to have failed; an official version needs a release candidate of it, the deep scorecard on the
      release commit, and a version below 1.0.
-   Then it squash-merges exactly the commit that was checked and starts release-please on main.
+   Then it squash-merges exactly the commit that was checked. Every ready pull request merges in the same sweep, and
+   release-please starts once after them (5 Dec 2026); every open pull request shows a "merge freeze" status.
+The version of a new release follows the roadmap's rule (planned_version): a science change since the last official
+release makes a minor version, anything else a patch.
 
 Nothing is counted as a pass that was not measured: a missing check, a check still running or a scorecard that could
 not finish all mean "wait". The repository variable RELEASE_BOT=off stops the bot entirely.
@@ -95,7 +98,29 @@ def science_files(files):
     return out
 
 
-def train_step(tags, proposed, pending_release_as, publish_failed):
+def planned_version(tags, proposed, science_merged):
+    """The version the next release should carry, from the roadmap's rule rather than from commit types.
+
+    A minor release (0.8, 0.9, ...) is one science change (ROADMAP.md); everything else (speed, tooling, fixes, docs)
+    is a patch. release-please counts any `feat:` commit as a minor bump, so on 5 Dec 2026 it proposed 0.8.0 for a
+    speed-up plus the fake-moon tooling, and a person had to cut it back to 0.7.1 by hand (#110). So: a science change
+    merged since the last official release -> the next minor (x.Y+1.0); none -> the next patch (x.y.Z+1). It never
+    goes backwards: if any tag is already at or past the planned version (other than a candidate of it), or there is no
+    official release yet, release-please's own proposal stands. Returns 'X.Y.Z' (no rc suffix)."""
+    if not proposed or parse_version(proposed) is None:
+        return proposed
+    official = sorted((t for t in tags if parse_version(t) and not is_rc(t)), key=parse_version)
+    if not official:
+        return base_version(proposed)
+    a, b, c, _ = parse_version(official[-1])
+    want = f'{a}.{b + 1}.0' if science_merged else f'{a}.{b}.{c + 1}'
+    w = parse_version(want)[:3]
+    if any(parse_version(t)[:3] > w or (parse_version(t)[:3] == w and not is_rc(t)) for t in tags if parse_version(t)):
+        return base_version(proposed)
+    return want
+
+
+def train_step(tags, proposed, pending_release_as, publish_failed, planned=None):
     """What the release train should push next, or None.
 
     tags: every release tag (v0.5.0-rc1, v0.5.0, ...); proposed: the version on release-please's open pull request,
@@ -103,14 +128,16 @@ def train_step(tags, proposed, pending_release_as, publish_failed):
     release-please); publish_failed: the newest release's PyPI upload (its publish workflow, which re-runs the install tests first) ended in failure. The bot assumes that re-test will pass and does not wait for the upload (Derek, 5 Dec 2026: "assume it will pass and get the next release rolling"); a failure stops the next step instead. (Until 5 Dec 2026 a
     passing nightly run that included the candidate was needed too, which could cost a day; Derek: "Let's absolutely
     get rid of" it. The official release pull request runs every check itself, so nothing is skipped.)
+    planned: the version the roadmap rule picks (planned_version); when given, the candidates start at it instead of
+    release-please's proposal.
     Returns ('start-rc', '0.6.0-rc1') or ('promote', '0.5.0') or None.
     """
     if pending_release_as:
         return None
     versions = sorted((t for t in tags if parse_version(t)), key=parse_version)
     if proposed and not is_rc(proposed):
-        x = base_version(proposed)
-        if parse_version(x)[0] >= 1:
+        x = base_version(planned or proposed)
+        if parse_version(x)[0] >= 1 or parse_version(base_version(proposed))[0] >= 1:
             return None                                     # 1.0 and later: Derek
         if not any(is_rc(t) and base_version(t) == x for t in versions):
             return ('start-rc', f'{x}-rc1')
@@ -126,6 +153,7 @@ def train_step(tags, proposed, pending_release_as, publish_failed):
 
 
 FREEZE_PASS_LABEL = 'release-fix'          # a pull request carrying this label may merge while a release is frozen
+FREEZE_STATUS = 'merge freeze'             # shown on every open pull request, so a merge by hand sees it jumps the queue
 
 
 def freeze_reason(tags, proposed, release_pr_held=False, freeze_on=True):
@@ -506,17 +534,34 @@ def post_poll(pr, sha, sc_state, tw_state, nightly, dry=False, version=None, all
         print(f'  could not post the Go/No-Go poll: {e}')
 
 
+def freeze_status(pr, frozen):
+    """(state, text) of the "merge freeze" status for an ordinary pull request: yellow while a release is in flight and
+    the pull request may not jump the queue, green otherwise. Report only for the bot (it reads the freeze itself); it
+    is there so that a person, or a session merging by hand, sees the queue (5 Dec 2026: two merges by hand during
+    the 0.7.1-rc1 checks restarted them twice)."""
+    if frozen and not any(lb['name'] == FREEZE_PASS_LABEL for lb in pr.get('labels', [])):
+        return 'pending', f'waits: {frozen}. Merging by hand restarts the release checks'
+    if frozen:
+        return 'success', 'release-fix: may merge during the release'
+    return 'success', 'no release in flight'
+
+
+def after_merges(dry=False):
+    """What every merge needs once (not once per merge): release-please, then the website."""
+    dispatch('release-please.yml', 'main', dry=dry)           # a merge by the built-in token starts nothing itself
+    try:                                                      # ...so the website (pages.yml) is rebuilt the same way: after
+        dispatch('pages.yml', 'main', dry=dry)                # the #78 merge, Strata stayed old until someone dispatched it
+    except Exception as e:                                    # never let a website rebuild undo a merge that happened
+        print(f'  could not rebuild the website: {e}')
+
+
 def merge(pr, why, dry=False):
+    """Squash-merge exactly the commit that was checked. The caller runs after_merges() once afterwards."""
     print(f"  MERGE #{pr['number']} ({why})")
     if dry:
         return
     gh(f"repos/{REPO}/pulls/{pr['number']}/merge", 'PUT',
        dict(merge_method='squash', sha=pr['head']['sha']))   # only the exact commit that was checked
-    dispatch('release-please.yml', 'main')                    # a merge by the built-in token starts nothing itself
-    try:                                                      # ...so the website (pages.yml) is rebuilt the same way: after
-        dispatch('pages.yml', 'main')                         # the #78 merge, Strata stayed old until someone dispatched it
-    except Exception as e:                                    # never let a website rebuild undo a merge that happened
-        print(f'  could not rebuild the website: {e}')
 
 
 def push_release_as(kind, version, dry=False):
@@ -562,7 +607,15 @@ def sweep(dry=False):
     failed_publish = publish_failed(newest) if newest else False
     if failed_publish:
         print(f'{newest} FAILED to publish to PyPI (publish workflow): no further release until a person looks at it')
-    step = train_step(all_tags, proposed, release_as_pending(all_tags), failed_publish)
+    planned = None
+    if proposed and not is_rc(proposed):                    # only needed when the candidates may start now
+        try:
+            planned = planned_version(all_tags, proposed, science_since(last_official_tag(all_tags)))
+        except Exception as e:                              # cannot tell: release-please's number, as before
+            print(f'  could not plan the version from the roadmap rule: {e}')
+        if planned and planned != base_version(proposed):
+            print(f'  version: release-please proposed {proposed}; the roadmap rule says {planned}')
+    step = train_step(all_tags, proposed, release_as_pending(all_tags), failed_publish, planned)
     print(f'release train: newest {newest}, proposed {proposed}, nightly {nightly} -> {step or "nothing to do"}')
     if step:
         push_release_as(*step, dry=dry)
@@ -576,6 +629,7 @@ def sweep(dry=False):
     official = last_official_tag(all_tags)
     other_science = None
     science_checked = False
+    merged = []                                             # ordinary pull requests merged in this sweep
     for pr in sorted(prs, key=lambda p: p['number']):
         sha = pr['head']['sha']
         print(f"#{pr['number']} {pr['title']} ({pr['head']['ref']} @ {sha[:7]})")
@@ -597,6 +651,8 @@ def sweep(dry=False):
                     print(f'  could not start {kind}: {e}')
             verdict, why = release_pr_verdict(pr, version, status_of(sha, RELEASE_STATUS), sc_state, nightly,
                                               all_tags, tw_state, failed_publish)
+            if verdict == 'merge' and merged:               # main moved in this sweep (a release-fix): what was checked
+                verdict, why = 'wait', 'main moved in this sweep: release-please rebuilds the release first'   # is stale
             post_poll(pr, sha, sc_state, tw_state, nightly, dry, version, all_tags)
             if verdict == 'start-trackway':
                 continue
@@ -615,6 +671,10 @@ def sweep(dry=False):
                 review = start_review(pr, sha, review, dry)
             verdict, why = ordinary_pr_verdict(pr, files, tok, status_of(sha, SCORECARD_STATUS),
                                                other_science if sci else None, review, frozen)
+            if not pr.get('draft'):
+                fs, ftext = freeze_status(pr, frozen)
+                if status_of(sha, FREEZE_STATUS) != fs:
+                    set_status(sha, FREEZE_STATUS, fs, ftext, dry=dry)
             if science_files(files) and not pr.get('draft'):
                 state = 'pending' if 'one science change' in why else 'success'
                 if status_of(sha, SCIENCE_STATUS) != state:
@@ -640,7 +700,19 @@ def sweep(dry=False):
             except RuntimeError as e:                       # a conflict, or the branch moved: try again next sweep
                 print(f'  could not merge: {e}')
                 continue
-            return                                          # one merge per sweep: the others re-check against new main
+            if pr['head']['ref'].startswith(RELEASE_BRANCH):
+                after_merges(dry)
+                return                                      # a release: the next sweep sees its tag and the freeze lift
+            # Every ready pull request merges in this sweep, and release-please runs once after them (5 Dec 2026).
+            # One merge per sweep used to start the next release after the first merge, which froze the rest behind
+            # it, and each later merge rebuilt the release pull request and restarted its checks.
+            merged.append(pr['number'])
+            if science_files(files):
+                other_science = f"#{pr['number']} (merged in this sweep)"   # one science change per release
+                science_checked = True
+    if merged:
+        print(f'merged {len(merged)} pull request(s) in one sweep: {", ".join(f"#{n}" for n in merged)}')
+        after_merges(dry)
 
 
 def main(argv=None):

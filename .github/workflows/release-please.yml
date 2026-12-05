@@ -6,7 +6,8 @@
 # an official version below 1.0 after the deep scorecard too (Derek, 2 Dec 2026). 1.0 waits for Derek.
 # Merging the PR is the release:
 # release-please then tags it and publishes the GitHub release, and starts workflow.yml on the new tag,
-# which re-runs every check (incl. the real star) before uploading to PyPI.
+# which uploads to PyPI after the checks (it re-runs them only if the files differ from what the release pull
+# request's checks passed on, or those checks are not green).
 # (A release made with the built-in token does not start other workflows by itself; starting one by
 # workflow_dispatch is the exception GitHub allows, so the upload runs on the tag, as before.)
 name: release-please

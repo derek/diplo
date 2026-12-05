@@ -1,5 +1,6 @@
-# Publish DIPLO to PyPI. Runs only for a GitHub release (Derek merges release-please's release PR, or publishes
-# one by hand), never on an ordinary push.
+# Publish DIPLO to PyPI. Runs only for a GitHub release (the release bot merges release-please's release PR, or a
+# person publishes one by hand), never on an ordinary push. The install checks run first, unless the release pull
+# request's own checks already passed on exactly these files (job checked, 5 Dec 2026).
 # PyPI trusts this exact file through "trusted publishing" (project diplo, owner derek, repo diplo,
 # workflow workflow.yml, environment pypi), so no password or token is stored anywhere.
 # The `pypi` environment (repo Settings > Environments) can require Derek's approval before upload.
@@ -14,7 +15,46 @@ permissions:
   contents: read
 
 jobs:
+  checked:
+    # A release pull request already ran every check this upload would run, and more (installs on Linux and both
+    # Macs, the real star; an official version also Ember and the known answers), on the same files. Running them
+    # again on the tag cost about 35 minutes per release (5 Dec 2026). So: if this commit is the squash merge of a
+    # release pull request, its files are exactly the files of the commit those checks passed on (same git tree), and
+    # that commit's "release checks" status is green, the upload goes ahead without running them again. Anything
+    # else (a release made by hand, main moved before the merge, a status that is missing, red or unreadable) runs
+    # every check, as before. This job never fails: if it cannot tell, the checks run.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      already: ${{ steps.c.outputs.already }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set +e
+          echo already=false >> "$GITHUB_OUTPUT"
+          head=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null and (.head.ref | startswith("release-please--")))][0].head.sha // empty')
+          if [ -z "$head" ]; then echo "Not the merge of a release pull request: every check runs."; exit 0; fi
+          mine=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)
+          theirs=$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha)
+          if [ -z "$mine" ] || [ "$mine" != "$theirs" ]; then
+            echo "The files differ from the release pull request's checked commit ${head:0:7}: every check runs."; exit 0
+          fi
+          state=$(gh api "repos/$REPO/commits/$head/status" --jq '[.statuses[] | select(.context == "release checks")][0].state // empty')
+          url=$(gh api "repos/$REPO/commits/$head/status" --jq '[.statuses[] | select(.context == "release checks")][0].target_url // empty')
+          if [ "$state" != success ]; then echo "Release checks on ${head:0:7} are '${state:-missing}': every check runs."; exit 0; fi
+          echo "already=true" >> "$GITHUB_OUTPUT"
+          echo "Same files as release pull request commit ${head:0:7}, whose release checks passed ($url): not run again." | tee -a "$GITHUB_STEP_SUMMARY"
+
   tests:                     # fresh installs on Linux and both kinds of Mac, plus one real star, must pass first
+    needs: checked
+    if: ${{ !cancelled() && needs.checked.outputs.already != 'true' }}
     uses: ./.github/workflows/tests.yml
     # tests.yml's jobs ask for these; GitHub refuses to start the whole run unless the caller
     # grants them, even though that job is skipped here (rc3's publish failed to start on 29 Nov 2026)
@@ -30,7 +70,9 @@ jobs:
       real_star: true
 
   build:
-    needs: tests
+    needs: [checked, tests]
+    # tests passed, or were not needed because the release pull request's checks passed on the same files (job checked)
+    if: ${{ !cancelled() && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.checked.outputs.already == 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +93,7 @@ jobs:
 
   publish:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}   # a skipped tests job must not skip the upload
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -65,10 +108,11 @@ jobs:
   wake-release-bot:
     # The release bot does not wait for this workflow (Derek, 5 Dec 2026: "keep [the re-test], but assume it will pass
     # and get the next release rolling"): the next release candidate or official version can start while the install
-    # tests here still run. If they fail, nothing is uploaded, this job opens an issue, and the bot stops the next
+    # tests here still run. Since later that day (Derek: "Do 1,2,4") the re-test is skipped when the release pull
+    # request's checks already passed on the same files (job checked); it still runs in every other case. If they fail, nothing is uploaded, this job opens an issue, and the bot stops the next
     # release until a person has looked (scripts/release_bot.py publish_failed). It also wakes the bot after a
     # successful upload, so nothing waits for its hourly sweep.
-    needs: [tests, build, publish]
+    needs: [checked, tests, build, publish]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions:
@@ -77,7 +121,8 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          # also failed: nothing was uploaded although nothing said why (publish skipped)
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.publish.result != 'success' }}
         run: |
           if [ "$FAILED" = "true" ]; then
             gh issue create --repo "${{ github.repository }}" \
