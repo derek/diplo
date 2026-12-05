@@ -6,6 +6,37 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.1-rc1](https://github.com/derek/diplo/compare/v0.7.0...v0.7.1-rc1) (2026-12-05)
+
+
+### New
+
+* fake-moon generator, cheap moon screens and first sensitivity numbers ([#98](https://github.com/derek/diplo/issues/98)) ([3958777](https://github.com/derek/diplo/commit/395877723ea711ea1e4f6d3ebc36f39e5fca0a3e))
+
+
+### Fixed
+
+* the release workflow step name had a colon followed by a space, so GitHub treated the whole file as broken; it now parses, and a test checks every workflow file. ([4d8d9fc](https://github.com/derek/diplo/commit/4d8d9fc4363f6227d1f6ff531a531e441af55f26))
+* TRICERATOPS saves each run as it finishes so a retry continues from them ([#100](https://github.com/derek/diplo/issues/100)) ([087de56](https://github.com/derek/diplo/commit/087de5690725d3d114353a90ae8ecea074b66767))
+
+
+### Faster
+
+* TRICERATOPS runs side by side, over helper machines, and its star setup is saved (0.7.1) ([#92](https://github.com/derek/diplo/issues/92)) ([2c4b713](https://github.com/derek/diplo/commit/2c4b71384bdd4644fefe10786d4a64bae1d21e8f))
+
+
+### Documentation
+
+* every DIPLO release, RC and patch gets its own thread ([#107](https://github.com/derek/diplo/issues/107)) ([5ff49de](https://github.com/derek/diplo/commit/5ff49dea4280ba5bf21c651b2415d961d584e8c4))
+* put the real-planet fixes first in the roadmap (0.8 flatness, 0.9 restless stars, 0.10 hold-out), renumber 0.8-0.17 ([#111](https://github.com/derek/diplo/issues/111)) ([8868d70](https://github.com/derek/diplo/commit/8868d70f17bb0827c8e98d31cbddc28d3a994b06))
+* second roadmap queue, 0.24 to 0.43, with evidence and success measures ([#104](https://github.com/derek/diplo/issues/104)) ([0643071](https://github.com/derek/diplo/commit/0643071537316b25e0fc1902a7b19651e6a6e979))
+
+
+### Other
+
+* cut this release as 0.7.1 (0.7.1-rc1), not 0.8.0 ([#110](https://github.com/derek/diplo/issues/110)) ([f6bf32d](https://github.com/derek/diplo/commit/f6bf32d30b986886c0ebaba6b15008495e2457af))
+* start the 0.8.0 release candidates (0.8.0-rc1) ([41eed13](https://github.com/derek/diplo/commit/41eed1325abc0c7242d8eacbfb548acddd0ddbb1))
+
 ## [0.7.0](https://github.com/derek/diplo/compare/v0.7.0-rc5...v0.7.0) (2026-12-05)
 
 
