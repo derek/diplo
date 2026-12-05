@@ -92,7 +92,7 @@ def pypi_name(v):
     return v.replace('-rc', 'rc')
 
 
-RELEASABLE = re.compile(r'^(feat|fix|perf|deps|revert)(\([^)]*\))?!?:', re.I)
+RELEASABLE = re.compile(r'^((feat|fix|perf|deps|revert)(\([^)]*\))?!?:|Revert ")', re.I)   # GitHub's own revert title too
 
 
 def releasable(messages):
@@ -782,7 +782,11 @@ def main(argv=None):
     ap.add_argument('--dry-run', action='store_true', help='print what it would do, change nothing')
     a = ap.parse_args(argv)
     if a.command == 'releasable':
-        ok = releasable_since_release(tags())
+        try:
+            ok = releasable_since_release(tags())
+        except Exception as e:                              # cannot tell: release (never hold a release on an error)
+            print(f'could not read the tags ({e}): treating main as releasable')
+            ok = True
         print('releasable' if ok else 'only docs, ci, chore or test changes since the newest release')
         return 0 if ok else 1
     if os.environ.get('RELEASE_BOT', '').lower() == 'off':

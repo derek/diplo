@@ -290,6 +290,8 @@ def test_docs_ci_chore_or_test_alone_are_not_worth_a_release():
     assert r(['perf: faster (#92)']) and r(['feat(bot)!: y']) and r(['deps: bump numpy'])
     assert r(['chore: start the 0.8.0 release\n\nRelease-As: 0.8.0'])           # the bot's own number commit
     assert not r([])
+    assert r(['Revert "feat: a bad gate (#120)"'])                               # GitHub's revert button
+    assert not r(['docs: Revert the roadmap order'])
 
 
 def test_a_release_pull_request_with_only_docs_waits_and_freezes_nothing(monkeypatch):
