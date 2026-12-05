@@ -42,6 +42,7 @@ SCIENCE_STATUS = 'one science change per release'
 REVIEW_STATUS = 'fable review'            # a science change also needs Claude Fable's review (docs/FABLE_REVIEW.md)
 REVIEW_ANSWERED = 'review-answered'       # label: Derek has read a blocking review and answers it
 RELEASE_STATUS = 'release checks'
+TRACKWAY_STATUS = 'trackway'               # set by trackway.yml on the release branch: science numbers not worse (Derek, 5 Dec 2026)
 
 # A change to any of these can move a result, so it needs the deep scorecard before it merges.
 SCORECARD_PATHS = ('tools/', 'calibration/', 'pyproject.toml')
@@ -152,7 +153,7 @@ def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_sinc
     return 'merge', 'every check passed'
 
 
-def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tags):
+def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tags, trackway_state='success'):
     """('merge' | 'wait' | 'start-scorecard', why) for release-please's pull request."""
     if pr.get('draft'):
         return 'wait', 'draft'
@@ -164,6 +165,10 @@ def release_pr_verdict(pr, version, release_state, scorecard_state, nightly, tag
         return 'wait', f'{version} is 1.0 or later: Derek merges it after professional review'
     if release_state != 'success':
         return 'wait', f'release checks {release_state or "not started"}'
+    if trackway_state is None:
+        return 'start-trackway', 'Trackway (the release benchmark) has not run on this commit'
+    if trackway_state != 'success':
+        return 'wait', f'trackway {trackway_state}: a science number is worse or a star was not measured, or it is still running'
     if is_rc(version):
         if nightly not in ('success', 'none'):
             return 'wait', f"the latest nightly run on main ended '{nightly}': fix it before a release candidate merges"
@@ -431,7 +436,16 @@ def sweep(dry=False):
         if pr['head']['ref'].startswith(RELEASE_BRANCH):
             version = manifest_version(pr['head']['ref'])
             verdict, why = release_pr_verdict(pr, version, status_of(sha, RELEASE_STATUS),
-                                              status_of(sha, SCORECARD_STATUS), nightly, all_tags)
+                                              status_of(sha, SCORECARD_STATUS), nightly, all_tags,
+                                              status_of(sha, TRACKWAY_STATUS))
+            if verdict == 'start-trackway':
+                print(f'  -> {verdict}: {why}')
+                try:
+                    dispatch('trackway.yml', pr['head']['ref'], dry=dry)
+                    set_status(sha, TRACKWAY_STATUS, 'pending', 'queued (about 40 minutes)', dry=dry)
+                except Exception as e:
+                    print(f'  could not start Trackway: {e}')
+                continue
         else:
             files = gh_pages(f"repos/{REPO}/pulls/{pr['number']}/files")
             if science_files(files) and not science_checked:

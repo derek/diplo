@@ -487,6 +487,68 @@ def compare(a, b):
                 same_machines=same_machines)
 
 
+def wilson(k, n, z=1.96):
+    """95% range (Wilson interval) for k out of n, as (low, high) fractions. Few trials mean a wide range: 4 of 4 is
+    only known to be 51% to 100%. (Transit Trials rule: quote the range with every fraction from under 200 trials.)"""
+    if not n:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / d
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+
+def known_gaps(r):
+    """Known planets that should pass every test but have a test that could not be measured, in plain words. They
+    look like a score of 2/4 but are checks that have never run in any version."""
+    return [f"TIC {s['tic']} ({s['why'].split(', ', 1)[-1]})" for s in r['stars']
+            if s.get('expect') == 'within' and s.get('measured') and not s.get('within') and 'not measured' in (s.get('why') or '')]
+
+
+def noise(a, b):
+    """Speed noise: the same version run twice in one run, on the same machines, taking turns. How far apart can two
+    identical runs be? That is the floor under any speed budget (a slowdown smaller than this is not a finding)."""
+    sb = {r['id']: r for r in b['stars'] if r.get('measured')}
+    ch = []
+    for r in a['stars']:
+        y = sb.get(r['id'])
+        if r.get('measured') and y:
+            x_ = r['seconds_total'] - sum(r['seconds'].get(k, 0) for k in LOOKUP_STEPS)
+            y_ = y['seconds_total'] - sum(y['seconds'].get(k, 0) for k in LOOKUP_STEPS)
+            if x_ > 0:
+                ch.append(y_ / x_ - 1)
+    if len(ch) < 4:
+        return None
+    ch.sort()
+    q = lambda f: ch[min(len(ch) - 1, int(f * len(ch)))]
+    steps = {k: (b['timing']['steps'].get(k, 0) / v - 1) for k, v in a['timing']['steps'].items()
+             if k not in LOOKUP_STEPS and v >= BUDGET_MIN_SECONDS}
+    return dict(stars=len(ch), median_change=statistics.median(ch), p10=q(0.1), p90=q(0.9),
+                worst_step=max(steps.items(), key=lambda kv: abs(kv[1])) if steps else None,
+                total_change=b['timing']['total_without_lookups'] / a['timing']['total_without_lookups'] - 1)
+
+
+def noise_markdown(n):
+    if not n:
+        return '_Noise check: too few stars measured in both runs._'
+    w = n['worst_step']
+    return ('### Speed noise: the same version run twice\n\n'
+            f"Over {n['stars']} stars the median change star by star was {100 * n['median_change']:+.1f}% (80% of stars "
+            f"within {100 * n['p10']:+.0f}% to {100 * n['p90']:+.0f}%); the whole set changed {100 * n['total_change']:+.1f}%"
+            + (f"; the noisiest step was {w[0]} at {100 * w[1]:+.0f}%." if w else '.')
+            + ' A speed change smaller than this is machine noise, not a finding.')
+
+
+def gate(c):
+    """('success' | 'failure', one line): the release gate (Derek, 5 Dec 2026). Only the science numbers block: a
+    worse science number, a star not measured, or a changed benchmark. Speed flags are still only reported."""
+    bad = [f for f in c['flags'] if f.startswith(('science:', 'not measured:', 'benchmark changed:'))]
+    if bad:
+        return 'failure', bad[0][:120]
+    return 'success', 'science numbers the same or better, nothing unmeasured'
+
+
 def markdown(c):
     tw = c.get('trackway', (1, 1))
     lines = [f"### Release benchmark: {c['before']} → {c['after']}",
@@ -601,7 +663,7 @@ def strata_html(paths):
                  unmeasured=len(r['unmeasured']), median=adjusted_timing(r)[0], index=adjusted_timing(r)[2],
                  total=r['timing'].get('total_without_lookups', r['timing'].get('total_without_download')),
                  steps={k: v for k, v in adjusted_timing(r)[1].items() if k not in LOOKUP_STEPS},
-                 machine=r['machine']) for r in rs]
+                 machine=r['machine'], gaps=known_gaps(r)) for r in rs]
     words = {k: w for k, (_, w) in METRICS.items()}
     better = {k: d for k, (d, _) in METRICS.items()}
     changes = {str(k): v for k, v in TRACKWAY_CHANGES.items()}
@@ -647,9 +709,13 @@ footer { color:var(--muted); font-size:.85rem; margin-top:28px } a { color:var(-
   finds, and how fast it runs. <a href="https://github.com/derek/diplo/blob/main/docs/TRACKWAY.md">How it works</a>.
   <span id="twv"></span></p>
   <div id="latest"></div>
-  <h2>Science across releases</h2>
+  <p class="lead" id="ranges"></p>
+  <h2>One test across releases</h2>
+  <div class="pick"><label>Show <select id="one"></select></label></div>
+  <div class="chart"><canvas id="onec"></canvas></div>
+  <h2>Science by test: one bar per release, oldest to newest</h2>
   <div class="chart"><canvas id="sci"></canvas></div>
-  <h2>Speed across releases: seconds for the whole set, by step (less is better)</h2>
+  <h2>Speed by step: one bar per release, oldest to newest (seconds for the whole set, less is better)</h2>
   <div class="chart"><canvas id="speed"></canvas></div>
   <h2>Compare two releases</h2>
   <div class="pick"><label>Before <select id="pa"></select></label><label>After <select id="pb"></select></label></div>
@@ -670,6 +736,7 @@ const TW = ALL.length ? Math.max(...ALL.map(d => d.trackway)) : 0;
 const D = ALL.filter(d => d.trackway === TW), OLD = ALL.filter(d => d.trackway !== TW);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const keys = Object.keys(W);
+const SHORTS = { planets_found: 'planets found', planets_within: 'planets within', false_positives_caught: 'false positives caught', fakes_found: 'fakes found', fakes_within: 'fakes within' };
 const last = D[D.length - 1], prev = D[D.length - 2];
 const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function delta(k, a, b) {
@@ -686,6 +753,14 @@ if (last) {
   const t = prev && prev.median ? Math.round(100 * (last.median - prev.median) / prev.median) : null;
   h += `<div class="card"><div class="n">${Math.round(last.median)} s${t !== null ? `<span class="delta ${t <= 0 ? 'up' : 'down'}">${t > 0 ? '+' : ''}${t}%</span>` : ''}</div><div class="w">median time per star</div></div></div>`;
   document.getElementById('latest').innerHTML = h;
+  // 95% ranges (Wilson): with this few stars a perfect score is still a wide range
+  const wil = (k, n) => { const p = k / n, z = 1.96, d = 1 + z * z / n, m = (p + z * z / (2 * n)) / d,
+    hf = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [Math.max(0, m - hf), Math.min(1, m + hf)]; };
+  const rng = keys.filter(k => last.out_of[k]).map(k => { const [lo, hi] = wil(last.metrics[k], last.out_of[k]);
+    return `${esc(SHORTS[k] || k)} ${last.metrics[k]}/${last.out_of[k]}: ${Math.round(100 * lo)}% to ${Math.round(100 * hi)}%`; });
+  document.getElementById('ranges').innerHTML = '<b>How sure is a score this small?</b> 95% ranges for the true rate: ' + rng.join('; ') +
+    '. A change of one star is inside these ranges.' + (last.gaps && last.gaps.length ? '<br><b>Known gaps:</b> a "planets within 2/4" is not a score of half: ' +
+    last.gaps.map(esc).join('; ') + ' (not measured in any version since 0.1.0).' : '');
 }
 const labels = D.map(d => d.label), pal = ['--a','--b','--c','--d','--e','--f'].map(css);
 const grid = { color: css('--line') }, tick = { color: css('--muted') };
@@ -693,18 +768,44 @@ Chart.defaults.color = css('--muted'); Chart.defaults.font.family = 'system-ui, 
 const SHORT = { planets_found: 'planets found', planets_within: 'planets passing every test',
   false_positives_caught: 'false positives caught', upside_down_false_alarms: 'upside-down false alarms (fewer is better)',
   fakes_found: 'fakes found', fakes_within: 'fakes passing every test' };
-new Chart(document.getElementById('sci'), { type: 'bar', data: { labels, datasets: keys.map((k, i) => ({
-    label: SHORT[k] || W[k], data: D.map(d => d.metrics[k]), backgroundColor: pal[i] })) },
+// one colour per release, oldest (light) to newest (dark), so the bars of a test read left to right in time
+const ramp = i => `hsl(215, 70%, ${80 - 50 * (D.length < 2 ? 1 : i / (D.length - 1))}%)`;
+const legend = { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } };
+// the picker: one test (or one speed step) on its own, one bar per release
+const stepNames = [...new Set(D.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
+  Math.max(...D.map(d => d.steps[b] || 0)) - Math.max(...D.map(d => d.steps[a] || 0)));
+const OPTS = [...keys.map(k => ({ id: 'm:' + k, text: 'Science: ' + (SHORT[k] || W[k]) })),
+  { id: 'median', text: 'Speed: median seconds per star' }, { id: 'total', text: 'Speed: total seconds, whole set' },
+  ...stepNames.map(s => ({ id: 's:' + s, text: 'Speed step: ' + s + ' (seconds, whole set)' }))];
+const one = document.getElementById('one');
+one.innerHTML = OPTS.map(o => `<option value="${esc(o.id)}">${esc(o.text)}</option>`).join('');
+const val = (d, id) => id.startsWith('m:') ? d.metrics[id.slice(2)] : id === 'median' ? d.median : id === 'total' ? d.total : (d.steps[id.slice(2)] || 0);
+let oneChart;
+function drawOne() {
+  const id = one.value, o = OPTS.find(x => x.id === id), sci = id.startsWith('m:');
+  const top = sci ? Math.max(0, ...D.map(d => d.out_of[id.slice(2)] || 0)) : undefined;
+  if (oneChart) oneChart.destroy();
+  oneChart = new Chart(document.getElementById('onec'), { type: 'bar',
+    data: { labels, datasets: [{ label: o.text, data: D.map(d => val(d, id)), backgroundColor: D.map((d, i) => ramp(i)) }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false }, title: { display: true, text: o.text + (sci ? ' (out of ' + top + ')' : '') + ', by release' } },
+      scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, max: sci && top ? top : undefined, grid, ticks: { ...tick, precision: sci ? 0 : undefined } } } } });
+}
+one.onchange = drawOne; drawOne();
+// science: one group of bars per test, one bar per release inside it
+new Chart(document.getElementById('sci'), { type: 'bar', data: { labels: keys.map(k => SHORT[k] || W[k]), datasets: D.map((d, i) => ({
+    label: d.label, data: keys.map(k => d.metrics[k]), backgroundColor: ramp(i) })) },
   options: { maintainAspectRatio: false, scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, grid, ticks: { ...tick, precision: 0 } } },
-    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } } });
+    plugins: { legend } } });
+// speed: one group of bars per step, one bar per release inside it
 const steps = [...new Set(D.flatMap(d => Object.keys(d.steps)))].sort((a, b) =>
   Math.max(...D.map(d => d.steps[b] || 0)) - Math.max(...D.map(d => d.steps[a] || 0)));
-const big = steps.slice(0, 5), rest = steps.slice(5);
-const sets = big.map((s, i) => ({ label: s, data: D.map(d => d.steps[s] || 0), backgroundColor: pal[i] }));
-if (rest.length) sets.push({ label: 'other steps', data: D.map(d => rest.reduce((a, s) => a + (d.steps[s] || 0), 0)), backgroundColor: pal[5] });
-new Chart(document.getElementById('speed'), { type: 'bar', data: { labels, datasets: sets },
-  options: { maintainAspectRatio: false, scales: { x: { stacked: true, grid, ticks: tick }, y: { stacked: true, grid, ticks: tick, title: { display: true, text: 'seconds' } } },
-    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } } });
+const big = steps.slice(0, 6), rest = steps.slice(6);
+const stepSecs = (d, s) => s === 'other steps' ? rest.reduce((a, x) => a + (d.steps[x] || 0), 0) : (d.steps[s] || 0);
+const groups = rest.length ? [...big, 'other steps'] : big;
+new Chart(document.getElementById('speed'), { type: 'bar', data: { labels: groups, datasets: D.map((d, i) => ({
+    label: d.label, data: groups.map(s => stepSecs(d, s)), backgroundColor: ramp(i) })) },
+  options: { maintainAspectRatio: false, scales: { x: { grid, ticks: tick }, y: { beginAtZero: true, grid, ticks: tick, title: { display: true, text: 'seconds' } } },
+    plugins: { legend } } });
 let t = '<tr><th>Version</th>' + keys.map(k => `<th title="${esc(W[k])}">${esc(W[k].split(' ').slice(0, 3).join(' '))}…</th>`).join('') + '<th>Median s/star</th><th>Not measured</th><th>Measured</th></tr>';
 for (const d of [...D].reverse()) t += `<tr><td>${esc(d.label)}</td>` + keys.map(k => `<td>${d.metrics[k]}${d.out_of[k] ? '/' + d.out_of[k] : ''}</td>`).join('') + `<td>${Math.round(d.median)}</td><td>${d.unmeasured}</td><td>${esc(d.when)}</td></tr>`;
 document.getElementById('layers').innerHTML = t;
@@ -761,6 +862,10 @@ def main(argv=None):
     g.add_argument('parts', nargs='+'); g.add_argument('--out', required=True)
     c = sub.add_parser('compare', help='before/after table of two result files')
     c.add_argument('before'); c.add_argument('after'); c.add_argument('--markdown', action='store_true')
+    q = sub.add_parser('gate', help='release gate for two result files: prints "state|one line"; exit 1 if blocked')
+    q.add_argument('before'); q.add_argument('after')
+    nz = sub.add_parser('noise', help='speed noise: the same version run twice in one run')
+    nz.add_argument('first'); nz.add_argument('second')
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
     h.add_argument('results', nargs='+'); h.add_argument('--out', required=True)
     h.add_argument('--html', help='also write the web page version (index.html, for GitHub Pages)')
@@ -783,6 +888,12 @@ def main(argv=None):
     elif a.cmd == 'compare':
         res = compare(json.load(open(a.before)), json.load(open(a.after)))
         print(markdown(res) if a.markdown else json.dumps(res, indent=1))
+    elif a.cmd == 'noise':
+        print(noise_markdown(noise(json.load(open(a.first)), json.load(open(a.second)))))
+    elif a.cmd == 'gate':
+        state, text = gate(compare(json.load(open(a.before)), json.load(open(a.after))))
+        print(f'{state}|{text}')
+        return 0 if state == 'success' else 1
     elif a.cmd == 'strata':
         paths = sorted(p for x in a.results for p in glob.glob(x))
         with open(a.out, 'w') as fh:
