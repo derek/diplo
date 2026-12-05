@@ -276,7 +276,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
-      contents: read
+      contents: write          # the diplo-store branch only: TRICERATOPS checkpoints and the setup helpers share
       actions: write           # read the nightly run's saved archive data; start the TRICERATOPS helpers
     env:
       LCCACHE_ROOT: /home/runner/archive-data/root
@@ -285,6 +285,9 @@ jobs:
       # Any run a helper does not deliver is run here, so this can only save time.
       DIPLO_TRICERATOPS_FANOUT: github
       DIPLO_TRICERATOPS_HELPERS: "4"
+      # 0.7.2 (tools/transit/ghstore.py): each finished TRICERATOPS run is saved on the diplo-store branch, so a re-run
+      # after a lost runner continues from it, and the helpers use this machine's own star setup from there.
+      DIPLO_STORE: github
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
