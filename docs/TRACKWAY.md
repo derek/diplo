@@ -25,7 +25,32 @@ If you know Lighthouse CI, it works the same way:
 | Budgets in lighthouserc | The budgets below |
 | Comparison with the base branch | Comparison with the previous release |
 
-## What is in the set (version 1, frozen 1 Dec 2026)
+## What is in the set (version 2, frozen 5 Dec 2026; Trackway 5)
+
+Set v1 scored the maximum on every release from 0.1.0 to 0.7.0, so it could only catch a big regression. Derek
+(5 Dec 2026): "a benchmark shouldn't always be at its max". Set v2 ([benchmarks/set_v2.yaml](../benchmarks/set_v2.yaml),
+[plan](https://claude.ai/artifact/KN8yGyvBwtJwW7A7XwDXjt)) has 100 runs and is expected to score below the maximum:
+
+| Group | Runs | Tests | What |
+|---|---:|---|---|
+| A | 4 | all but TRICERATOPS | set v1's confirmed planets |
+| B | 4 | all but TRICERATOPS | confirmed planets DIPLO does not keep today (known_answers.csv "known_miss") |
+| C | 6 | all but TRICERATOPS | planets around young, spotted stars (Transit Trials hard_known_planets.csv) |
+| D | 6 | blind search + quick | long orbits, 20 to 100 days (answer key design half) |
+| E | 8 | all but TRICERATOPS | known false positives: set v1's 2 + 6 by kind (answer key design half) |
+| F | 40 | search + quick | upside-down quiet stars |
+| G | 32 | search + quick | fakes in a ladder of strengths, 6 to 16 times the noise, on set v1's 8 quiet hosts |
+
+Stars come only from lists the project already used, drawn by a fixed seed before anyone ran DIPLO on them; never
+from a hold-out half, an active fresh scorecard or the blind test. Nobody picks, drops or designs a fix by looking at
+these stars' results. A planned group H (fakes on restless stars) waits until 0.9 ships, because its stars are still
+in 0.9's design work.
+
+**Cheaper comparisons.** A released version's science does not change, so once it has a Trackway 5 result, the
+next release run reuses that result and the old version repeats only the 8-run `speed_subset`, side by side on the
+same machines (same-machine noise about 1%). The stars are shared by 8 machines.
+
+## What was in set version 1 (frozen 1 Dec 2026; Trackway 1 to 4)
 
 - **6 known answers**, each tested at its known period with that release's own `quick` config (search, quick tests and
   deep tests, without TRICERATOPS): 4 confirmed planets that should pass every test, and 2 signals that should
@@ -93,7 +118,7 @@ stay separate.
 
 ## Budgets (science and median speed block, steps report)
 
-**Since 5 Dec 2026 (Derek: "Go") the science numbers block a release.** The workflow sets a `trackway` status on the release pull request's commit (pending while it runs, failure if a science number is worse, a star was not measured or a version did not finish), and the release bot waits for it to be `success` before it merges any 0.x release or release candidate (`scripts/release_bot.py`). Since the same day, a median time per star more than 20% slower blocks too (Derek's choice after the noise check: the same code run twice on the same machines differs by about 1%, run 47468974036). A single step over its budget is still only reported. To get past a failure, fix the cause and let the run repeat, or Derek merges by hand.
+**Since 5 Dec 2026 (Derek: "Go") the science numbers block a release.** The workflow sets a `trackway` status on the release pull request's commit (pending while it runs, failure if a science number is worse, a star was not measured or a version did not finish), and the release bot waits for it to be `success` before it merges any 0.x release or release candidate (`scripts/release_bot.py`). Since the same day, a median time per star more than 20% slower blocks too (Derek's choice after the noise check: the same code run twice on the same machines differs by about 1%, run 47468974036). A single step over its budget is still only reported. With set v2, a science line of 10 or more stars blocks only when the new number falls outside the 95% range of the previous one: one star moving is reported as "within noise" (Derek approved, 5 Dec 2026). Smaller lines keep the strict rule. To get past a failure, fix the cause and let the run repeat, or Derek merges by hand.
 
 - **Science:** any number worse than the previous release is flagged. For a patch release, any changed star is
   flagged.

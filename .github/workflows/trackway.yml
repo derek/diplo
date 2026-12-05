@@ -34,7 +34,7 @@ on:
       machines:
         description: 'How many machines share the stars (each runs every version on its share)'
         required: false
-        default: '4'
+        default: '8'
 
 permissions:
   contents: write          # push to the trackway-results branch only
@@ -56,6 +56,7 @@ jobs:
       n: ${{ steps.pick.outputs.n }}
       this: ${{ steps.pick.outputs.this }}
       release_pr: ${{ steps.pick.outputs.release_pr }}
+      subset: ${{ steps.pick.outputs.subset }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -120,9 +121,19 @@ jobs:
           if os.environ.get('NOISE_CHECK') == 'true' and os.environ.get('INCLUDE_THIS', 'true') != 'false':
               # the same code again, taking turns with the first: any difference between the two is noise
               runs.append(dict(label=this + '+repeat', ref=os.environ['GITHUB_SHA']))
+          # Trackway 5: a released version that already has a result for this Trackway version keeps its science from
+          # that saved result and runs only the set's speed subset (benchmarks/set_v2.yaml), side by side with this one
+          tw = re.search(r'^TRACKWAY_VERSION = (\d+)', open('scripts/trackway.py').read(), re.M).group(1)
+          subset = []
+          for r in runs[:len(before)]:
+              ok = subprocess.run(['git', 'cat-file', '-e', f"origin/trackway-results:results/trackway-{tw}/{r['label']}.json"],
+                                  capture_output=True).returncode == 0
+              if ok:
+                  subset.append(r['label'])
+          print('subset=' + ' '.join(subset))
           print('runs=' + json.dumps(runs))
           print('labels=' + ' '.join(r['label'] for r in runs))
-          n = max(1, min(8, int(os.environ.get('MACHINES') or 4)))
+          n = max(1, min(8, int(os.environ.get('MACHINES') or 8)))
           print('n=' + str(n))
           print('shards=' + json.dumps(list(range(n))))
           PY
@@ -162,8 +173,8 @@ jobs:
           path: |
             ~/.cache/lccache
             ${{ runner.temp }}/lccache-root
-          key: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-${{ github.run_id }}-${{ strategy.job-index }}
-          restore-keys: trackway-lc-${{ hashFiles('benchmarks/set_v1.yaml') }}-
+          key: trackway-lc-${{ hashFiles('benchmarks/set_v*.yaml') }}-${{ github.run_id }}-${{ strategy.job-index }}
+          restore-keys: trackway-lc-${{ hashFiles('benchmarks/set_v*.yaml') }}-
       - name: Install every DIPLO version in its own environment
         env:
           RUNS: ${{ needs.plan.outputs.runs }}
@@ -177,6 +188,7 @@ jobs:
             "venvs/$label/bin/diplo-setup" > /dev/null
             args="$args --python $label=venvs/$label/bin/python"
           done < versions.txt
+          for s in ${{ needs.plan.outputs.subset }}; do args="$args --subset $s"; done
           echo "ARGS=$args" >> "$GITHUB_ENV"
       - name: Run Trackway, machine ${{ matrix.shard }} of ${{ needs.plan.outputs.n }}
         timeout-minutes: 330     # leaves time to upload what finished (out/partial) if the run is too slow
@@ -207,6 +219,7 @@ jobs:
       - name: Before/after table
         env:
           LABELS: ${{ needs.plan.outputs.labels }}
+          SUBSET: ${{ needs.plan.outputs.subset }}
         run: |
           mkdir -p out
           # each machine's share of the stars -> one result per version (a share that never finished: its stars
@@ -217,9 +230,21 @@ jobs:
           done
           # the repeat of this branch (noise_check) is only for the noise table, never compared as a release
           set -- $(for v in $LABELS; do case "$v" in *+repeat) continue ;; esac; [ -e "out/$v.json" ] && echo "out/$v.json"; done)
+          speed=""
           if [ "$#" -ge 2 ]; then
             eval "a=\${$(($# - 1))}"; eval "b=\${$#}"
-            python scripts/trackway.py compare "$a" "$b" --markdown > out/compare.md
+            # the previous release ran only the speed subset: its science comes from its saved result
+            va=$(basename "$a" .json)
+            if echo " $SUBSET " | grep -q " $va "; then
+              mkdir -p saved
+              git fetch -q origin trackway-results
+              tw=$(python -c "import re; print(re.search(r'^TRACKWAY_VERSION = (\d+)', open('scripts/trackway.py').read(), re.M).group(1))")
+              git show "FETCH_HEAD:results/trackway-$tw/$va.json" > "saved/$va.json"
+              speed="--speed-before $a"; a="saved/$va.json"
+              echo "_$va: science from its saved result; it ran only the speed subset in this run._" > out/subset-note.md
+            fi
+            python scripts/trackway.py compare "$a" "$b" $speed --markdown > out/compare.md
+            [ -e out/subset-note.md ] && { echo ""; cat out/subset-note.md; } >> out/compare.md
             echo "" >> out/compare.md
             echo "_The stars were shared between ${{ needs.plan.outputs.n }} machines; each machine ran every version on its share, taking turns, so both sides of every star were timed on the same machine._" >> out/compare.md
           else
@@ -232,7 +257,7 @@ jobs:
           cat out/compare.md >> "$GITHUB_STEP_SUMMARY"
           # the release gate: science numbers only (scripts/trackway.py gate); fewer than two versions = not measured
           if [ "$#" -ge 2 ]; then
-            python scripts/trackway.py gate "$a" "$b" > out/gate.txt || true
+            python scripts/trackway.py gate "$a" "$b" $speed > out/gate.txt || true
           else
             echo "failure|a version did not finish: not measured" > out/gate.txt
           fi
