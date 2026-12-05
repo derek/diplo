@@ -1,6 +1,33 @@
 # Strata: Trackway results, release by release
 
-Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO release, all measured with Trackway 4 on benchmark set v1 ([docs/TRACKWAY.md](../docs/TRACKWAY.md)). Seconds are for the whole set without archive lookups, adjusted to the reference machine with each machine's speed index.
+Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO release, all measured with Trackway 5 on benchmark set v2 ([docs/TRACKWAY.md](../docs/TRACKWAY.md)). Seconds are for the whole set without archive lookups, adjusted to the reference machine with each machine's speed index.
+
+| Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 0.7.0 | 8/14 | 2/14 | 3/8 | 0 | 23/32 | 10/32 | 150.1 | 16532 | 0 | 2026-12-05 |
+| 0.6.0 | 8/14 | 2/14 | 3/8 | 0 | 23/32 | 10/32 | 150.2 | 16717 | 0 | 2026-12-05 |
+
+## Science: planets and fakes passing every test (more is better)
+
+```mermaid
+xychart-beta
+  x-axis ["0.6.0", "0.7.0"]
+  y-axis "passing every test"
+  bar [12, 12]
+```
+
+## Speed: median seconds per star, without archive lookups (less is better)
+
+```mermaid
+xychart-beta
+  x-axis ["0.6.0", "0.7.0"]
+  y-axis "seconds"
+  bar [150.2, 150.1]
+```
+
+## Older benchmark: Trackway 4
+
+5 Dec 2026: benchmark set v2, harder on purpose (Derek: "a benchmark shouldn't always be at its max"): 100 runs with planets DIPLO misses today, planets around young spotted stars, long orbits, 8 false positives, 40 upside-down stars and a 32-fake size ladder down to barely visible. The previous release repeats only a speed subset; its science comes from its saved result. A science line only blocks when it moves beyond its 95% range. These results are kept as they were measured, but are not compared with the ones above.
 
 | Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -23,24 +50,6 @@ Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO 
 | 0.2.1 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 152.3 | 5411 | 0 | 2026-12-02 |
 | 0.2.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 155.2 | 5490 | 0 | 2026-12-02 |
 | 0.1.0 | 4/4 | 2/4 | 2/2 | 0 | 8/8 | 8/8 | 154.2 | 5456 | 0 | 2026-12-02 |
-
-## Science: planets and fakes passing every test (more is better)
-
-```mermaid
-xychart-beta
-  x-axis ["0.1.0", "0.2.0", "0.2.1", "0.3.0", "0.3.1", "0.4.0rc1", "0.4.0rc2", "0.4.0", "0.5.0rc1", "0.5.0", "0.5.1rc1", "0.5.1rc2", "0.6.0rc1", "0.6.0", "0.7.0rc1", "0.7.0rc2", "0.7.0rc3", "0.7.0rc4", "0.7.0rc5"]
-  y-axis "passing every test"
-  bar [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]
-```
-
-## Speed: median seconds per star, without archive lookups (less is better)
-
-```mermaid
-xychart-beta
-  x-axis ["0.1.0", "0.2.0", "0.2.1", "0.3.0", "0.3.1", "0.4.0rc1", "0.4.0rc2", "0.4.0", "0.5.0rc1", "0.5.0", "0.5.1rc1", "0.5.1rc2", "0.6.0rc1", "0.6.0", "0.7.0rc1", "0.7.0rc2", "0.7.0rc3", "0.7.0rc4", "0.7.0rc5"]
-  y-axis "seconds"
-  bar [154.2, 155.2, 152.3, 145.7, 145.6, 156.9, 160.1, 141.1, 168.7, 158.5, 147.4, 153.4, 164.4, 215.5, 195.8, 201.7, 201.8, 168.6, 207.5]
-```
 
 ## Older benchmark: Trackway 3
 
