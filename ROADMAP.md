@@ -1,7 +1,7 @@
 # Roadmap
 
 What is planned for DIPLO, release by release (first proposed 30 Nov 2026; order approved by Derek 1 Dec 2026;
-reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure times added and later releases moved down one, 3 Dec 2026; speed work added 4 Dec 2026; longer queue 0.13 to 0.23 and test bench added 5 Dec 2026). Derek decides the order.
+reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure times added and later releases moved down one, 3 Dec 2026; speed work added 4 Dec 2026; longer queue 0.13 to 0.23 and test bench added 5 Dec 2026; second queue 0.24 to 0.43 added 5 Dec 2026, evening). Derek decides the order.
 
 ## At a glance
 
@@ -27,6 +27,16 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.21 | Shape test for faint stars (PSF photometry) | Planned (new, 5 Dec) |
 | 0.22 | Gaia light curves in DIPLO, with cleaning and a planted-planet check | Planned (new, 5 Dec); needs Derek's OK |
 | 0.23 | The Gaia wobble search comes into DIPLO | Planned (new, 5 Dec) |
+| 0.24 | A search at a given period reports its own chance rate | Planned (new, 5 Dec) |
+| 0.25 | Period divided and multiplied tried; dips TESS could have seen counted | Planned (new, 5 Dec) |
+| 0.26 | Real eclipsing pairs not dropped by the triage rule | Conditional on a hunch (new, 5 Dec) |
+| 0.27 | A wider companion's pull allowed for in the false-alarm score | Conditional on a hunch (new, 5 Dec) |
+| 0.28 | Varying nearby stars count against a wobble candidate | Conditional on a hunch (new, 5 Dec) |
+| 0.29 to 0.32 | Gaia black holes, one fix each: circular orbits, eclipse gate, two-halves check, dust-corrected mass floor | Planned (new, 5 Dec); after 0.11 |
+| 0.33, 0.34 | Wobble: control by brightness; lit red dwarf check | Conditional on hunches (new, 5 Dec) |
+| 0.35 | Light curves from the images for stars with none | Planned (new, 5 Dec) |
+| 0.36, 0.37 | Gaia edge-on eclipse search and Gaia brightness snapshots come into DIPLO | Planned (new, 5 Dec) |
+| 0.38 to 0.43 | Several stars at once: joint triple fit, fourth body, star families, unstable planets, non-eclipsing pairs, tilts | Planned (new, 5 Dec) |
 | Speed patches (new, 4 Dec) | Speed on the scorecard, mirror-test reuse, faster TRICERATOPS (step A) with shared saved archive answers, cheap-tests-first as an opt-in config | Planned in [four batches](#speed-work-new-4-dec-2026); none may move a result |
 | Other patches alongside | Clearer outage messages, more published lists in the "already known" check | Planned; none may move a result |
 | 1.0 | After review by professional astronomers | Waiting |
@@ -366,6 +376,306 @@ scripts. Move it in, using Gaia's own error table for timing.
   hand-edited per-slice lists and a hard-coded fetch date (TTS-0175), which a shared tool removes.
 - **Size** M.
 
+## The second queue (new, 5 Dec 2026, evening)
+
+Derek's pace target (5 Dec 2026) is 5 to 10 releases a day, which needs about 35 to 70 well-scoped science changes a
+week. The first queue above holds about 15. This second queue adds 20 more, drawn from what the hunts, the blind
+tests and the audits have already found, so the supply lasts several days at that pace. Same rules as the first
+queue: one science change per release; a new frozen cutoff file and config version; the deep scorecard with
+nothing worse; nothing tuned to one star; speed and wording changes stay patches. Numbers are placeholders until a
+release is built (an item built out of order takes the next free number).
+
+Three honest limits on this list:
+
+- **Some items wait on a hunch.** Where the evidence is one hunch that has not been tested yet (the ledger's
+  "open hunches"), the item says **Conditional**: the hunch is tested first as an analysis with no rule change, and
+  the release is only built if it held up. Otherwise it drops off the list.
+- **Moving a search into DIPLO is not a science change by itself.** The items that bring a hunt's scripts into
+  DIPLO (0.36, 0.37) must reproduce the hunt's published numbers exactly first, then switch on any new rule in a
+  separate release.
+- **Supply is lumpy.** The four black-hole items (0.29 to 0.32) all wait for 0.11 and a fresh sealed set, and the
+  multi-star items (0.38 to 0.43) wait for per-dip timing (0.14). The table after the entries shows what can go
+  first.
+
+Each entry gives the plain-words change first, then **Evidence**, **Success** (the number that says it worked,
+fixed before grading), **Needs** and **Size** (S: about a day; M: two or three days; L: a week or more).
+
+### Track A: a given period must earn its keep
+
+Many hunts now start from a period someone else measured (Gaia, a TOI, an eclipsing-binary list) and ask whether
+TESS shows a dip at it. That is much easier than a blind search, so the chance of a false match has to be shown
+every time. These four items make that standard.
+
+### 0.24: a search at a given period reports its own chance rate (new, 5 Dec 2026)
+
+When DIPLO is told the period to look at, it also runs the same test at about 150 decoy periods on the same light
+curve and reports how often a decoy matches as well as the real period. Today each hunt writes its own copy of this
+(`chance.py`), and the numbers are quoted differently each time.
+
+- **Evidence.** TTS-0165 (150 decoy periods), TTS-0172 to TTS-0175 (the upside-down copy matched Gaia's period in
+  slices 2, 3 and 4 while decoy periods almost never did; hunch H-0172), TTS-0177 (the same idea for timing).
+  It has been rebuilt by hand at least four times.
+- **Success.** The chance rate comes out the same, to the digit, as the hunt scripts give on TTS-0165 and TTS-0172;
+  a planted dip at a given period is found far above its chance rate; the 95% range goes beside every fraction.
+- **Needs.** Nothing. **Size** S. It only adds a number, but a tier may use it (a match no better than chance
+  becomes *Unconfirmed signal*), so it is a science change with the deep scorecard.
+
+### 0.25: also try the period divided and multiplied, and count the dips TESS could have seen (new, 5 Dec 2026)
+
+A published period can be a whole multiple of the true one when the data have gaps (Gaia saw each star about 60
+times, unevenly). When told a period, DIPLO also looks at the period divided by 2 to 6 and times 2, and states how
+many dips TESS could have caught given when it looked. Fewer than two possible dips is *not measured*, never a
+pass or a fail.
+
+- **Evidence.** B28e / TTS-0192 (Gaia's 20 to 53 day periods divided by 1 to 6, 0 of 5 showed a dip; most had one
+  or two sectors, so the count of possible dips was the whole answer); hunch H-184008; the DR4 wobble hunch
+  TTS-0166 (2 transits seen against about 68 expected).
+- **Success.** Planted dips at half and double a given period are found at the right multiple; stars with fewer
+  than two possible dips are all *not measured*; no change to a star that was already measured at its period.
+- **Needs** 0.24 (it uses its chance rate). **Size** S.
+
+### 0.26: real eclipsing pairs are not dropped by the triage rule (new, 5 Dec 2026) **Conditional**
+
+The triage rule used to sort eclipse leads (TTS-0165) drops a star if the upside-down copy of the light curve also
+shows a match. Strong regular eclipses can fail that condition alone, so real eclipsing pairs are lost, one of
+them a known spectroscopic binary.
+
+- **Evidence.** Hunch H-0173 (one hunt, slices 1 to 5). Not built until the analysis (list the stars that fail only
+  that condition and check each against VSX, TESS Ten Thousand and the literature) shows it happens on at least a
+  second, different hunt.
+- **Success.** The stars dropped only by that condition fall to a number set before the test, with no new
+  upside-down survivor.
+- **Needs** 0.24 (the same upside-down matching is explained there). **Size** S.
+
+### 0.27: a wider companion's pull is allowed for in the false-alarm score (new, 5 Dec 2026) **Conditional**
+
+A faint second star near the target dilutes a dip and moves the false-alarm score. DIPLO already lists nearby
+stars; from this release it also uses what Gaia DR4 says about a wider companion (an acceleration of the star) to
+bound the companion's mass and distance, and feeds that into TRICERATOPS and the dilution test.
+
+- **Evidence.** Hunch H-184004: Outpost shows an 11.2-sigma DR4 acceleration, and its false-alarm number
+  (0.19%) was computed without it. Also Trinity (TTS-0168). Two stars, but one hunch is still only a hunch, so
+  built only after the Outpost bound is computed as an analysis.
+- **Success.** The tier of no scorecard star moves unless it should; Outpost's number is reported with and
+  without the companion, side by side (a worse result downgrades, per "when in doubt, downgrade").
+- **Needs** 0.16 (worst-case TRICERATOPS) so the two changes do not tangle. **Size** M.
+
+### 0.28: nearby stars that vary count against a wobble candidate (new, 5 Dec 2026) **Conditional**
+
+A steady neighbour a few arcseconds away cannot fake a loop in a star's position, but one that varies, or is
+itself a close pair, can. For every wobble or black-hole candidate DIPLO lists every Gaia source within 5
+arcseconds and says whether any of them could move the light centre enough.
+
+- **Evidence.** Hunch H-184001 (the nearest wobble candidate, 16.8 pc, has a neighbour 2 to 3 arcseconds away);
+  the blind test BH-DR4 had impostors from missing outside information (STAGE2.md).
+- **Success.** On the planted wobbles of the fresh blind set, the check never rules out a real one and rules out
+  the planted contaminated ones; a star with a variable neighbour and no measured variability is *not measured*.
+- **Needs** 0.23 (wobble in DIPLO). **Size** S to M.
+
+### Track B: the Gaia black-hole search, one fix per release
+
+The blind test BH-DR4 (60 hidden orbits) ended with a written list of six improvements
+(project file `blind-test/BH-DR4-results/IMPROVE.md`).
+0.11 carries the first two (orbit-size error and the speed check). The remaining ones were each measured to matter
+on their own, so each is its own release, in the order below, each graded on the fresh sealed set (test bench G)
+and never on the spent BH-DR4 set.
+
+### 0.29: a circular orbit is "not applicable", not "not measured" (new, 5 Dec 2026)
+
+When Gaia fixes an orbit as exactly circular there is no eccentricity error, and the precision cut calls that
+*not measured*, which blocks the candidate. A circular orbit has nothing to measure, so the cut does not apply.
+
+- **Evidence.** BH-DR4 finding D (BT-55). Hunch H-184005: one of the cheap tests' four parts does most of the
+  damage to the 12 black-hole candidates that fail them (9 of 12 lost at GB0 alone).
+- **Success.** Planted circular orbits stop failing for that reason; planted impostors still fail. This can only
+  let an orbit through that was wrongly stopped, so it goes with the eclipse gate (0.30) in the first deep scorecard.
+- **Needs** 0.11 and test bench G. **Size** S.
+
+### 0.30: an eclipse or a large brightness swing rules out a dark companion (new, 5 Dec 2026)
+
+An eclipse means the partner blocks light, so it is a star. Any eclipse in Gaia's per-scan brightness or in TESS,
+or a variability flag, keeps a candidate out of the top tier.
+
+- **Evidence.** BH-DR4 improvement 4 (BT-10, an eclipsing star, was called low). Already on the search's list of
+  expensive checks.
+- **Success.** No planted dark companion loses its tier (planted ones have no eclipse); every planted eclipsing
+  impostor is stopped. Only ever makes a result stricter.
+- **Needs** 0.11, test bench G. **Size** M (it needs the per-scan photometry).
+
+### 0.31: an orbit that two halves of the scans disagree on is not trusted (new, 5 Dec 2026)
+
+Refit two interleaved halves of the scans from scratch. If the halves disagree on the size of the wobble by more
+than their errors allow, the orbit is not trusted. Disagreeing on the period alone is not enough, because real
+orbits do that through aliases.
+
+- **Evidence.** BH-DR4 improvement 6 (BT-41 was an unstable orbit that this check already half-flagged; BT-11, a
+  real candidate, disagreed on period only).
+- **Success.** Planted good orbits pass; planted unstable ones fail; 95% ranges beside both. Only ever stricter.
+- **Needs** 0.11. **Size** S.
+
+### 0.32: the mass floor uses dust-corrected brightness and the star's measured mass (new, 5 Dec 2026)
+
+A giant's brightness has to be corrected for dust (DR4 gives it as `ag`) before it is used to argue that the giant
+cannot hide a normal partner. And a mass floor under 3 Suns goes on a "mass gap" list for information, not the
+black-hole list.
+
+- **Evidence.** BH-DR4 improvement 5 (four distant red giants). **Caution from the same report:** the four are
+  ordinary by the key's own definition, which equals the cut, so the fix is partly circular. It is built only if
+  the fresh sealed set, with a separate sealer, shows an effect on its own.
+- **Success.** No planted heavy companion is moved to the mass-gap list; planted lighter companions with a bright
+  giant are. 95% ranges beside both.
+- **Needs** 0.11, test bench G. **Size** S.
+
+### Track C: the Gaia wobble search
+
+### 0.33: wobble fits are judged against shuffles of the same brightness (new, 5 Dec 2026) **Conditional**
+
+A wobble fit is judged against shuffled copies of the same star. On faint stars the shuffle test is noisier, so
+chance-sized fits probably pile up there. The control would be set per brightness bin.
+
+- **Evidence.** Hunch H-184002 (7 of 72 ordinary stars beat their shuffles, 9.7%; the 25 wobblers split 2.01 and
+  1.98 by brightness, which is no difference yet). Not built unless the hunch shows a real gap.
+- **Success.** The false-wobble rate on ordinary stars is flat across brightness bins; the 25 wobblers' numbers are
+  reported next to the new control, and a candidate that falls under it is downgraded.
+- **Needs** 0.23. **Size** S.
+
+### 0.34: a wobble is also checked against "a faint red dwarf, not a dark planet" (new, 5 Dec 2026) **Conditional**
+
+The wobble fit assumes the companion is dark. A lit red dwarf would need to be heavier to give the same wobble, and
+Gaia's own star table says what the host weighs. DIPLO solves for the companion's mass both ways and reports
+which one the star's light allows.
+
+- **Evidence.** Hunch H-184003 (the 11.6 Jupiter-mass wobble on a G 11.9 star at 61 pc).
+- **Success.** The fake-wobble set's dark and lit companions are told apart at a rate with a stated 95% range;
+  a candidate the light cannot rule a star out for is labelled so and is never a planet lead.
+- **Needs** 0.23. **Size** M.
+
+### Track D: stars with no light curve, and moving hunts in
+
+### 0.35: light curves from the images for stars with no ready-made one (new, 5 Dec 2026)
+
+Many stars have no 2-minute (SPOC) or QLP curve. DIPLO builds a curve from the TESS image cutouts (TESScut)
+for them, flags it as a second-class source, and every gate treats real and upside-down data the same.
+
+- **Evidence.** TTS-0176 (57 of 160 stars had none), TTS-0179 (11 of 30 never observed, 19 searched this way),
+  B24h (13 still unmeasured). Hunch H-0179 says about a third of the leftover stars were never in a sector
+  at all, so the release also reports *never observed* as its own outcome.
+- **Success.** On stars that have both a SPOC and a TESScut curve the TESScut curve's numbers match the SPOC
+  numbers within a stated range; fewer stars are *not measured*; no new upside-down survivor.
+- **Needs** 0.12 (the light-curve readers). **Size** M to L.
+
+### 0.36: the Gaia edge-on eclipse search comes into DIPLO (new, 5 Dec 2026)
+
+Eight slices of the same search were run from per-slice copies of scripts (`tic.py`, `srch.py`, `cat40`,
+`classify`). The search, with the fixed TESS Ten Thousand and SuperWASP cross-match and the upside-down control, moves in.
+
+- **Evidence.** Ledger B7 to B24h (TTS-0152 to TTS-0180); the hand-copy step is written into each ledger line, and
+  transit-trials PR 436 fixed a bug that had to be copied over by hand.
+- **Success.** Re-running TTS-0170 and TTS-0173 inside DIPLO gives the same leads and the same counts, to the
+  digit. Then, and only then, any new rule is its own release.
+- **Needs** 0.12 and 0.35. **Size** M.
+
+### 0.37: Gaia's own brightness snapshots during a predicted dip (new, 5 Dec 2026)
+
+Gaia observed some stars during a dip predicted by TESS. Read the DR4 epoch brightness and compare in-dip with
+out-of-dip points, as information next to the pixel test. Only dips above about 0.5% can show.
+
+- **Evidence.** TTS-0150 (24 of 24 periodic cases had DR4 epoch photometry), TTS-0159 (5 of 6 snapshots more than 5
+  sigma on the target star), ledger B16 (parked as low priority).
+- **Success.** The 24 TTS-0150 results are reproduced; a planted 1% dip is found at a stated rate; a dip that is
+  too shallow to show says *not measured*.
+- **Needs** 0.22 (Gaia light curves in DIPLO). **Size** M.
+
+### Track E: several stars at once
+
+Derek added six multi-star hunt ideas on 5 Dec 2026 (transit-trials PR 472). Each needs a tool that DIPLO lacks.
+All wait for 0.14 (per-dip timing), apart from 0.41.
+
+### 0.38: triple-star orbits fitted to the timings and Gaia's positions together (new, 5 Dec 2026)
+
+Today the timing orbit and Gaia's orbit are fitted separately and compared. The joint fit uses both together and
+lets the star masses float. For Carousel, Metronome and Jitter the period and size agree and the tilt does not.
+
+- **Evidence.** Hunches H-0181 and H-0182 (tilt misses of 2.4 degrees for Metronome, 0.2 to 1.4 for Carousel);
+  TTS-0181 to TTS-0183 (own fits, 66, 71 and 69 usable passes).
+- **Success.** The three triples with DR4 orbits are fitted both ways; the masses and tilts agree within
+  stated errors, or the disagreement is reported as a result; the fit comes back on planted triples of known
+  masses. The tier of a case may only move down.
+- **Needs** 0.14. **Size** L.
+
+### 0.39: a fourth body hunted in what the third body leaves over (new, 5 Dec 2026)
+
+After fitting the third star's pull on the eclipse timings, fit a second light-travel orbit to the residuals,
+with the null (shuffled) and fake-wobble (injected) checks. A second orbit counts only if it beats the null's 95th
+percentile and the planted wobble comes back.
+
+- **Evidence.** Ledger idea 2 (eclipse timing round 3: Chorus, BD+81 47, V919 Cep, HD 210055, HD 228426, plus
+  Carousel, Metronome, Jitter, Trinity); TTS-0074 and its `period_scan.py` (wrong-valley periods fixed with 160 trial periods).
+- **Success.** The injected wobble is recovered at a stated rate with a 95% range; no star shows a second orbit
+  on the shuffled copies more often than 5%.
+- **Needs** 0.14, 0.38. **Size** L.
+
+### 0.40: a family of six or more stars gets a bound-ness score (new, 5 Dec 2026)
+
+Take stars with an inner pair plus a third body, and find wide neighbours that share the same sky motion and
+distance. Score each family by how likely its members are bound: shared motion within what a bound pair allows,
+with a chance rate from shuffled sky positions.
+
+- **Evidence.** Ledger idea 3, with the 5 Dec blind-test star as its known answer. There is no measured gap behind
+  this one yet, only a new kind of find, which is why it sits late.
+- **Success.** The known answer is found as a family; the chance rate says how many families a shuffled sky gives;
+  the same 95% range stated beside every count.
+- **Needs** nothing in DIPLO; uses Gaia DR4 tables. **Size** M.
+
+### 0.41: planets that should not survive where they sit (new, 5 Dec 2026)
+
+Test whether a planet's orbit fits inside the stable zone of a binary or triple (the Holman-Wiegert limit). It
+needs catalogue numbers only, no light curves.
+
+- **Evidence.** Ledger idea 4. A failure is first a question about the catalogue's period and companion
+  distance, so the release reports the failing planets with the catalogue values and never calls one a find.
+- **Success.** The known stable cases and the planets Gaia says have no companion (control) pass; a planted
+  unstable one fails; every failure is checked against a second catalogue before being shown.
+- **Needs** nothing. **Size** S. **This one can go first of the track.**
+
+### 0.42: planets around both stars of a pair that does not eclipse (new, 5 Dec 2026)
+
+The circumbinary method uses the pair's own eclipses to correct the clock. With no eclipses that signal is missing,
+so the first job is to prove the method still finds planted fake planets on non-eclipsing pairs.
+
+- **Evidence.** Ledger idea 1; the 282-pair run (TTS-0006) and the corrected-clock rerun (TTS-0028) were negative
+  on eclipsing pairs only.
+- **Success.** Planted circumbinary planets are found on non-eclipsing pairs at a stated rate and 95% range,
+  and the upside-down control stays clean. If the rate is too low, the result is "the method cannot do this", and
+  that is the release.
+- **Needs** 0.14. **Size** L.
+
+### 0.43: a planet's tilt is compared with its star pair's tilt (new, 5 Dec 2026)
+
+A transit means the planet's orbit is seen edge-on. A pair that Gaia DR4 sees face-on is therefore a mismatch.
+First count how many pairs have both a DR4 tilt and a TOI; compare only if the tilt errors are small enough.
+
+- **Evidence.** Ledger idea 5. Mismatches are leads, with the chance rate from shuffled pairs beside every count.
+- **Success.** The count of pairs with both is reported first; known aligned systems pass; the shuffled chance
+  match rate is stated.
+- **Needs** 0.23. **Size** M.
+
+### Order and what can go first
+
+| Order | Release | Why here |
+| --- | --- | --- |
+| Ahead of the first queue's slow ones | 0.24, 0.25 | Small, need nothing, make every later given-period hunt more honest |
+| With the first queue's 0.11 | 0.29 to 0.32 | Each waits for 0.11 and test bench G; four releases from one finished report |
+| Any day | 0.41 | Needs nothing from other releases |
+| After 0.12 | 0.35, 0.36 | Need the light-curve readers; 0.36 is a no-change move first |
+| After 0.14 | 0.38 to 0.40, 0.42 | Need per-dip timing |
+| After 0.23 | 0.28, 0.33, 0.34, 0.43 | Need the wobble search in DIPLO |
+| Only if their hunch holds | 0.26, 0.27, 0.33, 0.34 | Marked **Conditional** |
+
+At the 5 to 10 a day pace the two queues hold about 35 releases, so three and a half to seven days of supply.
+Honest limit: about a fifth of these are conditional, and the black-hole ones pile up behind 0.11. If the pace
+holds, the list needs refilling again in about three days, from the same sources (open hunches, blind tests).
+
 ## Test bench: things that gate releases, not releases
 
 These are built in Transit Trials or in CI, not shipped as DIPLO versions, but without them some of the releases
@@ -379,6 +689,9 @@ above cannot be graded honestly. They come first in time.
 | D. A harder Trackway set (`set_v2`) | More stars, including faint, restless and long-transit ones, kept separate from set_v1 | The current Trackway set is small and easy; speed and science numbers on it say little about the hard stars | M |
 | E. Same numbers on Linux and Mac | Run a fixed set of stars on Linux, Intel Mac and Apple silicon and compare to the digit | Install checks only prove it installs, not that it gives the same answer; volunteers on other machines depend on it | S to M |
 | F. TRICERATOPS seed | Fix or record the random seed, and record the spread | See 0.16 | S |
+| G. Fresh sealed black-hole set | A new sealed set for Gaia black holes drawn by a separate thread, with radial velocities, per-scan brightness and the orbit's error matrix handed over, plus planted dark companions (BH-DR4 is spent) | 0.11 and 0.29 to 0.32 are graded on it | M |
+| H. Why two Trackway checks are never measured | Find out why GJ 357 b's radius and pi Men c's host check cannot be measured in any version, and make them measurable or drop them | "Planets within 2/4" is not half a score | S to M |
+| I. The noise-leak case on a real star | The synthetic test (diplo PR 85) shows a planted planet barely raises the noise estimate; the two real cases seen earlier were never identified. Find a real star that shows it | The gap stays open until a real star reproduces it | S |
 
 ## Patches alongside (no result may move)
 
@@ -396,6 +709,14 @@ These go out as x.y.Z patches between the minor releases, each checked with the 
   cutoff file and config, so no result moves. Switching it on (a deep_tests file with `ffi_exposure_seconds`, and
   new config versions) moves results for northern stars, so it is a science change of its own, with the deep
   scorecard. Derek (3 Dec 2026): its own release, right after 0.7: that is [0.8](#08-correct-exposure-times-for-the-2019-20-northern-sky-new-3-dec-2026).
+- **Say why a star has no result: never observed, no light-curve source, archive down** (new, 5 Dec 2026). The
+  *not measured* label hides three different causes; 11 of 30 leftover stars were never in any TESS sector
+  (TTS-0179, hunch H-0179). A label only; no tier changes.
+- **Look up TIC numbers by Gaia id or position in bulk, saved** (new, 5 Dec 2026). The MAST lookup took 15 minutes
+  for 6,717 matches of 28,903 stars (TTS-0166; 22,186 not yet matched). Cache and batch it. Speed only; the
+  matches are the same.
+- **Save the TRICERATOPS run record as it goes** is in diplo PR 100; wire its folder into the release checks (no
+  result may move).
 - **Record the TRICERATOPS seed and spread** (new, 5 Dec 2026; test bench F). Every result keeps the random seed
   and the min-to-max of the repeated runs, so a score can be reproduced and its spread is never lost. Adds a
   field; changes no number.
