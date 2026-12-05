@@ -53,7 +53,7 @@ from .report import PLAIN
 from .paths import CAL_DIR, cal_path
 from . import progress as _progress
 
-PERIODIC_GATES, DEEP = ('periodic_gates', 9), 'deep_tests_v10.yaml'   # what the newest shipped quick and full configs name
+PERIODIC_GATES, DEEP = ('periodic_gates', 9), 'deep_tests_v11.yaml'   # what the newest shipped quick and full configs name
 # What every report and provenance.json says about crediting the result (CITATION.cff in the DIPLO repository).
 CITE = (f'Made with DIPLO {__version__} (Gathright, https://github.com/derek/diplo; how to cite: CITATION.cff there). '
         'Please also credit what DIPLO relies on: TESS data from MAST, Gaia (ESA), TRICERATOPS (Giacalone et al. 2021) '

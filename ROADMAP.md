@@ -215,13 +215,18 @@ then let Derek decide whether it may judge.
 
 ### 0.11: correct exposure times for the 2019-20 northern sky (new, 3 Dec 2026; was 0.8)
 
-Switches on the corrected TESS full-frame exposure times shipped (off) in the diplo #62 patch: 30 minutes for
-sectors 1-26, 10 minutes for 27-55, 200 seconds after. Until now sectors 14-26 were treated as 10 minutes, which
-skews the transit fit (star-density and shape tests) and TRICERATOPS for northern stars. A new deep_tests file
-(after v10) lists `ffi_exposure_seconds`, with new config versions; deep scorecard with nothing worse. Derek, 3 Dec
-2026: its own release, right after 0.7. Derek, 5 Dec 2026: moved behind the three fixes that stop real planets being
-thrown away (0.8 to 0.10), because it skews a fit rather than discarding planets. It moves up again if its deep
-scorecard shows it recovers real planets (diplo #66 holds it until then).
+DIPLO now uses the real exposure times of TESS's full-frame images: 30 minutes for sectors 1-26, 10 minutes for
+sectors 27-55 and 200 seconds after. Before, sectors 14-26 (the 2019-20 northern sky) were treated as 10 minutes,
+which skewed the transit fit (the star-density and shape tests) and the exposure time given to TRICERATOPS for
+northern stars. The change is in a new cutoff file, `deep_tests_v11`, used by `quick@6` and `full@6`; older configs
+keep the old times, so older results reproduce exactly. Derek, 5 Dec 2026: moved behind the three fixes that stop
+real planets being thrown away (0.8 to 0.10), because it skews a fit rather than discarding planets. It moves up
+again if its deep scorecard shows it recovers real planets (diplo #66 holds it until then).
+
+**Built (3-4 Dec 2026, diplo #66, on hold):** `deep_tests_v11` carries the table (30 min up to sector 26, 10 min up
+to 55, 200 s after) and is named by `quick@6` / `full@6`; `quick@5` / `full@5` are 0.7 and keep the old times. Only
+the transit fit and the exposure time handed to TRICERATOPS can move, and only for stars with data in sectors 14-26.
+No cutoff is changed. If an earlier roadmap release takes `deep_tests_v11` or config version 6 first, #66 renumbers.
 
 ### 0.12: Gaia black-hole search, orbit-size error fix (new, 3 Dec 2026; was 0.9, then 0.11)
 

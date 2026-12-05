@@ -1,0 +1,14 @@
+# DIPLO's quick run: the search, the quick tests and the deep tests, without TRICERATOPS (minutes, not an hour).
+# Version 6 (DIPLO 0.8): deep_tests_v11: full-frame sectors 14-26 are integrated over their real 30-minute exposures
+# (they were taken as 10 minutes); the search and every other cutoff are the same as quick@5.
+# Frozen: never edit a released config. A change is a new file, quick_v7.yaml. Format: docs/CONFIG.md.
+format: 1
+name: quick
+version: 6
+description: Search, quick tests and deep tests; no TRICERATOPS. A few minutes per star.
+steps: [search, quick_tests, deep_tests]
+cutoffs:
+  periodic: periodic_gates_v9
+  deep: deep_tests_v11
+rules: none
+reporters: [plain-english, json]
