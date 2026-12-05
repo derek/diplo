@@ -38,6 +38,14 @@ the exact commit that was checked (squash merge, as release-please needs).
    (`Release-As: x.y.z`, as in #48).
 5. The official release pull request runs everything, including the deep scorecard. That scorecard run is the
    version's record. It merges, tags and publishes.
+   Right after, the release-please workflow replaces the GitHub release's text with the full notes
+   (`scripts/release_notes.py`, since 5 Dec 2026): a plain-language summary from the version's ROADMAP.md section,
+   whether any result moved (the deep scorecard comment on the release pull request, or on the change's own pull
+   request), every change since the previous official release with pull request links, speed (the Trackway
+   comment), what is next, and the release candidates. A missing piece is stated, never skipped. Candidates keep
+   release-please's short notes. Older thin notes: `python3 scripts/release_notes.py --backfill --apply`. Keep a
+   version's ROADMAP.md section written in plain words before its release: it is the summary. The Astrobot release
+   post reads these notes.
 6. Within a day, Transit Trials' own bot opens the **pin bump** (`.github/workflows/diplo-pin-bump.yml` there). It
    uses that same scorecard record and does not run a second 3-hour scorecard. It merges like any other Transit
    Trials pull request.
