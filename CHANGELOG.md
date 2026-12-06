@@ -6,6 +6,18 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.8.0](https://github.com/derek/diplo/compare/v0.7.3...v0.8.0) (2026-12-06)
+
+
+### New
+
+* the flatness check's size bar is 10% of the dip, not 3% (0.8, periodic_gates_v10) ([#117](https://github.com/derek/diplo/issues/117)) ([910b22a](https://github.com/derek/diplo/commit/910b22a1b8983a8769bb596efa532a1a1fcea2b7))
+
+
+### Faster
+
+* vetting about 3x faster with identical results; Ember release check offline (0.8.1) ([#124](https://github.com/derek/diplo/issues/124)) ([33bd244](https://github.com/derek/diplo/commit/33bd244afd5db9e1469ce67efba2b182cdea610e))
+
 ## [0.7.3](https://github.com/derek/diplo/compare/v0.7.2...v0.7.3) (2026-12-06)
 
 
