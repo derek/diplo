@@ -386,6 +386,41 @@ def data_source():
     return out
 
 
+def prefetch(js, log=print):
+    """Fill the archive cache with what the deep tests of ANY version could ask for on these stars (Trackway 6, data
+    refresh runs): TESScut cutouts and Gaia cones at every size and radius in the shipped deep-test cutoff files, and
+    the Gaia match. Without it a snapshot holds only what the versions in that run asked for, so a new version whose
+    quick tests let a star through to the pixel tests found the snapshot short (6 Dec 2026 test run 47618269377).
+    Best effort: a failure here is only logged (the run itself then asks, and a miss shows as "data missing").
+    Run it with a python that has DIPLO installed (it uses that DIPLO's archive cache)."""
+    import re as _re
+    import lccache as lc
+    from transit.paths import CAL_DIR
+    sizes, radii = {15}, {60.0}
+    for f in sorted(glob.glob(os.path.join(CAL_DIR, 'deep_tests_v*.yaml'))):
+        txt = open(f).read()
+        sizes |= {int(x) for x in _re.findall(r'^\s*cutout_size:\s*(\d+)', txt, _re.M)}
+        radii |= {float(x) for x in _re.findall(r'^\s*\w*radius_arcsec:\s*([\d.]+)', txt, _re.M)}
+    tics = sorted({int(j['tic']) for j in js if j['kind'] in ('planet', 'long')})
+    log(f'prefetch: {len(tics)} stars, cutout sizes {sorted(sizes)}, Gaia radii {sorted(radii)}')
+    bad = 0
+    for tic in tics:
+        calls = [('gaia_for_tic', lambda: lc.gaia_for_tic(tic))]
+        calls += [(f'tesscut {s}', (lambda s=s: lc.tesscut(tic, size=s))) for s in sorted(sizes)]
+        calls += [(f'gaia_cone {r:g}', (lambda r=r: lc.gaia_cone(tic, radius_arcsec=r))) for r in sorted(radii)]
+        for name, call in calls:
+            try:
+                call()
+            except Exception as e:      # best effort only
+                bad += 1
+                log(f'prefetch: TIC {tic} {name}: {type(e).__name__}: {str(e)[:150]}')
+    for fl in ('flush_packs', 'flush_index'):
+        if hasattr(lc, fl):
+            getattr(lc, fl)()
+    log(f'prefetch: done, {bad} look-up(s) failed')
+    return bad
+
+
 SNAPSHOT_MAX_AGE_DAYS = 35         # an older snapshot is replaced (the workflow refreshes it on the 1st of each month)
 
 
@@ -1199,6 +1234,8 @@ def main(argv=None):
     nz.add_argument('first'); nz.add_argument('second')
     fd = sub.add_parser('find-data', help='the newest complete saved data snapshot on GitHub (JSON, or "null")')
     fd.add_argument('--repo', default=os.environ.get('GITHUB_REPOSITORY', 'derek/diplo'))
+    pf = sub.add_parser('prefetch', help='(data refresh) fill the archive cache with what any version could ask for')
+    pf.add_argument('--set', default=DEFAULT_SET); pf.add_argument('--shard')
     fr = sub.add_parser('freshen', help='make an unpacked data snapshot look freshly downloaded to the archive cache')
     fr.add_argument('dirs', nargs='+')
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
@@ -1243,6 +1280,11 @@ def main(argv=None):
             return [x['name'] for x in gh(f'repos/{a.repo}/actions/runs/{run}/artifacts?per_page=100').get('artifacts') or []
                     if not x.get('expired')]
         print(json.dumps(find_snapshot(ready, parts_of)))
+    elif a.cmd == 'prefetch':
+        js = jobs(_load_set(a.set))
+        if a.shard:
+            js = shard_jobs(js, *(int(x) for x in a.shard.split('/')))
+        prefetch(js)
     elif a.cmd == 'freshen':
         n, rows = freshen(a.dirs)
         print(f'freshened {n} files and {rows} packed look-ups')

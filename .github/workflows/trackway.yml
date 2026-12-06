@@ -250,6 +250,9 @@ jobs:
           done < versions.txt
           for s in ${{ needs.plan.outputs.subset }}; do args="$args --subset $s"; done
           echo "ARGS=$args" >> "$GITHUB_ENV"
+      - name: Fetch what any version's deep tests could ask for (data refresh only, not timed)
+        if: needs.plan.outputs.data == 'live'
+        run: venvs/$(tail -1 versions.txt | cut -d' ' -f1)/bin/python scripts/trackway.py prefetch --shard "${{ matrix.shard }}/${{ needs.plan.outputs.n }}"
       - name: Run Trackway, machine ${{ matrix.shard }} of ${{ needs.plan.outputs.n }}
         timeout-minutes: 330     # leaves time to upload what finished (out/partial) if the run is too slow
         run: |

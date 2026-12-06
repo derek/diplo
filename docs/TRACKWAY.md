@@ -113,7 +113,9 @@ showed up as a test "not measured". Neither had anything to do with DIPLO. Now:
   machine's artifact has `offline-requests.jsonl`, the list of what was asked.
 - **Where a snapshot comes from.** A run with `data` = `refresh` fetches live and saves the snapshot: each machine
   saves its part (`trackway-data-part-I-of-N`), and when every machine finished, a `trackway-data-ready-set2`
-  marker. A run on main on the 1st of each month refreshes it (its results are not kept), so a snapshot is never
+  marker. Before timing anything, a refresh also fetches what any version's deep tests could ask for on the known
+  planets (TESScut cutouts and Gaia cones at every size in the shipped cutoff files), so a new version that lets a
+  star through to the pixel tests still finds its data. A run on main on the 1st of each month refreshes it (its results are not kept), so a snapshot is never
   older than about a month. A run that finds no complete snapshot younger than 35 days fetches live and saves one.
   Artifacts are kept 90 days; nothing outside GitHub is needed.
 - **Old copies are not re-fetched.** The archive cache re-asks NASA's lists after a day and TESS's sector lists
