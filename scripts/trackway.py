@@ -679,7 +679,8 @@ def why_changed(r, s):
         return {(i, c[0]) for i, g in enumerate(row.get('signals') or []) for c in g.get('checks', [])
                 if c[1] in ('unmeasured', 'info') and c[2] is None}
     if gaps(r) != gaps(s) and [g.get('P') for g in r.get('signals') or []] == [g.get('P') for g in s.get('signals') or []]:
-        return 'a look-up came back empty in one run (archive outage)'
+        return ('a test has a value in one run and not the other (on live data: an archive outage; on a saved '
+                'snapshot: one version ran a test the other did not)')
     ca, cb = r.get('cpu'), s.get('cpu')
     if ca and cb and ca != cb:
         return f'different processors ({ca} / {cb})'
