@@ -6,6 +6,13 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.2](https://github.com/derek/diplo/compare/v0.7.1...v0.7.2) (2026-12-05)
+
+
+### Fixed
+
+* 0.7.2 — TRICERATOPS helpers share the main machine's setup, saved runs outlive lost runners, mirror test reuse ([#116](https://github.com/derek/diplo/issues/116)) ([e775f20](https://github.com/derek/diplo/commit/e775f20b3453a093abe04e810242e2da4ce97629))
+
 ## [0.7.1](https://github.com/derek/diplo/compare/v0.7.1-rc1...v0.7.1) (2026-12-05)
 
 
