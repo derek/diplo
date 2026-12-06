@@ -120,6 +120,7 @@ def test_two_mass_outage_is_unmeasured_not_agrees(monkeypatch):
 def test_html_answer_is_an_outage(monkeypatch):
     # The ESA archive answered every address with an HTML page in Nov 2026: that must be an outage.
     monkeypatch.setattr(lc, '_http', lambda url, **k: b'<!doctype html><html>placeholder</html>')
+    monkeypatch.setattr(lc, '_tap_async', lambda url, adql, timeout: b'<!doctype html><html>placeholder</html>')
     with pytest.raises(lc.FetchError):
         lc._tap_csv(lc.GAIA_TAP, 'SELECT * FROM gaiadr4.dr3_neighbourhood WHERE dr3_source_id = 1')
 

@@ -1,13 +1,17 @@
 """DIPLO's command: check one TESS star for a transiting-planet signal and write a plain report.
 
+    diplo                                 what DIPLO is and where to start (instant)
+    diplo suggest                         starting stars with known answers
+    diplo guide                           the guide for AI helpers (AGENTS.md, shipped in the package)
     diplo TIC259377017                    search the star, then test what it finds (TOI-270: a known planet
                                           system; expect P = 5.66 d, every test within its cutoff)
     diplo TIC229738635                    a Sun-like star with no known planet (expect tests outside their cutoffs)
     diplo TIC259377017 --period 5.66051   test a signal that is already known (period in days)
-    diplo TIC259377017 --config quick     skip TRICERATOPS (minutes instead of up to an hour)
+    diplo TIC259377017 --config full      add TRICERATOPS (up to an hour); the command line runs `quick` by default
+    diplo TIC259377017 --brief            no plain-language explanation under each step
     diplo TIC259377017 --quiet            no progress bar (for log files)
     diplo check                           is this computer ready for the default config? (about 30 s, runs no tests)
-    diplo check --config quick            ... for that config (a run also checks the local part first, in a second)
+    diplo check --config full             ... for that config (a run also checks the local part first, in a second)
     diplo check --local                   only this computer (imports, setup, folders), not the outside archives
     diplo TIC259377017 --config mine.yaml a run described by your own config file (docs/CONFIG.md): which steps,
                                           which frozen cutoff files, which rules (for a tier) and which reports
@@ -58,6 +62,11 @@ PERIODIC_GATES, DEEP = ('periodic_gates', 9), 'deep_tests_v10.yaml'   # what the
 CITE = (f'Made with DIPLO {__version__} (Gathright, https://github.com/derek/diplo; how to cite: CITATION.cff there). '
         'Please also credit what DIPLO relies on: TESS data from MAST, Gaia (ESA), TRICERATOPS (Giacalone et al. 2021) '
         'and LEO-Vetter (Kunimoto et al. 2025).')
+# The command line starts with the quick config (Derek, 5 Dec 2026: "We absolutely shouldn't run TRICERATOPS in this
+# context by default"): a first hunt takes minutes, and TRICERATOPS is offered when a signal survives. Python
+# callers of run() and the shipped configs are unchanged (config.DEFAULT is still 'full'), so project runs that
+# name their config give the same results.
+COMMAND_DEFAULT = 'quick'
 SDE_FLOOR = 8.0            # peaks below this are not vetted (same floor as the project's searches, TTS-0061)
 MATCH_TOL = 0.01           # --period matches a found signal within 1%
 FPP_LINE_WORDS = 'assumes the dip is real and a typical target'
@@ -457,6 +466,8 @@ def _step(progress, name):
 def _show(progress, label, outcome, text):
     if progress is not None:
         progress.result(_progress.STEPS[label][0], outcome, text)
+        if hasattr(progress, 'explain_step'):
+            progress.explain_step(label)
 
 
 def _header(tic, sectors, st):
@@ -504,14 +515,17 @@ def parse_args(argv):
     ap.add_argument('--out', help='output folder (default diplo-TIC<number>)')
     ap.add_argument('--quiet', action='store_true', help='no progress bar (the step messages still print)')
     ap.add_argument('--config', default=None, metavar='NAME_OR_FILE',
-                    help='what the run does (docs/CONFIG.md): quick or full (default), or the path of your own .yaml')
+                    help='what the run does (docs/CONFIG.md): quick (default on the command line: no TRICERATOPS, a few '
+                         'minutes) or full (adds TRICERATOPS, up to an hour), or the path of your own .yaml')
+    ap.add_argument('--brief', action='store_true',
+                    help='no plain-language explanation under each step (the result lines still print)')
     ap.add_argument('--local', action='store_true',
                     help='with "check": only this computer (imports, setup, folders), not the outside archives')
     a = ap.parse_args(argv)
     a.error = ap.error
     from . import config as _config
     try:
-        a.cfg = _config.load(a.config or _config.DEFAULT)
+        a.cfg = _config.load(a.config or COMMAND_DEFAULT)
     except _config.ConfigError as ex:
         ap.error(str(ex))
     return a
@@ -519,6 +533,11 @@ def parse_args(argv):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    from . import welcome
+    if not argv:                        # `diplo` alone: what this is and where to start, at once (no heavy imports)
+        return welcome.welcome()
+    if [w.lower() for w in argv] in (['guide'], ['suggest']):
+        return getattr(welcome, argv[0].lower())()
     a = parse_args(argv)
     import warnings
     _progress.hide_library_notices()     # notices from libraries about their own internals, not about the star
@@ -539,12 +558,109 @@ def main(argv=None):
         print('Fix the lines above, or run "diplo check" for the full check.', file=sys.stderr)
         return 2
     steps = _progress.SEARCH + (_progress.DEEP if a.cfg.deep else []) + (['triceratops'] if a.cfg.triceratops else [])
-    with _progress.Progress(enabled=not a.quiet, steps=steps, rules=a.cfg.rules is not None) as bar:
+    explain = not a.brief and not a.quiet
+    if explain:
+        print(intro(int(digits), a.cfg, a.period), flush=True)
+    with _progress.Progress(enabled=not a.quiet, steps=steps, rules=a.cfg.rules is not None, explain=explain) as bar:
         res = run(int(digits), a.period, a.out, a.cfg, log=bar.log, argv=argv, progress=bar)
     folder = a.out or f'diplo-TIC{int(digits)}'
+    # with a rule file the tier's own headline says what the result means; the plain summary is for neutral runs
+    words = meaning(res, int(digits), a.cfg) if a.cfg.rules is None else None
+    if words:
+        _add_meaning(folder, words)
     print(f"{res.get('result')}: {res.get('why', '')}".rstrip(': '))
+    if words and not a.brief:
+        print('\nWhat this means: ' + words)
     print(f'Report: {os.path.join(folder, "REPORT.md")}')
     return 0
+
+
+def intro(tic, cfg, period=None):
+    """The plain lines printed before a hunt starts: what will happen and how long it takes."""
+    what = (f'testing the signal at {period:g} days' if period else 'looking for a dip that repeats')
+    tri = ('TRICERATOPS, the long false-positive check, is included (up to an hour).' if cfg.triceratops else
+           'The long false-positive check (TRICERATOPS) is off; it is offered if a signal survives every test.')
+    return (f'Hunting TIC {tic}: {what} in its TESS brightness record, then testing it against the usual impostors. '
+            f'This usually takes a few minutes. {tri}\n')
+
+
+def _known(sig):
+    return any((c.test.startswith('novelty.') and (c.reason or '').startswith('already known'))
+               or (c.test == 'known.ffi_tce' and 'already flagged' in (c.reason or '')) for c in sig.get('checks', []))
+
+
+def meaning(res, tic, cfg):
+    """What the result means and what to do next, in plain words (printed at the end and put at the top of the
+    report). Display only: built from the result, it changes nothing in it."""
+    r = res.get('result')
+    if r == 'not measured':
+        why = str(res.get('why') or '')
+        if 'no light curve' in why:
+            return ('No result: the archive has no light curve DIPLO can read for this star (it reads NASA\'s SPOC and '
+                    'TESS-SPOC light curves; some stars only have others). This says nothing about the star. Try another '
+                    'one ("diplo suggest").')
+        return (f"No result: the star's data could not be downloaded ({why or 'an archive may be down'}). This says "
+                'nothing about the star. Try again later.')
+    if r == 'not found':
+        return (f"The search did not find a dip near {res.get('period_asked')} days in the TESS data it could fetch. "
+                'That is not evidence against the signal: with few observations a long orbit may show only one or two dips.')
+    if r == 'no signal':
+        return ('No repeating dip strong enough to test. Most stars look like this: either no planet passes in front of '
+                'this star, or its dips are too small or too rare for TESS to show. Try another star ("diplo suggest").')
+    sigs = res.get('signals') or []
+    if not sigs:
+        return 'See the report.'
+    lead = sigs[0]
+    V = lead.get('vet') or {}
+    checks = [c for c in lead.get('checks', []) if c.outcome != INFO and c.test != 'search.sde']
+    out = [c for c in checks if c.outcome == FAIL]
+    unm = [c for c in checks if c.outcome == UNMEASURED]
+    depth = 100 * (V.get('depth') or 0)
+    dip = (f"The star dims by about {depth:.2g}% for {V.get('dur_h', 0):.1f} hours every {V.get('P', 0):.2f} days")
+    size = f", about {lead['size_earth']:.1f} times as wide as Earth if it is a planet" if lead.get('size_earth') else ''
+    bits = [dip + size + '.']
+    if not lead.get('above_cut'):
+        bits.append('It is not stronger than what noise alone makes on this star, so it may well be noise.')
+    if out:
+        bits.append(f"It fails {len(out)} test{'s' if len(out) != 1 else ''} ({plain_list([c.test for c in out])}), "
+                    'which usually means something other than a planet makes it, such as a pair of stars eclipsing '
+                    'each other. The tests are strict and can also turn away a real planet; the report says what each '
+                    'one measured.')
+    elif lead.get('above_cut') and not unm:
+        bits.append('It passes every test that ran.')
+    elif lead.get('above_cut'):
+        bits.append('Nothing failed so far.')
+    if unm:
+        bits.append(f"{len(unm)} test{'s' if len(unm) != 1 else ''} could not be measured ({plain_list([c.test for c in unm])}): "
+                    'the data were missing or too noisy, or an archive did not answer (the report says which). That is '
+                    'never counted as a pass.')
+    if _known(lead):
+        bits.append('It matches a signal already known (the TOI list or NASA\'s detection lists): a re-find, not a new '
+                    'find, which shows the hunt works. For a new find, try a star with no known planet.')
+    elif not out and lead.get('above_cut'):
+        nxt = ('' if cfg.triceratops else f' Next: the long false-positive check, "diplo TIC{tic} --config full" (up to an hour).')
+        bits.append('It is not in the catalogues DIPLO checked, so it is worth a closer look: it is a signal, not a '
+                    'planet, until professionals follow it up.' + nxt + ' Also check whether anyone has written about '
+                    'this star (NASA Exoplanet Archive, ExoFOP).')
+    more = len(sigs) - 1
+    if more > 0:
+        bits.append(f"The search also found {more} weaker signal{'s' if more != 1 else ''}; "
+                    'see "Other signals the search found" in the report.')
+    return ' '.join(bits)
+
+
+def _add_meaning(folder, words):
+    """Put "What this means" under the report's first paragraph (the result stays the first sentence)."""
+    p = os.path.join(folder, 'REPORT.md')
+    try:
+        with open(p) as fh:
+            L = fh.read().split('\n')
+    except OSError:
+        return
+    at = next((i for i in range(2, len(L)) if L[i] == ''), len(L))   # end of the first paragraph after the title
+    L[at:at] = ['', f'**What this means:** {words}']
+    with open(p, 'w') as fh:
+        fh.write('\n'.join(L))
 
 
 if __name__ == '__main__':
