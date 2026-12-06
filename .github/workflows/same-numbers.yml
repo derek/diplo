@@ -43,7 +43,7 @@ jobs:
       - name: Run the stars
         run: |
           cd /tmp
-          python "$GITHUB_WORKSPACE/scripts/same_numbers.py" --tic 198492127 --tic 219166768 --out "same-${{ matrix.machine }}.json"
+          python "$GITHUB_WORKSPACE/scripts/same_numbers.py" --tic 198492127 --tic 219166768 --tic 7685737 --tic 31743274 --out "same-${{ matrix.machine }}.json"
       - uses: actions/upload-artifact@v4
         with:
           name: same-${{ matrix.machine }}

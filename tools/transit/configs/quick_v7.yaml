@@ -1,0 +1,14 @@
+# DIPLO's quick run: the search, the quick tests and the deep tests, without TRICERATOPS (minutes, not an hour).
+# Version 7: periodic_gates_v11, whose only change is exact math: the spin-period periodograms give the same digits
+# on any processor (transit.exact). Every cutoff is the same as before.
+# Frozen: never edit a released config. A change is a new file, quick_v8.yaml. Format: docs/CONFIG.md.
+format: 1
+name: quick
+version: 7
+description: Search, quick tests and deep tests; no TRICERATOPS. A few minutes per star.
+steps: [search, quick_tests, deep_tests]
+cutoffs:
+  periodic: periodic_gates_v11
+  deep: deep_tests_v10
+rules: none
+reporters: [plain-english, json]

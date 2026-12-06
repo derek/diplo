@@ -201,7 +201,6 @@ def remove_rotation(t, f, chunk=7.0, passes=None):
 
     Returns (flux, info), info None when nothing was removed.
     Applied the same way to the upside-down null (prep flips the flux first)."""
-    from astropy.timeseries import LombScargle
     passes = ROT_PASSES if passes is None else passes
     out = f.copy()
     done, skipped, nsig, tried = [], 0, 0, 0
@@ -213,7 +212,7 @@ def remove_rotation(t, f, chunk=7.0, passes=None):
         tm, fm = t[m], f[m]
         tried += 1
         for k in range(passes):
-            fr, pw = LombScargle(tm, fm).autopower(minimum_frequency=1 / ROT_MAX_P, maximum_frequency=12, samples_per_peak=5)
+            fr, pw = lomb_scargle(tm, fm, 1 / ROT_MAX_P, 12, 5)
             i = int(np.argmax(pw))
             if pw[i] < ROT_MIN_POWER:
                 break
@@ -243,6 +242,35 @@ def _rsd(x):
 
 
 KEEP_DEEP_DIPS_ENV = 'DIPLO_KEEP_DEEP_DIPS'
+
+
+EXACT_MATH_ENV = 'DIPLO_EXACT_MATH'
+
+
+def exact_math():
+    """True when the cutoff file in use asks for math that gives the same digits on every processor
+    (transit.exact; cleaning.exact_math, set by gates.load in the environment like keep_deep_dips). Off by
+    default: older cutoff files give exactly their old results."""
+    return os.environ.get(EXACT_MATH_ENV) == '1'
+
+
+def lomb_scargle(t, y, fmin, fmax, samples_per_peak):
+    """Lomb-Scargle periodogram (frequencies, power): exact and machine-independent under exact_math(), else
+    astropy's fast approximation, which runs on the machine's linear-algebra kernels."""
+    if exact_math():
+        from . import exact
+        return exact.autopower(t, y, fmin, fmax, samples_per_peak=samples_per_peak)
+    from astropy.timeseries import LombScargle
+    return LombScargle(t, y).autopower(minimum_frequency=fmin, maximum_frequency=fmax, samples_per_peak=samples_per_peak)
+
+
+def argsort(x):
+    """np.argsort, with ties kept in their original order under exact_math(). numpy's default sort uses a
+    different routine on processors with AVX-512 than on those without, and the two leave equal values in different
+    orders: on the AMD EPYC 7763 GitHub machines the search picked a different one of 922 tied search scores, so
+    Trackway's upside-down TIC 219166768 changed its signal (same_numbers.py, 6 Dec 2026). A stable sort is the
+    same everywhere."""
+    return np.argsort(x, kind='stable') if exact_math() else np.argsort(x)
 
 
 def keep_deep_dips():
@@ -359,7 +387,7 @@ def prep(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True, mask
 
 
 @njit(cache=True, fastmath=True, parallel=True)
-def _bls(t, y, P, KD, DB0, tref):
+def _bls_fast(t, y, P, KD, DB0, tref):
     """Box search: for each period, the best (sum in box)^2 / count over phases and durations."""
     nP = len(P)
     best = np.zeros(nP); bt0 = np.zeros(nP); bk = np.zeros(nP, np.int64); bdep = np.zeros(nP)
@@ -391,7 +419,7 @@ def _bls(t, y, P, KD, DB0, tref):
 
 
 @njit(cache=True, fastmath=True, parallel=True)
-def _bls_ex(t, y, P, KD, DB0, tref, tex, hw):
+def _bls_ex_fast(t, y, P, KD, DB0, tref, tex, hw):
     """_bls, except that boxes centred within hw days of tex (folded at each trial period) are not tried. Used by
     the mirror test to leave out the mirror light curve's dips that sit on the signal's own dips."""
     nP = len(P)
@@ -425,6 +453,30 @@ def _bls_ex(t, y, P, KD, DB0, tref, tex, hw):
                 jj = (j + k) % nb
                 s += S[jj] - S[j]; c += C[jj] - C[j]
     return best
+
+
+# The box search has an exact twin in transit.exact (the same code, compiled without "fast math"). "Fast math" lets
+# the compiler reorder sums to use the widest instructions the processor has, so an AVX2 machine (AMD EPYC 7763)
+# and an AVX-512 one add the same numbers in different orders and get different last digits: Trackway's upside-down
+# TIC 198492127 found an extra 86.8-day signal on the first kind only (same_numbers.py, 6 Dec 2026).
+# exact_math() picks the twin. (Two copies, not one function compiled twice: numba's saved-compile cache does not
+# tell compiler settings apart. tests/test_exact_math.py checks the copies stay the same code.)
+
+
+def _bls(t, y, P, KD, DB0, tref):
+    """Box search: for each period, the best (sum in box)^2 / count over phases and durations."""
+    if exact_math():
+        from . import exact
+        return exact.bls(t, y, P, KD, DB0, tref)
+    return _bls_fast(t, y, P, KD, DB0, tref)
+
+
+def _bls_ex(t, y, P, KD, DB0, tref, tex, hw):
+    """_bls, except that boxes centred within hw days of tex are not tried (the mirror test)."""
+    if exact_math():
+        from . import exact
+        return exact.bls_ex(t, y, P, KD, DB0, tref, tex, hw)
+    return _bls_ex_fast(t, y, P, KD, DB0, tref, tex, hw)
 
 
 def grid(baseline, D0, pmin, pmax, os_=1.5):
@@ -624,7 +676,7 @@ def _peaks(specs, D0, n, n_long=None):
     cands = []
     for mode, P, pw, t0, k, dep in specs:
         z = sde(pw)
-        order = np.argsort(-z)
+        order = argsort(-z)
         short, long_ = [], []
         for j in order[:5000]:
             if len(short) >= n and (len(long_) >= n_long or P[-1] <= LONG_FROM):

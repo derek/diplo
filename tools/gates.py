@@ -44,6 +44,11 @@ def load(name, version):
             os.environ['DIPLO_MIRROR'] = '1'
         else:
             os.environ.pop('DIPLO_MIRROR', None)
+        # exact, machine-independent math (cleaning.exact_math, transit.exact): the same digits on any processor
+        if (cal.get('cleaning') or {}).get('exact_math'):
+            os.environ['DIPLO_EXACT_MATH'] = '1'
+        else:
+            os.environ.pop('DIPLO_EXACT_MATH', None)
         if (cal.get('cleaning') or {}).get('keep_deep_dips'):
             os.environ['DIPLO_KEEP_DEEP_DIPS'] = '1'
         else:
