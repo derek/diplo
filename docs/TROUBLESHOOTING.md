@@ -15,7 +15,7 @@ TRICERATOPS 1.0.x instead, which fails with SSL errors (below). Install 3.13 and
 pyenv install 3.13                        # or python.org / Homebrew
 "$(pyenv root)/versions/$(pyenv latest 3.13)/bin/python" -m venv .venv13   # `pyenv versions` lists what is installed
 source .venv13/bin/activate
-pip install --pre "diplo[leo]" && diplo-setup
+pip install "diplo[leo]" && diplo-setup
 ```
 With pyenv older than 2.4, upgrade it first (`brew upgrade pyenv`): old versions don't know Python 3.13.
 
@@ -26,7 +26,7 @@ Skip the build: uv downloads a ready-made Python 3.13 in seconds.
 curl -LsSf https://astral.sh/uv/install.sh | sh     # then open a new terminal; `uv --version` should work
 uv venv --python 3.13 ~/.venv13
 source ~/.venv13/bin/activate
-uv pip install --prerelease=allow "diplo[leo]" && diplo-setup
+uv pip install "diplo[leo]" && diplo-setup
 ```
 If `uv` is "command not found" in the new terminal, run `export PATH="$HOME/.local/bin:$PATH"`. uv ignores
 work package-index settings, so the override below is not needed with it.
@@ -36,7 +36,7 @@ Your pip is set to use a work package index (often through `PIP_INDEX_URL` or `P
 shell). Install from the public index for this one command:
 ```
 env -u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL PIP_CONFIG_FILE=/dev/null \
-  pip install --index-url https://pypi.org/simple --pre "diplo[leo]"
+  pip install --index-url https://pypi.org/simple "diplo[leo]"
 ```
 
 ### uv says "there is no version of diplo==..." for a version that was just released

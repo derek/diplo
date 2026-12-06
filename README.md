@@ -23,7 +23,7 @@ start. Ask your AI assistant to run `diplo guide` first; that guide tells it how
 
 ```
 python3.13 -m venv diplo-env && source diplo-env/bin/activate   # needs Python 3.13 or newer
-pip install --pre "diplo[leo]"  # about 1 GB of scientific packages; [leo] adds LEO-Vetter (without it, that test is not measured)
+pip install "diplo[leo]"        # about 1 GB of scientific packages; [leo] adds LEO-Vetter (without it, that test is not measured)
 diplo-setup                     # one-time fix for TRICERATOPS's pytransit on numpy 2
 diplo check                   # is this computer ready? (about 30 seconds; runs no tests)
 ```

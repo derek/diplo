@@ -10,7 +10,7 @@ diplo check
 ```
 
 Every line should be green. `diplo check` checks for the default config (`quick`); `diplo check --config full`
-checks for the one with TRICERATOPS; `diplo check --local` checks only this computer, not the outside archives. The deep tests need LEO-Vetter (`pip install --pre "diplo[leo]"`): without it, a run
+checks for the one with TRICERATOPS; `diplo check --local` checks only this computer, not the outside archives. The deep tests need LEO-Vetter (`pip install "diplo[leo]"`): without it, a run
 that includes them stops before downloading anything and says what to install. Every run does this fast local
 check first (about a second). A yellow VizieR or HEASARC line only means a catalogue was down. If anything is red, see
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
