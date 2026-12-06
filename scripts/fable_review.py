@@ -119,7 +119,7 @@ def cost(usage):
     return (usage['input_tokens'] * PRICE_IN + usage['output_tokens'] * PRICE_OUT) / 1e6
 
 
-def review(text, effort='high'):
+def review(text, effort='medium'):
     """Ask Fable. Returns (answer dict or None, usage dict, problem or None). Never raises on an API failure."""
     key = os.environ.get('ANTHROPIC_API_KEY')
     if not key:
@@ -178,7 +178,7 @@ def main(argv=None):
     ap.add_argument('--pr', type=int, help='pull request number')
     ap.add_argument('--ref', help='its branch (when the number is not known)')
     ap.add_argument('--sha', help='commit to put the status on (default: the pull request head)')
-    ap.add_argument('--effort', default='high', choices=['low', 'medium', 'high', 'xhigh', 'max'])
+    ap.add_argument('--effort', default='medium', choices=['low', 'medium', 'high', 'xhigh', 'max'])
     ap.add_argument('--out', help='write the answer and usage as JSON here')
     ap.add_argument('--post', action='store_true', help='comment on the pull request and set the status')
     ap.add_argument('--dry-run', action='store_true', help='gather and size only; no API call, no spend')

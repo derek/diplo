@@ -18,6 +18,12 @@ treated differently, a cutoff tuned to particular stars, a claim in the design n
   (Derek, 5 Dec 2026: "do it once per release"): a push that fails the tests costs nothing, a push after a review is
   a new final state and is reviewed again, and a change waiting behind another science change (one per release) is
   not reviewed until its turn.
+- **A push that changes no science file is not reviewed again** (Derek, 6 Dec 2026, to cut Platform spend): if an
+  earlier commit of the same pull request has a review answer (`success` or `failure`) and nothing under `tools/`,
+  `calibration/` or `pyproject.toml` changed since, the release bot copies that answer to the new commit ("same
+  science as abc1234: its review stands"). A carried-over `failure` still needs a fix in the science files (which is
+  reviewed again) or `review-answered`. An `error` is never carried over. When the comparison cannot be made, it
+  reviews again. Overnight 5-6 Dec, 2 of 7 reviews were of commits whose science files had not changed.
 - Fable is the release's **Science Officer** in the Go/No-Go poll ([GO_NO_GO.md](GO_NO_GO.md)): `success` is Go,
   `failure` or `error` is No-Go.
 - It reads the description, the diff (design note, cutoff file and tests included), `AGENTS.md`, `ROADMAP.md` and the
@@ -35,6 +41,11 @@ To go ahead past a blocking review, a person reads it and adds the label **`revi
 pushed and the review runs again). The label lifts only this review, never the scorecard.
 
 ## Cost and time
+Since 6 Dec 2026 it runs at **medium effort** (was high; `--effort` in `scripts/fable_review.py`). At high effort, the
+six reviews of 5-6 Dec cost $0.69 to $1.71 each (16,000 to 27,000 tokens written, about three quarters of the cost),
+about 70% of all Platform credit spent in that time. Medium should write less; check the first reviews' cost line
+and whether they still find the same kind of problem (the dust-fix catches on #131 were found at high).
+
 Measured by replaying 0.6's mirror-test pull request (#60, 975 added lines, 27,000 tokens in): **4.1 minutes and
 $1.35** (49,235 tokens read incl. thinking, 23,962 written, at $8 / $40 per million). Expect about 2 to 10 minutes
 and $1 to $5 per science change; a very large diff is cut at 600,000 characters and the review says so. One run is not
