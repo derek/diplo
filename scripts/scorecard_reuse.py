@@ -11,6 +11,11 @@ looks at the earlier scorecard runs of this repository:
     release candidate's scorecard and start it again from zero; 0.7.1 lost 3 hours that way on 5 Dec 2026).
   * none -> run the scorecard as before.
 
+Before any of that it lets the branch settle (Derek, 6 Dec 2026): until the commit is SETTLE_MINUTES old it waits, and
+if a newer push replaces the commit on its branch meanwhile, this run cancels itself before any slice starts (the
+newer commit gets its own scorecard). In the 18 hours after the 5 Dec merge freeze, five scorecards (about 1,400 runner
+minutes) were cancelled part-way by a push that came a few minutes later.
+
 Never a pass unmeasured: an earlier run that failed, was cancelled, could not be measured or whose record has expired is
 not reused; a waiting job that sees its run end any other way than passed runs the scorecard itself.
 
@@ -28,6 +33,7 @@ import time
 CONTEXT = 'deep scorecard'
 FP_RE = re.compile(r'\[fp ([0-9a-f]{16})\]')
 MAX_CANDIDATES = 60
+SETTLE_MINUTES = 20        # a commit this old with no newer push on its branch is scored
 
 
 def gh(path, method='GET', fields=None, raw=False):
@@ -62,7 +68,9 @@ def status_text(kind, fp, other=''):
             'reused': f'nothing worse than the Transit Trials baseline (same science as {other})',
             'waiting': f'waiting for the scorecard of {other}: same science',
             'running': 'Transit Trials deep scorecard against this commit: running',
-            'looking': 'looking for an earlier scorecard of the same science'}[kind]
+            'looking': 'looking for an earlier scorecard of the same science',
+            'settling': f'waiting until the branch has had no new push for {other} minutes',
+            'replaced': 'not run: a newer commit replaced this one before its scorecard started'}[kind]
     tag = f' [fp {fp}]'
     return text[:139 - len(tag)] + tag
 
@@ -117,6 +125,46 @@ def supersede(repo, my_sha, my_run):
             set_status(repo, sha, 'error', 'cancelled: a newer commit replaced it', r['html_url'])
         except Exception as e:
             print(f'  could not cancel: {e}')
+
+
+def _age_minutes(repo, sha, now=None):
+    d = gh(f'repos/{repo}/commits/{sha}')['commit']['committer']['date']
+    t = datetime.datetime.fromisoformat(d.replace('Z', '+00:00'))
+    return ((now or datetime.datetime.now(datetime.timezone.utc)) - t).total_seconds() / 60
+
+
+def _branch_head(repo, ref):
+    return gh(f'repos/{repo}/branches/{ref}')['commit']['sha']
+
+
+def settle(repo, sha, ref, minutes=SETTLE_MINUTES, poll_seconds=60, age=None, head=None, sleep=time.sleep, say=print):
+    """Wait until the commit is `minutes` old. Returns 'replaced' if its branch moved to a newer commit meanwhile,
+    else 'settled'. Anything that cannot be read counts as settled: then the scorecard runs, as before (never a pass)."""
+    age = age or (lambda: _age_minutes(repo, sha))
+    head = head or (lambda: _branch_head(repo, ref))
+    told = False
+    while True:
+        try:
+            if ref and head() != sha:
+                return 'replaced'
+            left = minutes - age()
+        except Exception as e:
+            say(f'Could not check the branch ({e}): scoring this commit now.')
+            return 'settled'
+        if left <= 0:
+            return 'settled'
+        if not told:
+            say(f'The commit is {minutes - left:.0f} minutes old: waiting up to {left:.0f} more for a newer push.')
+            told = True
+        sleep(min(poll_seconds, max(left * 60, 1)))
+
+
+def cancel_self(repo, sha, run_id, run_url, fp):
+    """A newer commit replaced this one: say so on this commit and cancel this run before any slice starts."""
+    set_status(repo, sha, 'error', status_text('replaced', fp), run_url)
+    gh(f'repos/{repo}/actions/runs/{run_id}/cancel', 'POST')
+    time.sleep(300)                                       # let the cancel land (if it does not, the run goes on as before)
+    raise SystemExit('cancelled: a newer commit replaced this one')
 
 
 def gh_pages(path):
@@ -194,12 +242,21 @@ def main(argv=None):
     ap.add_argument('--out', required=True)
     ap.add_argument('--wait-minutes', type=int, default=330)
     ap.add_argument('--poll-seconds', type=int, default=120)
+    ap.add_argument('--settle-minutes', type=int, default=SETTLE_MINUTES)
     a = ap.parse_args(argv)
-    started, last = time.time(), None
 
     def say(msg):
         print(msg, flush=True)
 
+    if a.settle_minutes > 0:
+        try:
+            set_status(a.repo, a.sha, 'pending', status_text('settling', a.fp, a.settle_minutes), a.run_url)
+        except Exception as e:
+            say(f'status not set: {e}')
+        if settle(a.repo, a.sha, a.ref, a.settle_minutes, say=say) == 'replaced':
+            say('A newer commit replaced this one on its branch: its own scorecard scores it. Cancelling this run.')
+            cancel_self(a.repo, a.sha, a.run_id, a.run_url, a.fp)
+    started, last = time.time(), None
     try:
         set_status(a.repo, a.sha, 'pending', status_text('looking', a.fp), a.run_url)
         while True:

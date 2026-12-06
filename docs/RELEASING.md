@@ -97,6 +97,11 @@ a hash of everything that can move a number, and the bot never has to know which
   whose record expired: the whole scorecard runs. Nothing is mapped to single stars: when in doubt, everything runs.
 - The fingerprint is written in the status text as `[fp ...]` and in `meta.json` (`science_fingerprint`; `reused_from`
   when reused).
+- **Settle first** (Derek, 6 Dec 2026): the run waits until its commit is 20 minutes old (`SETTLE_MINUTES`). If a newer
+  push replaces the commit on its branch meanwhile, the run marks it "not run: a newer commit replaced this one" and
+  cancels itself before any slice starts. Commits are usually 11-16 minutes old when the scorecard starts (tests, then
+  the science review), so this adds at most a few minutes. Before this, quick re-pushes cancelled five part-run
+  scorecards (about 1,400 runner minutes) in 18 hours.
 
 ## The merge freeze
 
