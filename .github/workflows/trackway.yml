@@ -58,7 +58,8 @@ permissions:
   actions: write           # wake the release bot and rebuild the website when the results are in
 
 concurrency:
-  group: trackway-${{ github.ref }}
+  # a refresh run has its own group, so the refresh a "data missing" run starts does not cancel that run's report
+  group: trackway-${{ github.ref }}-${{ github.event_name == 'schedule' && 'refresh' || inputs.data || 'snapshot' }}
   cancel-in-progress: true
 
 jobs:
