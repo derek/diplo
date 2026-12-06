@@ -25,7 +25,8 @@ TIER_WORDS = ('Strong candidate', 'Vetted', 'Weak candidate', 'Unconfirmed signa
 
 def test_neutral_is_the_default_and_a_config_adds_rules(tmp_path):
     a = cli.parse_args(['TIC1'])
-    assert a.cfg.name == 'full' and a.cfg.rules is None
+    assert a.cfg.name == 'quick' and a.cfg.rules is None      # the command line skips TRICERATOPS by default (5 Dec 2026)
+    assert cli.parse_args(['TIC1', '--config', 'full']).cfg.rules is None
     assert cli.parse_args(['TIC1', '--config', 'quick']).cfg.rules is None
     assert tiered_config(tmp_path).rules.name == 'gauntlet'
     with pytest.raises(SystemExit):
@@ -54,7 +55,7 @@ def test_neutral_report_has_no_tier_and_says_how_to_get_one(tmp_path):
     text = _report(tmp_path, config.load('quick'))
     assert not any(w in text for w in TIER_WORDS), [w for w in TIER_WORDS if w in text]
     assert 'rules:' in text and 'gauntlet.yaml' in text
-    assert 'config `quick@5`' in text and 'ships with DIPLO' in text
+    assert 'config `quick@6`' in text and 'ships with DIPLO' in text
     assert 'outside the cutoff' in text and 'within the cutoff' in text
 
 

@@ -466,3 +466,22 @@ echo '{{"id": "x", "kind": "upside_down", "tic": 1, "measured": true, "result": 
     res = json.load(open(path))
     assert [r.get('result') for r in res['stars']] == ['measured', 'data missing']
     assert res['missing_data'] == ['x'] and res['stars'][1]['missing_data'] == ['mast.stsci.edu']
+
+
+def test_each_result_names_its_processor():
+    # 0.8.1: two upside-down stars' signal lists followed the GitHub machine's processor model, not the DIPLO version,
+    # so every result records the model and a star's science is compared like for like.
+    m = tw.cpu_model()
+    assert m is None or (isinstance(m, str) and m)
+    import inspect
+    assert 'cpu=cpu_model()' in inspect.getsource(tw)
+
+
+def test_changed_stars_say_why():
+    chk = lambda v: [['pixel.host', 'pass' if v is not None else 'unmeasured', v]]
+    a = dict(id='x', result='measured', signals=[dict(P=3.9, checks=chk(165.1))], cpu='A')
+    b = dict(a, signals=[dict(P=3.9, checks=chk(None))])
+    assert 'outage' in tw.why_changed(a, b)
+    c = dict(a, signals=[dict(P=3.91, checks=chk(165.1))], cpu='B')
+    assert tw.why_changed(a, c).startswith('different processors')
+    assert tw.why_changed(a, dict(c, cpu='A')) == 'numbers moved'

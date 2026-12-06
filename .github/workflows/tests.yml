@@ -8,15 +8,15 @@ on:
   workflow_dispatch:
     inputs:
       real_star:
-        description: "Also run a real star (TIC 278139343, about 15 minutes)"
+        description: "Also run a real star (TOI-2042.01, TIC 269424395, a NASA-confirmed false positive)"
         type: boolean
         default: false
       full_star:
-        description: "Also run Ember in full, with all 20 TRICERATOPS runs (about 75 minutes)"
+        description: "Also run a confirmed planet (TOI-270 c) in full, with all 20 TRICERATOPS runs"
         type: boolean
         default: false
       live_data:
-        description: "Run the real star, Ember and the known answers against the live archives and save the data for release checks (the nightly run)"
+        description: "Run the real star, the full star and the known answers against the live archives and save the data for release checks (the nightly run)"
         type: boolean
         default: false
       archive_run:
@@ -200,7 +200,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/saved_archive_data.sh "archive-data-real-star" /home/runner/archive-data "${{ inputs.archive_run }}"
-      - name: TIC 278139343 must come out Ruled out, and the shipped quick config must give the same measurements with no tier
+      - name: TOI-2042.01 (TIC 269424395, a NASA-confirmed false positive) must come out Ruled out, and the shipped quick config must give the same measurements with no tier
         env:
           NO_PROXY: ""
           # network off unless this is the nightly live run: release checks use only the saved data (GitHub env names ignore case, so these also cover https_proxy etc.; Python reads either)
@@ -213,15 +213,17 @@ jobs:
             # Three independent runs of the same star, side by side instead of one after the other (5 Dec 2026: this
             # step took 36 of the job's 38 minutes; each run only reads the saved data, so they cannot disturb each
             # other and each gives the same answer as when run alone):
-            #   out     the project's hand-checked answer (the project config)
+            #   out     the known answer (the project config): NASA's TESS follow-up team settled this star as a false
+            #           positive. Until 6 Dec 2026 this was TIC 278139343, a false positive only the project itself had
+            #           called (Derek: test on professionally settled answers, not on the project's own calls)
             #   neutral the shipped quick config the project config extends (an exact version, e.g. quick@1): a neutral
             #           report, the same measurements, no tier
             #   newest  the newest shipped quick config: a neutral report that still runs every test the older one ran
             #           (a newer version may add tests, e.g. G1_mirror in quick@4, but never drops one: not measured
             #           stays listed)
-            diplo TIC278139343 --period 6.2016 --quiet --config tests/data/tt-quick.yaml --out out > out.log 2>&1 & p1=$!
-            diplo TIC278139343 --period 6.2016 --quiet --config "$base" --out neutral > neutral.log 2>&1 & p2=$!
-            diplo TIC278139343 --period 6.2016 --quiet --config quick --out newest > newest.log 2>&1 & p3=$!
+            diplo TIC269424395 --period 2.41872 --quiet --config tests/data/tt-quick.yaml --out out > out.log 2>&1 & p1=$!
+            diplo TIC269424395 --period 2.41872 --quiet --config "$base" --out neutral > neutral.log 2>&1 & p2=$!
+            diplo TIC269424395 --period 2.41872 --quiet --config quick --out newest > newest.log 2>&1 & p3=$!
             bad=0
             wait $p1 || bad=1
             wait $p2 || bad=1
@@ -269,8 +271,10 @@ jobs:
 
   full-star:
     # Run on every release pull request (release-please.yml starts it): the one check of a whole run,
-    # TRICERATOPS included. Ember (TIC 38699429) must come out Weak candidate (its dip-shape test cannot be
-    # measured on standard light curves) with a measured false-positive score.
+    # TRICERATOPS included. TOI-270 c (TIC 259377017), a confirmed planet, must come out Vetted or Strong candidate
+    # with a measured false-positive score. Until 6 Dec 2026 this was Ember (TIC 38699429), one of the project's own
+    # candidates: its right answer is unknown, so the check only showed its result had not changed (Derek, 6 Dec
+    # 2026: test on professionally confirmed planets). Its time is the release's TRICERATOPS speed number.
     if: ${{ inputs.full_star }}
     needs: install
     runs-on: ubuntu-latest
@@ -305,20 +309,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/saved_archive_data.sh "archive-data-full-star" /home/runner/archive-data "${{ inputs.archive_run }}"
-      - name: Ember in full must come out Weak candidate with TRICERATOPS measured
-        # Network on (Derek, 4 Dec 2026, until TRICERATOPS can replay saved data): Ember's catalogue answers and light
-        # curves still come from the nightly's saved copy, but TRICERATOPS makes its own MAST, TESScut and star-list
-        # calls that the saved copy does not cover, so with the network off it was never measured (0.6.0, 4 Dec 2026).
+      - name: TOI-270 c in full must come out Vetted or Strong candidate with TRICERATOPS measured
+        # Network off, like the other release checks (0.8.1; it was on from 4 Dec 2026, diplo #70). Since 0.7.1
+        # TRICERATOPS's own MAST, TESScut and Gaia look-ups come from the star setup the nightly run saves
+        # (triceratops/setup/ in the saved archive data). Only GitHub stays reachable: the helper machines are
+        # started and read through GitHub's API (their logs come from GitHub's storage), and the saved TRICERATOPS
+        # runs live on the diplo-store branch.
+        env:
+          NO_PROXY: ${{ !inputs.live_data && 'api.github.com,github.com,.githubusercontent.com,.blob.core.windows.net' || '' }}
+          HTTPS_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
+          HTTP_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
         run: |
-          diplo TIC38699429 --quiet --config tests/data/tt-full.yaml --out ember
+          diplo TIC259377017 --period 5.66051 --quiet --config tests/data/tt-full.yaml --out full
           python - <<'PY'
           import json, sys
-          r = json.load(open('ember/results.json'))
+          r = json.load(open('full/results.json'))
           tri = next(c for c in r['signals'][0]['checks'] if c['test'] == 'fpp.triceratops')
           print(r['result'], '-', r.get('why'))
           print('TRICERATOPS:', tri['outcome'], tri.get('value'), tri.get('reason'))
           print('TRICERATOPS helpers:', tri.get('extra', {}).get('inputs', {}).get('helpers'))
-          ok = r['result'] == 'Weak candidate' and tri['outcome'] != 'unmeasured' and tri.get('value') is not None
+          ok = r['result'] in ('Vetted', 'Strong candidate') and tri['outcome'] != 'unmeasured' and tri.get('value') is not None
           sys.exit(0 if ok else 1)
           PY
       - name: Save the archive data for release checks
@@ -332,13 +342,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ember-full-report
-          path: ember/
+          name: full-star-report
+          path: full/
 
   known-answers:
-    # Run on every release pull request, beside full-star: ten stars whose answer is known
-    # (tests/data/known_answers.csv): planets that must pass, honest known misses, a giant ruled out by design
-    # and a star with no planet. Each must give exactly the expected tier: a change either way is noticed and the
+    # Run on every release pull request, beside full-star: fifteen stars whose answer is known
+    # (tests/data/known_answers.csv): confirmed planets that must pass, honest known misses, a giant ruled out by
+    # design, a star with no planet, and (Derek, 6 Dec 2026) five false positives confirmed by NASA's TESS follow-up
+    # team: four that must be ruled out and one DIPLO lets through today, kept as an honest known miss. Each must give exactly the expected tier: a change either way is noticed and the
     # file is updated on purpose, never to make a release go through (Derek, 29 Nov 2026).
     if: ${{ inputs.full_star }}
     needs: install
@@ -347,7 +358,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        row: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        row: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     permissions:
       contents: read
       actions: read            # read the nightly run's saved archive data
@@ -381,7 +392,7 @@ jobs:
           python - <<'PY'
           import csv, json, os, subprocess, sys
           rows = list(csv.DictReader(open('tests/data/known_answers.csv')))
-          assert len(rows) == 10, 'update the matrix in tests.yml to match tests/data/known_answers.csv'
+          assert len(rows) == 15, 'update the matrix in tests.yml to match tests/data/known_answers.csv'
           r = rows[${{ matrix.row }}]
           cmd = ['diplo', 'TIC' + r['tic'], '--quiet', '--config', os.path.abspath('tests/data/tt-quick.yaml'), '--out', 'ka']
           if r['period_d']:

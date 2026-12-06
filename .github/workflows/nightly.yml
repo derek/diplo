@@ -1,5 +1,5 @@
-# The slow checks, every night on main (Derek, 30 Nov 2026: "make it nightly now"): Ember in full with all 20
-# TRICERATOPS runs, and the ten known answers (tests/data/known_answers.csv), after fresh installs on three
+# The slow checks, every night on main (Derek, 30 Nov 2026: "make it nightly now"): a confirmed planet (TOI-270 c) in full with all 20
+# TRICERATOPS runs, and the fifteen known answers (tests/data/known_answers.csv), after fresh installs on three
 # kinds of computer. They used to run on every release-candidate PR (about 1.5 hours each time). A release
 # candidate does not merge while the latest nightly run failed (scripts/release_bot.py); an official version
 # still runs all of this on its own release PR. A passing nightly run is also what lets the release bot turn the
@@ -25,7 +25,7 @@ jobs:
     with:
       real_star: true
       full_star: true
-      live_data: true          # the real star, Ember and the known answers run against the live archives and save their data for the (offline) release checks
+      live_data: true          # the real star, the full star and the known answers run against the live archives and save their data for the (offline) release checks
 
   wake-release-bot:
     # a passing nightly run can let the newest release candidate become the official version; the bot reads this
