@@ -6,6 +6,13 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.9.0](https://github.com/derek/diplo/compare/v0.8.1...v0.9.0) (2026-12-06)
+
+
+### New
+
+* the star's size is corrected for interstellar dust (deep_tests_v12) ([#131](https://github.com/derek/diplo/issues/131)) ([fdc4a05](https://github.com/derek/diplo/commit/fdc4a055f7d7babd076af382af23db5f5fe234a6))
+
 ## [0.8.1](https://github.com/derek/diplo/compare/v0.8.0...v0.8.1) (2026-12-06)
 
 
