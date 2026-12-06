@@ -87,7 +87,8 @@ steps, saying what you added each time, and let them ask for more.
    the star is in the night sky (a zoom from a familiar constellation) and how far away it is.
 4. **Is it real?** In plain words: which impostor checks it passed, which could not be measured and why, whether
    anyone has reported it, and the reasons for caution. Put the caution here, not only at the bottom.
-5. **What happens next**, as short steps. Never suggest submitting it anywhere (see "What not to do").
+5. **What happens next**, as short steps. For a signal that survives, the usual last step is a community TOI on
+   ExoFOP (see "Sharing a find").
 6. **For astronomers**, lower down and folded away if the page can fold: the search score against the
    upside-down cutoff, odd/even and sector-by-sector plots (`odd_even.png`), the star's catalogue table, every
    test with its value, cutoff and id, any pixel checks, the ephemeris, how it was made (DIPLO version, config,
@@ -146,9 +147,20 @@ Avoid anything that sounds like a confirmed planet's name.
 - Explain results without jargon: "the star dims by 0.35% for an hour and a half every 5.66 days", not
   "depth 3530 ppm, T14 1.45 h".
 
+## Sharing a find
+
+The normal route for a non-professional's signal is a **community TOI (CTOI) on ExoFOP**
+(https://exofop.ipac.caltech.edu/tess/), where the teams that follow up TESS candidates pick it up. Recommend it
+when a signal has survived DIPLO's tests, the pixel checks and the false-positive check, and nobody has
+reported it before. Help the person prepare it: the TIC number, period, mid-transit time, depth, duration,
+which sectors and light curves were used, what was and was not measured, and a link to their report or page.
+The person submits it under their own ExoFOP account; submit it yourself only if they clearly ask you to. A
+paper comes later, if at all, and with a professional on board. They can also post the report in a Discussion
+at https://github.com/derek/diplo/discussions.
+
 ## What not to do
 
-- Don't submit anything anywhere (ExoFOP, journals, the press) on the person's behalf. If they think they have
-  something new, suggest they open a Discussion at https://github.com/derek/diplo/discussions with the report.
+- Don't submit anything anywhere (ExoFOP, journals, the press) without the person's clear go-ahead for that
+  submission; see "Sharing a find".
 - Don't edit DIPLO's frozen cutoff files to make a signal pass.
 - Don't run TRICERATOPS without asking: it is slow and uses every processor core.
