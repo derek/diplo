@@ -23,6 +23,7 @@ star_dust:
       r_bprp: 1.339          # Gaia DR3 GSP-Phot E(BP-RP) -> E(B-V), as above
       floor: 0.04            # 1-sigma floor on GSP-Phot E(B-V) (about 0.1 mag in A_G; its published intervals are far too
                              # narrow and it reads too much dust in nearly dust-free stars, Andrae et al. 2023, A&A 674, A27); round
+                             # number, but set after looking at GSP-Phot vs TIC on samples A and B (docs/STAR_DUST.md)
     # dust-free Gaia BP-RP of dwarfs by temperature (Pecaut & Mamajek 2013, table version 2022.04.16), [Teff K, BP-RP]
     bprp0: [[3850, 1.84], [3930, 1.79], [3990, 1.73], [4100, 1.70], [4300, 1.53], [4440, 1.43], [4600, 1.34],
             [4830, 1.21], [5100, 1.10], [5170, 1.01], [5270, 0.983], [5380, 0.950], [5480, 0.900], [5550, 0.880],

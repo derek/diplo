@@ -4,9 +4,12 @@
 far star makes it look fainter than it is, and DIPLO ignored that dust. So far stars came out too small, their
 density too high, and real planets around them failed the star-density test. From `deep_tests_v12` (configs
 `quick@7` and `full@7`) the brightness is first corrected with the dust estimate the TESS Input Catalog (TIC)
-gives for the star, used only when the star's own Gaia colour agrees with it, and the star's density error is taken
-as a ratio. On 28 dusty NASA-confirmed planets run through the real density test, 28 pass (was 20; none lost). On
-20 dusty NASA false positives the density test alone catches 4 (was 6).
+gives for the star, used only when a second estimate (the star's own Gaia colour, or Gaia's own dust estimate when
+the TIC's temperature came from that colour) agrees with it, and the star's density error is taken as a ratio. At
+the head commit, on 28 dusty NASA-confirmed planets run through the real density test: 24 pass (was 20), 4 not
+measured (2 of them passed before), none fail (was 8). On 20 dusty NASA false positives the density test alone
+catches 3 (was 6), and 9 are not measured (was 4). Sample D (below, pending) checks the false-positive side on
+stars not used before.
 
 Think of judging a lamp's wattage by how bright it looks across the room: fine in clear air, too low through fog.
 The fix is to estimate the fog first, and to check the estimate against the lamp's colour.
@@ -91,7 +94,9 @@ All on professionally settled stars: NASA Exoplanet Archive confirmed planets an
 dispositions. Ranges are 95% (Wilson for counts, bootstrap for medians). The rules for samples B and C were written
 before their stars were measured (`docs/star_dust/sample_*_RULE.md`). Every star is listed in `docs/star_dust/`.
 All tables below are from the code at commit 01cc5d0 (the colour check and the ratio error both in); the per-star
-files were rewritten from those runs. No setting was changed after these runs.
+files were rewritten from those runs. **These tables are from before the third review's fix (the GSP-Phot check):
+they describe the colour check only and are kept as the record. The rule that ships is measured in the section
+"After the third Fable review" below; quote those numbers.**
 
 **A. Star size, 200 random confirmed hosts beyond 150 pc** (4500-7500 K; 192 measured, the other 8 lack a TIC
 mass or temperature under both files; the colour check rejects none of them). `scripts/star_dust_check.py`,
@@ -150,7 +155,7 @@ it (`scripts/star_dust_review3_split.py`): for the 137 stars whose temperature c
 check's disagreement had an rms of 0.25 error bars and 82% agreed within 0.4; for the 99 with a spectroscopic
 temperature, 0.79 and 44%. So those 137 stars were checked against nothing. Fix: they are now checked against Gaia
 DR3 GSP-Phot (rule 2 above); spectroscopic-temperature stars keep the colour check. Disclosure: the 0.04 floor is a
-round number, but it was chosen after looking at how GSP-Phot and the TIC agree on samples A and B (median gap
+round number, but it was set after looking at how GSP-Phot and the TIC agree on samples A and B (median gap
 -0.01, robust spread 0.03 at E(B-V) under 0.1 and 0.08-0.12 at 0.2 or more), so the figures below are not blind.
 
 Everything below re-measured from the same cached TIC and Gaia rows (`scripts/star_dust_review3_recheck.py`,
@@ -168,9 +173,10 @@ each saved star record, then `scripts/star_dust_sample_c_judge.py`, `docs/star_d
 | Wrong dust caught: TIC E(B-V) raised by 0.3 on the 137 colour-temperature stars | - | almost none (the check can't disagree) | 97 refused, 8 no GSP-Phot (not measured), 32 let through |
 
 What it costs: every new loss is a size or density test that is now *not measured*, never a wrong answer. 11 of
-the 237 hosts lose their size: 8 because Gaia publishes no GSP-Phot reddening for them, 3 (WISPIT 1, TOI-892,
-HATS-55) because GSP-Phot says about 0.02 where the TIC says 0.2-0.34, and there the TIC value gave the published
-size, so GSP-Phot is the one that is wrong. In sample C the same thing happens to 2 planets and 3 false positives;
+the 237 hosts lose their size: 8 because Gaia publishes no GSP-Phot reddening for them, 3 because the two estimates
+disagree and the TIC value gave the published size, so GSP-Phot is probably the one that is wrong: TOI-892 and
+HATS-55 (GSP-Phot about 0.02 where the TIC says 0.34 and 0.22) and WISPIT 1 (the other way round: TIC 0.07, GSP-Phot
+0.46). In sample C the same thing happens to 2 planets and 3 false positives;
 one false-positive catch (TOI-1023.01) becomes not measured. Still clearly better than v10 on sizes, and no
 planet fails.
 
@@ -180,12 +186,14 @@ up, star by star; a 3D dust map comparison.
 
 ## What this says, plainly
 
-- **Real planets:** on dusty stars the density test stopped throwing them away: 8 of 28 failed before, none now.
-  That comes from the dust correction itself.
-- **False positives:** the density test alone catches 4 of 20 dusty ones instead of 6. That is the cost. The ratio
-  error wins back one of the three the dust step alone would lose.
-- **Doubt, queued:** on heavily dusty stars the new sizes run about 6% large (sample B median 1.059, range
-  1.03-1.11; 18 of 44 more than 10% large, 1 more than 10% small). A 6% bigger star reads 17% less dense, which
+- **Real planets:** on dusty stars the density test stopped throwing them away: 8 of 28 failed before, none now;
+  24 pass and 4 are not measured (2 of those 4 passed under v10: TOI-1923.01 and TOI-4329.01). That comes from the
+  dust correction itself; the not-measured ones come from the second-estimate check.
+- **False positives:** the density test alone catches 3 of 20 dusty ones instead of 6, and 9 are not measured
+  instead of 4 (so 5 lose a density test, one of them a catch, TOI-1023.01). That is the cost, and the main doubt.
+  Sample D runs 91 dusty false positives not used before, plus the 4 sample C fits that were stopped.
+- **Doubt, queued:** on heavily dusty stars the sizes ran about 6% large under the colour-only check (sample B
+  median 1.059, range 1.03-1.11; 18 of 44 more than 10% large, 1 more than 10% small). A 6% bigger star reads 17% less dense, which
   makes the test slightly kinder to a diluted eclipsing pair. The old sizes were 27% small on the same stars, so the
   error is much smaller, but it has a direction. Comparing with a 3D dust map is the follow-up.
 - **What the deep scorecard can and cannot see:** its stars are mostly bright and near, so few have much dust, and
@@ -196,5 +204,6 @@ up, star by star; a 3D dust map comparison.
   final only when the deep scorecard passes, and its fingerprint is checked again just before merge.
 
 Tests: `tests/test_star_dust.py` (old path pinned to the released 0.8.0 numbers; a made-up dusty star gets its size
-back; missing or untrusted E(B-V) near and far; the colour check refuses a TOI-4507-like star; low and high
+back; missing or untrusted E(B-V) near and far; the colour check refuses a TOI-4507-like star; a star whose TIC
+temperature came from the colour is checked against GSP-Phot, red without it; low and high
 mismatches fail on dusty and clean stars, go-red, and the low case is shown red without the ratio error).

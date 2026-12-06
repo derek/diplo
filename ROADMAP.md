@@ -13,7 +13,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Release candidate 0.7.0-rc1 (4 Dec); deep scorecard 28 of 28 the same |
 | 0.8 | The flatness check stops rejecting real long transits | Built 6 Dec as a looser size bar (periodic_gates_v10): more planted fakes kept, no real-planet gain shown yet; see 0.8 |
 | After 0.9 | Small dips on restless stars (cleaning or noise estimate); takes the next number | Planned (new, 3 Dec; was 0.8, then 0.9, then 0.10) |
-| 0.9 | The star's size is corrected for dust; dusty NASA planets passing the density test 20 -> 28 of 28 | Built 6 Dec (deep_tests_v12, diplo #131); Derek chose 6 Dec to ship it next as 0.9.0 |
+| 0.9 | The star's size is corrected for dust; dusty NASA planets failing the density test 8 -> 0 of 28 (24 pass, 4 not measured) | Built 6 Dec (deep_tests_v12, diplo #131); Derek chose 6 Dec to ship it next as 0.9.0 |
 | 0.10 | The hold-out test says "not measured" instead of failing real planets | Planned (new, 5 Dec; was 0.17, moved up because it loses real planets) |
 | 0.11 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec; was 0.8; diplo #66 on hold; moves up again if it recovers real planets) |
 | 0.12 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9, then 0.11) |
@@ -213,16 +213,19 @@ Transit Trials hourly hunts (TTS-0198, TTS-0204: four stars at 560-890 pc, our r
 and the TIC's, every one failing `stellar.density_match`).
 
 - **The change.** `deep_tests_v12` (configs `quick@7`/`full@7`; v11 stays with #66): correct the Gaia G and 2MASS
-  Ks brightness with the TIC's own E(B-V), only when the star's own Gaia colour agrees with it; a far star with no
+  Ks brightness with the TIC's own E(B-V), only when a second estimate agrees with it (the star's Gaia colour, or
+  Gaia's own GSP-Phot dust when the TIC temperature came from that colour); a far star with no
   usable E(B-V) gets no G-band size (not measured); and judge the star's density error as a ratio so it can't reach
   zero. [docs/STAR_DUST.md](docs/STAR_DUST.md).
-- **Checked on settled stars, not our candidates.** The real density test on dusty NASA-confirmed planets: 20 -> 28
-  of 28 pass (53-85% -> 88-100%), none lost. On dusty NASA false positives the density test alone catches 4 of 20
-  instead of 6. Star sizes on 44 heavily dusty confirmed hosts: within 10% for 25 (was 4).
+- **Checked on settled stars, not our candidates.** The real density test on 28 dusty NASA-confirmed planets: 20 ->
+  24 pass, 8 -> 0 fail, 4 not measured (2 of them passed before). On 20 dusty NASA false positives the density test
+  alone catches 3 instead of 6 (9 not measured, was 4). Star sizes on 45 heavily dusty confirmed hosts: within 10%
+  for 20 (was 5). Fresh false-positive check (sample D) running before release.
 - **Doubt queued.** Sizes on heavily dusty stars now run about 6% large (were 27% small); checking the TIC's dust
   against a 3D map is the follow-up.
-- **Size** S. **Order.** Derek, 6 Dec 2026: ship it next as 0.9.0 (the restless-stars work, planned as 0.9, takes
-  the next number; it failed both grades and is being redesigned).
+- **Size** S. **Order.** Derek, 6 Dec 2026 (decision card in the project thread "Fix star sizes for dust-dimmed
+  stars"): ship it next as 0.9.0. The restless-stars work, planned as 0.9, takes the next number; its blind grades
+  are recorded in its own branch's docs/RESTLESS.md (claude/project-thread-c2bira).
 
 ### 0.10: the hold-out test says "not measured" instead of failing real planets (new, 5 Dec 2026; was 0.17)
 
