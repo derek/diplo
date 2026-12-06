@@ -27,6 +27,7 @@ jobs:
       - run: |
           echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache-root" >> "$GITHUB_ENV"
           echo "HALF=$(awk '{print $1; exit}' scripts/restless_run.txt)" >> "$GITHUB_ENV"
+          echo "REPLAY_VARIANTS=$(awk 'NR==1{$1=""; print substr($0,2); exit}' scripts/restless_run.txt)" >> "$GITHUB_ENV"
           python -m pip install -q ".[leo]"
           diplo-setup > /dev/null
       - name: Replay (worker ${{ matrix.k }} of 8)

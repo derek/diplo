@@ -123,9 +123,15 @@ of the matched bench fakes today, 21 with B1(0.8) and 39 with B1(0.9); never on 
 **Choice, by the rule above:** step 1 drops nothing (every variant's upside-down range overlaps today's, control
 found 21 = 21); step 2: B1(0.9) keeps the most bench fakes, 8 more than today (at least 5 needed), none lost.
 **0.9 = B1(0.9): the cleaning is chosen at the dip's own time scale, ratio 0.9.** A1 (score against noise at each box's
-length) gained 1 net and waits.
+length) gained 1 net and waits; its code is taken out of 0.9 (it stays in commit 57a6c59).
 
 What it does not fix: the bench is still well below the quiet control (found 54-68% against 69-96%: the ranges almost
 touch but do not overlap on the design half). Among found bench fakes that fail a cheap test, the first failure is
 mostly `G1_seasons` (20 under every variant: one observing season shows the dip too weakly) and `G1_single` (7-10);
 those are later work, not this release. Search time per fake is unchanged (median 5 s on these machines).
+
+### Sealed half
+
+Started once, 6 Dec 2026 about 06:20 UTC (GitHub Actions, `scripts/restless_run.txt` = `sealed v10 B1_0.9`): today's
+code and the chosen variant only, the same script, seed and gates. Its numbers are not looked at until the pass mark
+is fixed (Derek, decision asked 6 Dec 2026 about 06:10 UTC).

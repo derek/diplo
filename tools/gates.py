@@ -44,6 +44,12 @@ def load(name, version):
             os.environ['DIPLO_MIRROR'] = '1'
         else:
             os.environ.pop('DIPLO_MIRROR', None)
+        # the cleaning choice measured at the dip's own time scale (v11 on, DIPLO 0.9, docs/RESTLESS.md)
+        nc = (cal.get('cleaning') or {}).get('notch_choice')
+        if nc:
+            os.environ['DIPLO_NOTCH_CHOICE'] = f"dip_scale:{float(nc['ratio'])}"
+        else:
+            os.environ.pop('DIPLO_NOTCH_CHOICE', None)
         if (cal.get('cleaning') or {}).get('keep_deep_dips'):
             os.environ['DIPLO_KEEP_DEEP_DIPS'] = '1'
         else:

@@ -10,7 +10,7 @@ import glob, json, os, sys
 from collections import Counter
 
 FLOOR = {'semi': 12.0, 'coherent': 14.86}
-VARIANTS = ['v10', 'B1_0.8', 'B1_0.9', 'A1']
+VARIANTS = os.environ.get('REPLAY_VARIANTS', 'v10 B1_0.8 B1_0.9 A1').split()
 LEFT_OUT = ('G0_stat', 'G0b_known', 'G0b_tce')
 
 

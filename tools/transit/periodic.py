@@ -245,20 +245,17 @@ def _rsd(x):
 KEEP_DEEP_DIPS_ENV = 'DIPLO_KEEP_DEEP_DIPS'
 
 
-NOTCH_CHOICE_ENV = 'DIPLO_NOTCH_CHOICE'      # 'dip_scale:<r>' (0.9 candidate B1); unset = the 15-minute rule
-SCORE_RED_ENV = 'DIPLO_SCORE_RED'            # '1' (0.9 candidate A1): each box scored against the noise at its own length
+NOTCH_CHOICE_ENV = 'DIPLO_NOTCH_CHOICE'      # 'dip_scale:<r>' (periodic_gates v11 on, 0.9); unset = the 15-minute rule
 
 
 def notch_choice():
-    """None (today's rule: 15-minute scatter, ratio YOUNG_SD_RATIO), or the ratio r of the dip-scale rule (B1)."""
+    """None (the rule before 0.9: 15-minute scatter, ratio YOUNG_SD_RATIO), or the ratio r of the dip-scale rule. Set by
+    gates.load from the cutoff file's `cleaning: notch_choice` (periodic_gates v11 on) in the environment, so worker
+    processes started by a search see it too. Unset by default: older cutoff files give exactly their old results."""
     v = os.environ.get(NOTCH_CHOICE_ENV, '')
     if v.startswith('dip_scale:'):
         return float(v.split(':', 1)[1])
     return None
-
-
-def score_red():
-    return os.environ.get(SCORE_RED_ENV) == '1'
 
 
 def _binned_rsd(t, f, width):
@@ -323,8 +320,9 @@ def prep_base(L, invert=False, bin_min=15.0, win=None, star=None, derotate=True,
         if r is None:
             use_notch = bool(_rsd(fn) < YOUNG_SD_RATIO * _rsd(fm))
         else:
-            # 0.9 candidate B1: compare the two cleanings at the dip's own time scale (bins as long as the reference
-            # dip), where the wander that hides a dip lives; the 15-minute scatter is mostly white noise on a faint star
+            # 0.9 (docs/RESTLESS.md): compare the two cleanings at the dip's own time scale (bins as long as the
+            # reference dip), where the wander that hides a dip lives; on a faint star the 15-minute scatter is mostly
+            # white noise that no cleaning lowers, so the old rule almost never chose the notch cleaning there
             ok = np.isfinite(fn) & np.isfinite(fm)
             a, c = _binned_rsd(tb[ok], fn[ok], D0), _binned_rsd(tb[ok], fm[ok], D0)
             use_notch = bool(a == a and c == c and a < r * c)
@@ -461,66 +459,6 @@ def _bls_ex(t, y, P, KD, DB0, tref, tex, hw):
     return best
 
 
-@njit(cache=True, fastmath=True, parallel=True)
-def _bls_w(t, y, P, KD, DB0, tref, lgd, iw, tex, hw):
-    """_bls (hw <= 0) or _bls_ex (hw > 0), with each box's score multiplied by iw (1 / red-noise factor squared) at the box's
-    length in days, interpolated in log length on the grid lgd. 0.9 candidate A1. Returns the four arrays of _bls."""
-    nP = len(P)
-    best = np.zeros(nP); bt0 = np.zeros(nP); bk = np.zeros(nP, np.int64); bdep = np.zeros(nP)
-    for ip in prange(nP):
-        p = P[ip]
-        DB = DB0 * (p / 10.0) ** (1 / 3.)
-        nb = int(p / DB) + 1
-        S = np.zeros(nb); C = np.zeros(nb)
-        ip_ = 1.0 / p
-        for i in range(len(t)):
-            x = (t[i] - tref) * ip_
-            b = int((x - np.floor(x)) * nb)
-            if b >= nb:
-                b = nb - 1
-            S[b] += y[i]; C[b] += 1
-        for kk in range(len(KD)):
-            k = KD[kk]
-            wk = np.interp(np.log(k * p / nb), lgd, iw)
-            s = 0.0; c = 0.0
-            for j in range(k):
-                s += S[j % nb]; c += C[j % nb]
-            for j in range(nb):
-                if c >= 3 and s > 0:
-                    cen = tref + (j + k / 2.0) / nb * p
-                    use = True
-                    if hw > 0:          # (fastmath: a NaN test is unreliable, so hw <= 0 means "no exclusion")
-                        dph = (cen - tex) * ip_ + 0.5
-                        dph = (dph - np.floor(dph) - 0.5) * p
-                        use = abs(dph) >= hw
-                    if use:
-                        v = s * s / c * wk
-                        if v > best[ip]:
-                            best[ip] = v; bt0[ip] = cen; bk[ip] = k; bdep[ip] = s / c
-                jj = (j + k) % nb
-                s += S[jj] - S[j]; c += C[jj] - C[j]
-    return best, bt0, bk, bdep
-
-
-def red_weights(t, f, sd, D0, pmin=0.5, pmax=PMAX, n=16):
-    """(log length grid, 1 / beta^2): beta = scatter of the light curve averaged over each length, over what white
-    noise of 15-minute scatter `sd` gives for that many points; never below 1. 0.9 candidate A1."""
-    cad = float(np.median(np.diff(t))) if len(t) > 1 else 15 / 1440.
-    # one fixed grid of lengths (shortest box at 0.5 d to longest at PMAX), whatever range a caller searches, so the
-    # search and the mirror test's re-scoring use identical weights
-    lo = D0 / 6.0 * KD.min() * (0.5 / 10.0) ** (1 / 3.)
-    hi = D0 / 6.0 * KD.max() * (PMAX / 10.0) ** (1 / 3.)
-    d = np.exp(np.linspace(np.log(lo), np.log(hi), n))
-    iw = np.ones(n)
-    for i, w in enumerate(d):
-        r = _binned_rsd(t, f, w)
-        npts = max(w / cad, 1.0)
-        if r == r and sd > 0:
-            beta = r / (sd / np.sqrt(npts))
-            iw[i] = 1.0 / max(beta, 1.0) ** 2
-    return np.log(d), iw
-
-
 def grid(baseline, D0, pmin, pmax, os_=1.5):
     """Trial periods: step so the phase drifts by < 1/os of a duration over the baseline.
     The same arguments always give the same periods, so the last few grids are kept and a copy is handed out
@@ -611,11 +549,7 @@ def _spectra(t, f, sd, D0, pmin, pmax):
         P = grid(max(Bs, 27.0), D0, pmin, min(pmax, SEMI_PMAX))
         tot = np.zeros(len(P)); t0 = None; k = None; dep = None; bestseason = np.full(len(P), -1.0)
         for i in idx:
-            if score_red():
-                lgd, iw = red_weights(t[i], f[i], sd, D0, pmin, min(pmax, SEMI_PMAX))
-                b, bt, bk, bd = _bls_w(t[i], y[i], P, KD, DB0, t[0], lgd, iw, 0.0, 0.0)
-            else:
-                b, bt, bk, bd = _bls(t[i], y[i], P, KD, DB0, t[0])
+            b, bt, bk, bd = _bls(t[i], y[i], P, KD, DB0, t[0])
             tot += b / sd ** 2
             better = b > bestseason
             if t0 is None:
@@ -629,11 +563,7 @@ def _spectra(t, f, sd, D0, pmin, pmax):
     B = t[-1] - t[0]
     if Pc < pmax and len(seasons(t)) > 1:
         P = grid(B, D0, Pc, pmax)
-        if score_red():
-            lgd, iw = red_weights(t, f, sd, D0, Pc, pmax)
-            b, bt, bk, bd = _bls_w(t, y, P, KD, DB0, t[0], lgd, iw, 0.0, 0.0)
-        else:
-            b, bt, bk, bd = _bls(t, y, P, KD, DB0, t[0])
+        b, bt, bk, bd = _bls(t, y, P, KD, DB0, t[0])
         out.append(('coherent', P, b / sd ** 2, bt, bk, bd))
     return out
 
@@ -682,17 +612,6 @@ def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX, span_l
         lo, hi = 0, n
     Pw = P[lo:hi]
 
-    red = score_red()
-    if red:      # same weights as _spectra: per season (semi) or all data (coherent), same length grid
-        if idx is None:
-            wts = [red_weights(t, f, sd, D0, Pc, pmax)]
-        else:
-            wts = [red_weights(t[i], f[i], sd, D0, pmin, min(pmax, SEMI_PMAX)) for i in idx]
-
-    def bls_w(tt, yy, Pg, wt):
-        tex, hw = (float(exclude[0]), float(exclude[1])) if exclude is not None else (0.0, 0.0)
-        return _bls_w(tt, yy, Pg, KD, DB0, t[0], wt[0], wt[1], tex, hw)[0]
-
     def bls(tt, yy, Pg):
         if exclude is None:
             return _bls(tt, yy, Pg, KD, DB0, t[0])[0]
@@ -700,10 +619,10 @@ def mirror_strength(t, f, sd, D0, P0, mode, steps=3, pmin=0.5, pmax=PMAX, span_l
 
     def power(Pg):
         if idx is None:
-            return (bls_w(t, y, Pg, wts[0]) if red else bls(t, y, Pg)) / sd ** 2
+            return bls(t, y, Pg) / sd ** 2
         tot = np.zeros(len(Pg))
-        for n_, i in enumerate(idx):
-            tot += (bls_w(t[i], y[i], Pg, wts[n_]) if red else bls(t[i], y[i], Pg)) / sd ** 2
+        for i in idx:
+            tot += bls(t[i], y[i], Pg) / sd ** 2
         return tot
 
     pw = power(Pw)

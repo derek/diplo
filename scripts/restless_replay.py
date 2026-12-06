@@ -22,6 +22,10 @@ from transit.outcome import jsonable
 CAL = gates.load('periodic_gates', 10)          # today's gates (0.8); sets the deep-dip and mirror switches
 VARIANTS = {'v10': {}, 'B1_0.8': {'DIPLO_NOTCH_CHOICE': 'dip_scale:0.8'},
             'B1_0.9': {'DIPLO_NOTCH_CHOICE': 'dip_scale:0.9'}, 'A1': {'DIPLO_SCORE_RED': '1'}}
+# The design half ran all four (commit 57a6c59, where A1's code lives). A1 was not chosen and its code was taken out;
+# the sealed half runs today's code and the chosen variant only (REPLAY_VARIANTS='v10 B1_0.9').
+if os.environ.get('REPLAY_VARIANTS'):
+    VARIANTS = {k: VARIANTS[k] for k in os.environ['REPLAY_VARIANTS'].split()}
 SNR_RANGE = (7.0, 30.0)
 NULL_FLOOR = 8.0                                # upside-down peaks vetted above this score, as the hunts do
 KN = dict(known_periods=[], tce_periods=[])     # catalogue gates are left out of every count
