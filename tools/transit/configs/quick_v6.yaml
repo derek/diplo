@@ -1,6 +1,6 @@
 # DIPLO's quick run: the search, the quick tests and the deep tests, without TRICERATOPS (minutes, not an hour).
-# Version 6 (DIPLO 0.8): quick@5 with periodic_gates_v10: the flatness check no longer rejects real long transits
-# (size bar 3% -> 10% of the dip, docs/FLATNESS.md).
+# Version 6 (DIPLO 0.8): quick@5 with periodic_gates_v10: the flatness check's size bar is 10% of the dip, not 3%
+# (more planted long-dip fakes kept; no gain measured on real planets yet; docs/FLATNESS.md).
 # Frozen: never edit a released config. A change is a new file, quick_v7.yaml. Format: docs/CONFIG.md.
 format: 1
 name: quick
