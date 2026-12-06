@@ -95,11 +95,20 @@ def test_failure_rate_is_unmeasured_without_release_pull_requests():
     assert any('change failure rate' in x for x in r['left_out'])
 
 
-def test_a_release_followed_by_a_patch_counts_as_patched_and_gives_a_restore_time():
+def test_a_patch_release_is_a_deploy_like_a_minor_one_and_not_a_failure():
     r = dora.compute(ev())
-    assert r['failure']['patched_versions'] == ['0.2.0']              # 0.2.1 followed it
-    inc = [i for i in r['restore']['incidents'] if i['kind'] == 'patched after release']
-    assert inc == [dict(label='0.2.0 -> 0.2.1', hours=6.0, kind='patched after release')]
+    assert r['deploy']['official'] == 3                               # 0.1.0, 0.2.0 and the patch 0.2.1
+    assert [g['label'] for g in r['deploy']['gaps']] == ['0.2.0', '0.2.1']
+    assert r['deploy']['candidates'] == 1                             # 0.1.0rc1
+    assert not r['restore']['incidents']                              # 0.2.1 following 0.2.0 is not an incident
+    assert 'patched' not in r['failure']
+
+
+def test_a_patch_release_gets_its_own_lead_time():
+    changes = [change('2026-12-02T12:00:00Z', ['v0.2.1'])]
+    rows = dora.compute(ev(changes=changes))['lead']['per_release']
+    assert rows == [dict(label='0.2.1', changes=1, median_h=4.0, max_h=4.0, first_pypi_median_h=4.0,
+                         science_changes=0, science_median_h=None)]
 
 
 def test_time_to_restore_runs_from_first_failure_to_the_release_on_pypi():

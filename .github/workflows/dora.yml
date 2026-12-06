@@ -1,4 +1,4 @@
-# DORA delivery numbers (scripts/dora.py, docs/DORA.md): collected nightly from git, GitHub and PyPI, kept on the
+# DORA delivery numbers (scripts/dora.py, docs/DORA.md): collected after every PyPI upload (workflow.yml) and nightly from git, GitHub and PyPI, kept on the
 # `trackway-results` branch (dora/events.json, dora/dora.json) next to the Trackway results, then Strata is rebuilt.
 # Plain GitHub: no outside service besides PyPI's public page.
 name: dora
