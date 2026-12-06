@@ -6,7 +6,21 @@
   L and Teff (TIC Teff, at least +-100 K); mass from the TIC with 10% error (a density from the radius
   alone would be circular).
 Errors by Monte Carlo. Anything missing (no parallax, no Ks) -> None, and the density test is unmeasured.
-Extinction is ignored: fine within ~150 pc, flagged beyond.
+
+Dust (interstellar extinction). Without `dust` (deep_tests_v10 and earlier) it is ignored: fine within ~150 pc,
+flagged beyond. Dust makes a far star look fainter, so a size read from its brightness comes out too small and its
+density too high; a real planet then fails the density test (seen on 4 stars at 560-890 pc in Transit Trials
+TTS-0198 and TTS-0204: our radius 30-47% below Gaia FLAME's and the TIC's). With `dust` (deep_tests_v12, the
+`star_dust` block) the brightness is corrected with the TIC's own reddening E(B-V) (column `ebv`, the same value
+the TIC used to deredden its temperature, so the two stay consistent): A_G = R_G * E(B-V) and
+A_Ks = R_Ks * E(B-V). Its error is the TIC's e_ebv plus a fractional allowance for the dust map itself (`sys_frac`),
+drawn in its own Monte Carlo stream (so zero dust gives exactly the old answer); a draw below zero is set to zero.
+v12 also checks the TIC's E(B-V) against the reddening the star's own Gaia BP-RP colour implies at its temperature
+(`colour_check`); when they disagree, or the colour can't be read, the dust is not trusted and is handled as
+missing (within `needed_beyond_pc` it is ignored, as before). A TIC E(B-V) with no error takes the colour
+estimate's error. Beyond `needed_beyond_pc` a star with no E(B-V) cannot be corrected: a size from G is then not measured (None)
+rather than measured too small; a red-dwarf size from Ks is kept (Ks feels about a ninth of the dust G does), and
+says so in `method`.
 """
 import numpy as np
 
@@ -26,8 +40,97 @@ def _bc_g(teff):
     return np.where(a == 1, bc_h, bc_c)
 
 
-def measure(st, n=20000, seed=1):
-    """st: data.star(tic) dict. Returns dict(R, R_e, M, M_e, rho, rho_e (solar units), method, dist_pc) or None."""
+def colour_ebv(st, teff, cc):
+    """(E(B-V) from the star's own Gaia BP-RP at this temperature, its 1-sigma error), or None when it can't be
+    read (no colour, no temperature, or a temperature outside the dust-free colour table)."""
+    g = st.get('gaia') or {}
+    c, T = num(g.get('bp_rp')), num(teff)
+    tab = np.array(sorted(cc['bprp0']), float)
+    if not (ok(c) and ok(T)) or not (tab[0, 0] <= T <= tab[-1, 0]):
+        return None
+    c0 = float(np.interp(T, tab[:, 0], tab[:, 1]))
+    dT = float(cc['teff_err'])
+    slope = abs(float(np.interp(T + dT, tab[:, 0], tab[:, 1])) - float(np.interp(T - dT, tab[:, 0], tab[:, 1]))) / 2
+    r = float(cc['r_bprp'])
+    return (c - c0) / r, float(np.hypot(slope, float(cc['intrinsic']))) / r
+
+
+def gaia_ebv(st, gc, frac):
+    """(E(B-V) from Gaia DR3's own GSP-Phot reddening E(BP-RP), its 1-sigma error), or None when Gaia lists none.
+    GSP-Phot fits the star's Gaia BP/RP spectrum and parallax by itself, so it does not use the TIC's dust or
+    temperature. Its published intervals are far too narrow, so the error has a floor (gc['floor']) and the same
+    fractional allowance as the TIC value."""
+    g = st.get('gaia') or {}
+    e = num(g.get('ebpminrp_gspphot'))
+    if not ok(e):
+        return None
+    r = float(gc['r_bprp'])
+    lo, hi = num(g.get('ebpminrp_gspphot_lower')), num(g.get('ebpminrp_gspphot_upper'))
+    half = 0.5 * (hi - lo) / r if ok(lo) and ok(hi) and hi > lo else 0.0
+    v = max(e, 0.0) / r
+    return v, float(np.sqrt(float(gc['floor']) ** 2 + (frac * v) ** 2 + half ** 2))
+
+
+def _dust_trusted(st, dust):
+    """deep_tests_v12 colour_check: (True/False/None, text). False when the TIC's E(B-V) and a second estimate
+    disagree by more than max_sigma; None when no second estimate can be made.
+
+    The second estimate must not lean on the TIC's E(B-V) itself. When the TIC temperature came from a spectrum
+    (TIC column TeffFlag 'spect') it is the star's Gaia BP-RP colour read against that temperature. Otherwise the
+    TIC temperature was itself worked out from the colour after removing the TIC's E(B-V), so the colour would
+    hand the same E(B-V) back (Fable review 3 of diplo #131); then it is Gaia DR3's own GSP-Phot reddening
+    (gaia_check)."""
+    cc = dust.get('colour_check')
+    if not cc:
+        return True, ''
+    ebv, e_ebv = num(st.get('ebv')), num(st.get('e_ebv'))
+    gc = cc.get('gaia_check')
+    if gc and str(st.get('teff_src') or '').strip().lower() != 'spect':
+        ce, what = gaia_ebv(st, gc, float(dust['sys_frac'])), 'Gaia DR3 GSP-Phot (TIC temperature not from a spectrum)'
+        if ce is None:
+            return None, 'TIC temperature not from a spectrum and no Gaia GSP-Phot reddening to check the dust against'
+    else:
+        ce, what = colour_ebv(st, st.get('teff'), cc), 'the Gaia colour'
+        if ce is None:
+            return None, 'no Gaia colour or temperature to check the dust against'
+    e_tic = float(np.hypot(e_ebv if ok(e_ebv) and e_ebv >= 0 else ce[1], float(dust['sys_frac']) * ebv))
+    z = abs(ebv - ce[0]) / float(np.hypot(e_tic, ce[1]))
+    txt = f'TIC E(B-V) {ebv:.2f} vs {ce[0]:.2f} +- {ce[1]:.2f} from {what} ({z:.1f} sigma)'
+    return bool(z <= float(cc['max_sigma'])), txt
+
+
+def _check_err(st, dust):
+    cc = dust.get('colour_check')
+    if not cc:
+        return 0.0
+    gc = cc.get('gaia_check')
+    if gc and str(st.get('teff_src') or '').strip().lower() != 'spect':
+        ce = gaia_ebv(st, gc, float(dust['sys_frac']))
+    else:
+        ce = colour_ebv(st, st.get('teff'), cc)
+    return ce[1] if ce else 0.0
+
+
+def _dust_draws(st, dist_pc, dust, rng, n):
+    """(E(B-V) draws, why): why is 'tic' (the TIC's value), 'near' (no value, close enough to ignore dust, as
+    before), 'near_untrusted' (a value the check rules out, close enough to ignore dust), 'far' (no value beyond needed_beyond_pc) or 'untrusted' (a value the colour check or a missing error
+    rules out, beyond needed_beyond_pc); for the last two the draws are zero and the caller decides."""
+    ebv, e_ebv = num(st.get('ebv')), num(st.get('e_ebv'))
+    far = dist_pc > float(dust['needed_beyond_pc'])     # within it, dust that can't be used is ignored, as before
+    if not (ok(ebv) and ebv >= 0):
+        return np.zeros(n), ('far' if far else 'near')
+    trusted, _ = _dust_trusted(st, dust)
+    if trusted is not True:
+        return np.zeros(n), ('untrusted' if far else 'near_untrusted')   # TIC dust and the second estimate disagree (or can't be compared)
+    if not (ok(e_ebv) and e_ebv >= 0):
+        e_ebv = _check_err(st, dust)             # v12: no TIC error -> the second estimate's error, never zero
+    sig = float(np.hypot(e_ebv, float(dust['sys_frac']) * ebv))
+    return np.clip(rng.normal(ebv, sig, n), 0, None), 'tic'
+
+
+def measure(st, n=20000, seed=1, dust=None):
+    """st: data.star(tic) dict. Returns dict(R, R_e, M, M_e, rho, rho_e (solar units), method, dist_pc) or None.
+    dust: the `star_dust` block of deep_tests_v12+ (correct for interstellar dust), or None (ignore it, as before)."""
     g = st.get('gaia') or {}
     plx, plx_e = num(g.get('parallax')), num(g.get('parallax_error'))
     if not (ok(plx) and plx > 0 and ok(plx_e)):
@@ -38,8 +141,17 @@ def measure(st, n=20000, seed=1):
     d = 1000 / p
     K, Ke = num(st.get('kmag')), num(st.get('e_kmag'))
     out = dict(dist_pc=float(np.median(d)))
+    if dust:
+        E, dust_src = _dust_draws(st, out['dist_pc'], dust, np.random.default_rng(seed + 7919), len(d))   # own stream
+        no_ebv = dust_src in ('far', 'untrusted')   # no usable E(B-V): only the G-band size needs it (below)
+        out['dust_check'] = _dust_trusted(st, dust)[1] if ok(num(st.get('ebv'))) else ''
+        A_G, A_K = float(dust['r_g']) * E, float(dust['r_ks']) * E
+        out['ebv'] = None if dust_src != 'tic' else float(np.median(E))
+        out['A_G'] = None if dust_src != 'tic' else float(np.median(A_G))
+    else:
+        A_G = A_K = np.zeros(len(d))
     if ok(K):
-        MK = rng.normal(K, Ke if ok(Ke) else 0.03, len(d)) - 5 * np.log10(d / 10)
+        MK = rng.normal(K, Ke if ok(Ke) else 0.03, len(d)) - 5 * np.log10(d / 10) - A_K
         mk = float(np.median(MK))
     else:
         mk = float('nan')
@@ -50,11 +162,13 @@ def measure(st, n=20000, seed=1):
         out['method'] = 'Mann2015 R(MKs) + Mann2019 M(MKs), Gaia DR3 parallax'
         out['MKs'] = mk
     else:
+        if dust and no_ebv:
+            return None                          # a G-band size without the dust is too small: not measured
         G = num(g.get('phot_g_mean_mag')); T = num(st.get('teff')); Mt = num(st.get('mass'))
         if not (ok(G) and ok(T) and ok(Mt)):
             return None
         Tm = rng.normal(T, 100.0, len(d))
-        Mbol = G - 5 * np.log10(d / 10) + _bc_g(Tm)
+        Mbol = G - A_G - 5 * np.log10(d / 10) + _bc_g(Tm)
         Lum = 10 ** (-0.4 * (Mbol - 4.74))
         R = np.sqrt(Lum) / (Tm / 5772.0) ** 2
         M = rng.normal(Mt, 0.1 * Mt, len(d))
@@ -64,7 +178,20 @@ def measure(st, n=20000, seed=1):
     rho = M / R ** 3
     q = lambda v: (float(np.median(v)), float(0.5 * (np.percentile(v, 84) - np.percentile(v, 16))))
     out['R'], out['R_e'] = q(R); out['M'], out['M_e'] = q(M); out['rho'], out['rho_e'] = q(rho)
-    out['extinction_ignored'] = bool(out['dist_pc'] > 150)
+    out['logrho'], out['logrho_e'] = q(np.log10(rho))   # the same draws as a ratio (deep_tests_v12 judges on this)
+    if dust and no_ebv:                          # red dwarf: Ks barely feels dust (A_Ks = 0.11 A_G), so it is kept
+        why = 'TIC E(B-V) not trusted' if dust_src == 'untrusted' else 'no TIC E(B-V)'
+        out['method'] += f', {why}: dust in Ks not corrected (Ks feels about a ninth of the dust G does)'
+        out['extinction_ignored'] = True
+    elif dust and dust_src in ('near', 'near_untrusted'):
+        why = 'TIC E(B-V) not trusted' if dust_src == 'near_untrusted' else 'no TIC E(B-V)'
+        out['method'] += f', {why}: dust ignored (within 150 pc)'
+        out['extinction_ignored'] = False
+    elif dust:
+        out['method'] += f", dust-corrected (TIC E(B-V) {out['ebv']:.3f}, A_G {out['A_G']:.2f})"
+        out['extinction_ignored'] = False
+    else:
+        out['extinction_ignored'] = bool(out['dist_pc'] > 150)
     return out
 
 
@@ -116,7 +243,11 @@ def density_check(fit, sm, cal):
     - a circular mismatch that a plausible oval orbit explains (densities the profile allows, delta chi2 < 9,
       overlap oval_range) is not measured (inconclusive: at best a Weak candidate), and still fails when none does.
       A grazing path (b >= max_b) still fails. The oval-orbit step can only move a fail to not measured, never to
-      a pass."""
+      a pass.
+    deep_tests_v12 (`star_log: true`): the star's side is judged as a ratio, on log10 density with the error of
+      the same Monte Carlo draws (star.measure's logrho, logrho_e), not as rho +- rho_e. With the dust correction a
+      far star's density can be uncertain by tens of percent; a plain +- error then reaches zero, and no density
+      however low could fail (Fable review of diplo #131). A ratio error can't reach zero."""
     c = cal['density_match']
     name = 'stellar.density_match'
     if not fit or not sm or not ok(fit.get('rho')) or not ok(sm.get('rho')):
@@ -136,9 +267,17 @@ def density_check(fit, sm, cal):
         rs, rse = sm['rho'], num(sm.get('rho_e'))
         if not (ok(rse) and rse > 0 and ok(num(fit.get('rho_e'))) and num(fit['rho_e']) > 0):
             return Check(name, UNMEASURED, float(z), cut, why + '; density errors missing', extra=extra)
+        star_log = bool(c.get('star_log'))      # deep_tests_v12: the star's density error as a ratio (log10)
+        if star_log:
+            ls, lse = num(sm.get('logrho')), num(sm.get('logrho_e'))
+            if not (ok(ls) and ok(lse) and lse > 0):
+                return Check(name, UNMEASURED, float(z), cut, why + '; density errors missing', extra=extra)
         P, k = num(fit.get('P')), num(fit.get('k'))
         k = k if ok(k) else 0.0
-        span = [fit['rho'], max(rs - c['max_sigma'] * rse, rs * 0.05), rs + c['max_sigma'] * rse]
+        if star_log:
+            span = [fit['rho'], 10 ** (ls - c['max_sigma'] * lse), 10 ** (ls + c['max_sigma'] * lse)]
+        else:
+            span = [fit['rho'], max(rs - c['max_sigma'] * rse, rs * 0.05), rs + c['max_sigma'] * rse]
         if ec and ok(P) and P > 0:
             (olo, ohi), (plo, phi) = oval_range(rs, rse, P, k, ec['prior'], n=int(ec.get('n_draws', 200000)),
                                                 q=float(ec.get('quantile', 0.00135)))
@@ -154,7 +293,8 @@ def density_check(fit, sm, cal):
         good = np.isfinite(d)
         df = np.interp(fine, grid[good], d[good])
         rho_f = 10 ** fine
-        stat = float(np.min(df + ((rho_f - rs) / rse) ** 2))
+        star_term = ((fine - ls) / lse) ** 2 if star_log else ((rho_f - rs) / rse) ** 2
+        stat = float(np.min(df + star_term))
         allowed = rho_f[df < lim]
         extra.update(profile_stat=stat, gaussian_z=float(z), profile_grid=[float(x) for x in grid],
                      profile_dchi2=[float(x) for x in d],

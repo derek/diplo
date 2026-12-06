@@ -152,7 +152,7 @@ def _deep_stub(monkeypatch, host_outcome):
     t = np.linspace(2000, 2027, 2000)
     L = dict(t=t, f=np.ones_like(t), s=np.where(t < 2013.5, 40, 41))
     monkeypatch.setattr(pipeline.periodic, 'prep', lambda L, star=None: (L['t'], L['f'], 1e-3, None))
-    monkeypatch.setattr(star, 'measure', lambda st: {'rho': 1.0, 'rho_e': 0.1})
+    monkeypatch.setattr(star, 'measure', lambda st, **kw: {'rho': 1.0, 'rho_e': 0.1})
     monkeypatch.setattr(star, 'density_check', lambda fr, sm, cal: Check('stellar.density_match', PASS, 1.0))
     monkeypatch.setattr(fit, 'fit_periodic', lambda *a, **k: {'k': 0.05, 'P': 3.0002, 't0': 2000.31, 'rho': 1.1, 'rho_e': 0.1})
     monkeypatch.setattr(fit, 'shape_test', lambda fr: {})
