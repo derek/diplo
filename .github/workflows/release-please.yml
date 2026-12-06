@@ -1,6 +1,6 @@
 # Keeps one open "Release x.y.z" pull request with the CHANGELOG written from conventional commits
 # (feat:, fix:, docs:, ...) and the version bumped, and starts the full checks on it (installs on three kinds
-# of computer and a real star; an official version also gets Ember with all 20 TRICERATOPS runs and the ten
+# of computer and a real star; an official version also gets TOI-270 c with all 20 TRICERATOPS runs and the fifteen
 # known answers, which for release candidates run nightly on main instead, nightly.yml). The release bot
 # (scripts/release_bot.py, docs/RELEASING.md) merges it when they pass: a release candidate (x.y.z-rcN) straight away,
 # an official version below 1.0 after the deep scorecard too (Derek, 2 Dec 2026). 1.0 waits for Derek.
@@ -42,7 +42,7 @@ jobs:
           # they ride along with the next real release (scripts/release_bot.py releasable)
           python3 scripts/release_bot.py releasable || exit 0
           for b in $(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq '.[].head.ref | select(startswith("release-please--"))'); do
-            # a release candidate gets the install checks and the real star; the slow Ember run and the known
+            # a release candidate gets the install checks and the real star; the slow full-star run and the known
             # answers run nightly (nightly.yml, since 30 Nov 2026); an official version gets everything
             v=$(gh api "repos/${{ github.repository }}/contents/.release-please-manifest.json?ref=$b" --jq '.content' | base64 -d | python3 -c "import json,sys; print(json.load(sys.stdin)['.'])")
             case "$v" in *-rc*) full=false ;; *) full=true ;; esac

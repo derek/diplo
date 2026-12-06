@@ -17,7 +17,7 @@ permissions:
 jobs:
   checked:
     # A release pull request already ran every check this upload would run, and more (installs on Linux and both
-    # Macs, the real star; an official version also Ember and the known answers), on the same files. Running them
+    # Macs, the real star; an official version also the full star (TOI-270 c) and the known answers), on the same files. Running them
     # again on the tag cost about 35 minutes per release (5 Dec 2026). So: if this commit is the squash merge of a
     # release pull request, its files are exactly the files of the commit those checks passed on (same git tree), and
     # that commit's "release checks" status is green, the upload goes ahead without running them again. Anything
