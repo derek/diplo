@@ -1,0 +1,104 @@
+# DIPLO 0.9: small dips on restless stars (design, 5-6 Dec 2026)
+
+**Status:** design written down; nothing measured yet. Everything in this file down to "Results" was written before
+any planted-fake or upside-down result on the stars below was looked at (5 Dec 2026, about 8:40 PM Pacific). Results
+and the choice are added at the end; nothing above them is changed after that.
+
+## The problem, in plain words
+
+On stars whose light wanders by itself (spots, pulsations, flicker), the search misses small dips that it finds
+easily on a quiet star. Seen three times in Transit Trials: young stars (TTS-0077, TTS-0087: small fakes 0 of 60),
+Limbo (TOI-173.01: the cleaning erased half of an 8-hour dip) and the NASA leftovers batches (fakes sized to stand 7-30
+times above the noise: 17 of 42 found on leftover stars, 19 of 20 on quiet red dwarfs; Transit Trials
+`docs/nasa_leftovers_fakes/README.md`). Most misses never reach the list of peaks, and the missed stars carry more slow
+wander on the hours-long scale of a transit (1.48 times what white noise gives, against 1.26 for found ones).
+
+Two things in today's search can cause that, and each candidate fix below aims at one:
+
+1. **The cleaning leaves the hours-long wander in.** The running median is about a day long (8 x the reference dip
+   length), so it cannot follow changes over a few hours. DIPLO already has a cleaning that can (the "notch" cleaning:
+   a local curve fitted to the hours around each point, with a gap left around the point so a dip is not fitted
+   away), but it is only switched on when it lowers the **15-minute** scatter by a fifth. On a faint star the
+   15-minute scatter is mostly white noise, which no cleaning lowers, so the notch cleaning is almost never chosen
+   there even when it would remove most of the wander that hides a dip.
+2. **The search score uses the 15-minute scatter.** Every trial box is scored as if the noise were white. On a
+   restless star, long boxes then pick up wander everywhere, the score spectrum gets bumpy, and a real dip stands
+   out less.
+
+## The candidate fixes (fixed before any result)
+
+Only one goes into 0.9 (ROADMAP: "only one goes into this release; the other waits").
+
+- **B1(r): choose the cleaning on the dip's own time scale.** Same two cleanings as today; the notch cleaning is
+  chosen when it leaves less than `r` of the running median's scatter **measured in bins as long as the reference
+  dip** (`ref_duration`, the star's typical dip length at a 10-day orbit) instead of in 15-minute bins. `r` = 0.8
+  (today's ratio) and `r` = 0.9 are tried. Quiet stars: both cleanings leave about the same scatter at every time
+  scale, so they keep the running median and do not change. The choice is made without any signal masked and on the
+  flipped light curve for the upside-down run, as today.
+- **A1: score each box against the noise at its own length.** For each trial dip length, the red-noise factor (the
+  scatter of the cleaned light curve averaged over that length, divided by what white noise would give; never below
+  1) is measured once per observing season (once for the whole data in the all-data score), and each box's score is
+  divided by its square. Quiet stars: factors near 1, small changes. The mirror test's re-scoring uses the same
+  arithmetic, so the two stay equal by construction.
+
+Both are switched on only by a new cutoff file (`periodic_gates_v11`, a `cleaning:` or `search:` entry, through the
+environment as `keep_deep_dips` is today) and new configs (`quick@7` / `full@7`); every older file gives exactly its
+old results. Real and upside-down data go through the same code.
+
+## The stars (fixed before any result)
+
+- **Restless bench:** NASA leftovers pool rows 1601-2800 (Transit Trials pool in the project folder,
+  `hourly-searches/nasa-leftovers/`), claimed for this benchmark on 6 Dec 2026 04:14 and 04:16 UTC (`claims.csv`,
+  session `diplo-0.9.0-restless-benchmark`) and screened with the leftovers star rules (`tools/nasa_leftovers.py
+  screen`: star radius known, at most 1.5 Suns, strongest NASA signal at most 6 Earth radii). 123 stars. None of
+  them has been searched by any hunt; batches 1-4 (rows 1-1600) and the TTS-0057 blind-test stars are not used.
+- **Quiet control:** the 39 red dwarfs of Transit Trials `docs/nasa_leftovers_fakes/data/control_tics.txt`.
+- **Split:** even TIC = design half, odd TIC = sealed half, for both groups. The sealed half is run once, after the
+  choice.
+
+## What is measured (fixed before any result)
+
+`scripts/restless_replay.py`, the same for every variant (today = v10, B1(0.8), B1(0.9), A1):
+
+- **Fakes:** noise-sized fake planets (Transit Trials `tools/snr_fakes.py` rule: dip 7-30 times the 15-minute noise
+  of today's cleaned light curve, log-uniform; period 0.5 to 30 days within what the search can try; impact
+  parameter 0-0.9; sized from the TIC radius and mass). The fake's numbers are drawn once with a fixed seed and the
+  same fake is searched under every variant. 3 fakes per bench star, 2 per control star, per half.
+- **Upside-down:** each star, no fake, flipped, searched and every peak above score 8 vetted (as the hunts do).
+- **Found** = a peak within 1% of the planted period (or half or twice it) whose score is above the search cutoff
+  that the variant's own upside-down run sets for that half: the frozen floor (12.0 per-season, 14.86 all-data), or
+  the highest upside-down signal that passes every other gate where that is higher (`pipeline.null_cutoffs`).
+  **Kept** = found and passing every other gate except the catalogue gates.
+- **False-alarm line:** upside-down signals that pass every gate except the search score (as in 0.8), and the number
+  above the frozen floor.
+- Each star's wander (6-hour, Transit Trials TTS-0195 `wander.py` definition) and red-noise factor at the dip's
+  length are recorded, so results can be shown by how restless the star is.
+
+## How one is chosen (fixed before any result)
+
+On the design half only:
+
+1. Drop a variant whose upside-down false-alarm line (bench + control) is higher than today's by more than the
+   95% range allows (Wilson ranges of the two counts out of the same number of peaks must overlap), or that finds
+   fewer control fakes than today.
+2. Of the rest, take the one that keeps the most bench fakes. A variant must keep at least 5 more than today (about
+   the spread seen between repeated runs on these numbers of fakes); otherwise nothing ships and 0.9 is reported as
+   "no fix found", with the numbers.
+3. On a tie (within 2 fakes), B1 before A1 (it leaves quiet stars untouched by design and also reaches the vetting
+   tests), and the higher `r` before the lower (fewer stars change).
+
+Then, once each and with nothing changed after: the sealed half (fakes found and kept, false-alarm line, control,
+all with Wilson 95% ranges next to today), Transit Trials fresh blind set A (plan registered first), and the deep
+scorecard (nothing worse). **Success**, as the roadmap proposes (Derek confirms before the sealed grade): on the sealed
+half, the bench found fraction's 95% range overlaps the quiet control's, with no rise in upside-down signals.
+
+**What blind set A can and cannot see.** Set A judges each TOI's own period (the search score gate is left out), so
+a change to the search score alone (A1) cannot move it; B1 also changes the cleaning the vetting tests use, so it can.
+The set A plan says which was chosen and what that means for its pass marks.
+
+**Time box.** Design half: the runs finished by 6 Dec 2026 02:00 Pacific are the design result; each worker goes
+through its stars in TIC order so every variant gets the same stars.
+
+## Results
+
+(not yet measured)
