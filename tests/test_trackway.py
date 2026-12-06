@@ -486,3 +486,26 @@ def test_changed_stars_say_why():
     c = dict(a, signals=[dict(P=3.91, checks=chk(165.1))], cpu='B')
     assert tw.why_changed(a, c).startswith('different processors')
     assert tw.why_changed(a, dict(c, cpu='A')) == 'numbers moved'
+
+
+def test_prefetch_asks_for_every_cutout_and_cone_size_in_the_cutoff_files(monkeypatch, tmp_path):
+    import sys, types
+    (tmp_path / 'deep_tests_v1.yaml').write_text('pixel:\n  radius_arcsec: 60\n  cutout_size: 15\n  scene_radius_arcsec: 160\n')
+    (tmp_path / 'deep_tests_v2.yaml').write_text('aperture:\n  cutout_size: 21\n  neighbour_radius_arcsec: 80\n')
+    asked = []
+    lc = types.SimpleNamespace(
+        gaia_for_tic=lambda t: asked.append(('match', t)),
+        tesscut=lambda t, size: asked.append(('cut', t, size)),
+        gaia_cone=lambda t, radius_arcsec: (_ for _ in ()).throw(RuntimeError('down')) if radius_arcsec == 80
+        else asked.append(('cone', t, radius_arcsec)),
+        flush_packs=lambda: None)
+    paths = types.SimpleNamespace(CAL_DIR=str(tmp_path))
+    monkeypatch.setitem(sys.modules, 'lccache', lc)
+    monkeypatch.setitem(sys.modules, 'transit', types.SimpleNamespace(paths=paths))
+    monkeypatch.setitem(sys.modules, 'transit.paths', paths)
+    js = [dict(kind='planet', tic=5), dict(kind='upside_down', tic=6), dict(kind='long', tic=7)]
+    bad = tw.prefetch(js, log=lambda *_: None)
+    assert bad == 2                                           # the 80" cone failed for both stars: logged, not fatal
+    assert {a for a in asked if a[0] == 'cut'} == {('cut', t, s) for t in (5, 7) for s in (15, 21)}
+    assert {a for a in asked if a[0] == 'cone'} == {('cone', t, r) for t in (5, 7) for r in (60.0, 160.0)}
+    assert not any(a[1] == 6 for a in asked)                  # upside-down stars never reach the pixel tests
