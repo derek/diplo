@@ -27,7 +27,11 @@ def test_shipped_configs_quick_and_full():
     assert f.parent.label() == 'quick@7'                          # full extends quick at an exact version
     assert q.cutoff_files == f.cutoff_files == {'periodic': 'periodic_gates_v11.yaml', 'deep': 'deep_tests_v10.yaml'}
     assert (q.cutoff_files['deep'], q.periodic_cutoffs) == (cli.DEEP, cli.PERIODIC_GATES)
-    # the 0.7 configs stay shipped, unchanged (periodic_gates_v9: astropy's machine-dependent Lomb-Scargle)
+    # the 0.8 configs stay shipped, unchanged (periodic_gates_v10: astropy's machine-dependent Lomb-Scargle)
+    q6, f6 = config.load('quick@6'), config.load('full@6')
+    assert f6.parent.label() == 'quick@6'
+    assert q6.cutoff_files == f6.cutoff_files == {'periodic': 'periodic_gates_v10.yaml', 'deep': 'deep_tests_v10.yaml'}
+    # the 0.7 configs stay shipped, unchanged (periodic_gates_v9: the 3% flatness size bar)
     q5, f5 = config.load('quick@5'), config.load('full@5')
     assert f5.parent.label() == 'quick@5'
     assert q5.cutoff_files == f5.cutoff_files == {'periodic': 'periodic_gates_v9.yaml', 'deep': 'deep_tests_v10.yaml'}

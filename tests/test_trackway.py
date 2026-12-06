@@ -360,3 +360,22 @@ def test_stars_are_shared_by_measured_seconds_so_machines_finish_together():
         assert max(loads) / (sum(loads) / n) < 1.1                       # slowest machine within 10% of the average
         assert sorted(tw._job_id(j) for i in range(n) for j in tw.shard_jobs(js, i, n)) == sorted(w)   # every star once
     assert tw.job_weights([dict(kind='fake', tic=1, period=1, depth=1)], {}) == [1]   # nothing measured: the old guess
+
+
+def test_each_result_names_its_processor():
+    # 0.8.1: two upside-down stars' signal lists followed the GitHub machine's processor model, not the DIPLO version,
+    # so every result records the model and a star's science is compared like for like.
+    m = tw.cpu_model()
+    assert m is None or (isinstance(m, str) and m)
+    import inspect
+    assert 'cpu=cpu_model()' in inspect.getsource(tw)
+
+
+def test_changed_stars_say_why():
+    chk = lambda v: [['pixel.host', 'pass' if v is not None else 'unmeasured', v]]
+    a = dict(id='x', result='measured', signals=[dict(P=3.9, checks=chk(165.1))], cpu='A')
+    b = dict(a, signals=[dict(P=3.9, checks=chk(None))])
+    assert 'outage' in tw.why_changed(a, b)
+    c = dict(a, signals=[dict(P=3.91, checks=chk(165.1))], cpu='B')
+    assert tw.why_changed(a, c).startswith('different processors')
+    assert tw.why_changed(a, dict(c, cpu='A')) == 'numbers moved'
