@@ -38,15 +38,14 @@ def _bc_g(teff):
 
 
 def _dust_draws(st, dist_pc, dust, rng, n):
-    """E(B-V) draws for the dust correction, or None when it cannot be made (see the module notes)."""
+    """(E(B-V) draws, why): why is 'tic' (the TIC's value), 'near' (no value, close enough to ignore dust, as
+    before) or 'far' (no value beyond needed_beyond_pc: draws are zero and the caller decides)."""
     ebv, e_ebv = num(st.get('ebv')), num(st.get('e_ebv'))
     if not (ok(ebv) and ebv >= 0):
-        if dist_pc > float(dust['needed_beyond_pc']):
-            return None
-        return np.zeros(n)                       # close enough that ignoring dust is fine (the old behaviour)
+        return np.zeros(n), ('far' if dist_pc > float(dust['needed_beyond_pc']) else 'near')
     e_ebv = e_ebv if ok(e_ebv) and e_ebv >= 0 else 0.0
     sig = float(np.hypot(e_ebv, float(dust['sys_frac']) * ebv))
-    return np.clip(rng.normal(ebv, sig, n), 0, None)
+    return np.clip(rng.normal(ebv, sig, n), 0, None), 'tic'
 
 
 def measure(st, n=20000, seed=1, dust=None):
@@ -63,11 +62,11 @@ def measure(st, n=20000, seed=1, dust=None):
     K, Ke = num(st.get('kmag')), num(st.get('e_kmag'))
     out = dict(dist_pc=float(np.median(d)))
     if dust:
-        E = _dust_draws(st, out['dist_pc'], dust, np.random.default_rng(seed + 7919), len(d))   # own stream: zero dust = the old answer
-        no_ebv = E is None                        # far star, no E(B-V): only the G-band size needs it (below)
-        E = np.zeros(len(d)) if no_ebv else E
+        E, dust_src = _dust_draws(st, out['dist_pc'], dust, np.random.default_rng(seed + 7919), len(d))   # own stream
+        no_ebv = dust_src == 'far'               # far star, no E(B-V): only the G-band size needs it (below)
         A_G, A_K = float(dust['r_g']) * E, float(dust['r_ks']) * E
-        out['ebv'] = None if no_ebv else float(np.median(E)); out['A_G'] = None if no_ebv else float(np.median(A_G))
+        out['ebv'] = None if dust_src != 'tic' else float(np.median(E))
+        out['A_G'] = None if dust_src != 'tic' else float(np.median(A_G))
     else:
         A_G = A_K = np.zeros(len(d))
     if ok(K):
@@ -98,9 +97,13 @@ def measure(st, n=20000, seed=1, dust=None):
     rho = M / R ** 3
     q = lambda v: (float(np.median(v)), float(0.5 * (np.percentile(v, 84) - np.percentile(v, 16))))
     out['R'], out['R_e'] = q(R); out['M'], out['M_e'] = q(M); out['rho'], out['rho_e'] = q(rho)
+    out['logrho'], out['logrho_e'] = q(np.log10(rho))   # the same draws as a ratio (deep_tests_v12 judges on this)
     if dust and no_ebv:                          # red dwarf: Ks barely feels dust (A_Ks = 0.11 A_G), so it is kept
-        out['method'] += ', no TIC E(B-V): dust in Ks ignored (under 1% in radius for E(B-V) < 0.1)'
+        out['method'] += ', no TIC E(B-V): dust in Ks not corrected (Ks feels about a ninth of the dust G does)'
         out['extinction_ignored'] = True
+    elif dust and dust_src == 'near':
+        out['method'] += ', no TIC E(B-V): dust ignored (within 150 pc)'
+        out['extinction_ignored'] = False
     elif dust:
         out['method'] += f", dust-corrected (TIC E(B-V) {out['ebv']:.3f}, A_G {out['A_G']:.2f})"
         out['extinction_ignored'] = False
@@ -157,7 +160,11 @@ def density_check(fit, sm, cal):
     - a circular mismatch that a plausible oval orbit explains (densities the profile allows, delta chi2 < 9,
       overlap oval_range) is not measured (inconclusive: at best a Weak candidate), and still fails when none does.
       A grazing path (b >= max_b) still fails. The oval-orbit step can only move a fail to not measured, never to
-      a pass."""
+      a pass.
+    deep_tests_v12 (`star_log: true`): the star's side is judged as a ratio, on log10 density with the error of
+      the same Monte Carlo draws (star.measure's logrho, logrho_e), not as rho +- rho_e. With the dust correction a
+      far star's density can be uncertain by tens of percent; a plain +- error then reaches zero, and no density
+      however low could fail (Fable review of diplo #131). A ratio error can't reach zero."""
     c = cal['density_match']
     name = 'stellar.density_match'
     if not fit or not sm or not ok(fit.get('rho')) or not ok(sm.get('rho')):
@@ -177,9 +184,17 @@ def density_check(fit, sm, cal):
         rs, rse = sm['rho'], num(sm.get('rho_e'))
         if not (ok(rse) and rse > 0 and ok(num(fit.get('rho_e'))) and num(fit['rho_e']) > 0):
             return Check(name, UNMEASURED, float(z), cut, why + '; density errors missing', extra=extra)
+        star_log = bool(c.get('star_log'))      # deep_tests_v12: the star's density error as a ratio (log10)
+        if star_log:
+            ls, lse = num(sm.get('logrho')), num(sm.get('logrho_e'))
+            if not (ok(ls) and ok(lse) and lse > 0):
+                return Check(name, UNMEASURED, float(z), cut, why + '; density errors missing', extra=extra)
         P, k = num(fit.get('P')), num(fit.get('k'))
         k = k if ok(k) else 0.0
-        span = [fit['rho'], max(rs - c['max_sigma'] * rse, rs * 0.05), rs + c['max_sigma'] * rse]
+        if star_log:
+            span = [fit['rho'], 10 ** (ls - c['max_sigma'] * lse), 10 ** (ls + c['max_sigma'] * lse)]
+        else:
+            span = [fit['rho'], max(rs - c['max_sigma'] * rse, rs * 0.05), rs + c['max_sigma'] * rse]
         if ec and ok(P) and P > 0:
             (olo, ohi), (plo, phi) = oval_range(rs, rse, P, k, ec['prior'], n=int(ec.get('n_draws', 200000)),
                                                 q=float(ec.get('quantile', 0.00135)))
@@ -195,7 +210,8 @@ def density_check(fit, sm, cal):
         good = np.isfinite(d)
         df = np.interp(fine, grid[good], d[good])
         rho_f = 10 ** fine
-        stat = float(np.min(df + ((rho_f - rs) / rse) ** 2))
+        star_term = ((fine - ls) / lse) ** 2 if star_log else ((rho_f - rs) / rse) ** 2
+        stat = float(np.min(df + star_term))
         allowed = rho_f[df < lim]
         extra.update(profile_stat=stat, gaussian_z=float(z), profile_grid=[float(x) for x in grid],
                      profile_dchi2=[float(x) for x in d],

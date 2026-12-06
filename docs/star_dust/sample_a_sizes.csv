@@ -1,4 +1,4 @@
-tic,host,dist_pc,R_published,R_published_err,tic_ebv,R_v10,R_v10_err,R_v11,R_v11_err
+tic,host,dist_pc,R_published,R_published_err,tic_ebv,R_v10,R_v10_err,R_v12,R_v12_err
 1528696,NGTS-6,308.2620,0.7540,0.0130,0.0134,0.7685,0.0454,0.7816,0.0463
 2760219,TOI-2382,434.9200,1.4170,0.0395,0.0136,1.4824,0.0536,1.5079,0.0549
 6663331,HATS-28,535.3830,0.9220,0.0400,0.0441,0.8869,0.0373,0.9373,0.0409

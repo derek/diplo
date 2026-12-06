@@ -1,6 +1,6 @@
 # Old (deep_tests_v10, dust ignored) vs new (deep_tests_v12, dust-corrected) DIPLO star radius against the published
 # host radius of 200 confirmed planets (NASA Exoplanet Archive pscomppars: TIC id, beyond 150 pc, 4500-7500 K,
-# radius with an error; random sample, seed 20261206). Results: docs/star_dust_check.csv; summary docs/STAR_DUST.md.
+# radius with an error; random sample, seed 20261206). Results: docs/star_dust/sample_a_sizes.csv; summary docs/STAR_DUST.md.
 # Get ps.csv first (in the current folder):
 #   curl "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+distinct+tic_id,hostname,st_rad,st_raderr1,st_raderr2,st_teff,sy_dist,disc_facility+from+pscomppars+where+tic_id+is+not+null+and+sy_dist>150+and+st_rad+is+not+null+and+st_teff>4500+and+st_teff<7500+and+st_raderr1+is+not+null&format=csv" -o ps.csv
 #   touch val.jsonl; python scripts/star_dust_check.py

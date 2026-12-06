@@ -1,7 +1,7 @@
 """deep_tests_v12 (docs/STAR_DUST.md): the star's size is corrected for interstellar dust with the TIC's E(B-V).
 
 v10 and older configs give exactly their old answers; a far, dust-dimmed star that v10 measured too small (and whose
-real planet then failed the density test) is measured at its true size under v11; a far star with no E(B-V) is not
+real planet then failed the density test) is measured at its true size under v12; a far star with no E(B-V) is not
 measured rather than measured too small; and the density test still fails a real mismatch (go-red). Offline: the
 stars are made up, not taken from any search.
 """
@@ -32,12 +32,13 @@ def far_star(ebv=0.5, e_ebv=0.03, dist_pc=600.0, teff=6000.0, mass=1.1, radius=1
                 teff=teff, mass=mass, ebv=ebv, e_ebv=e_ebv)
 
 
-def test_v11_only_adds_the_dust_block():
+def test_v12_only_adds_the_dust_block_and_the_ratio_error():
     a, b = copy.deepcopy(V10), copy.deepcopy(V12)
     for c in (a, b):
         for k in ('version', 'status', 'motivated_by', 'note_on_numbering', 'changes_from_v9', 'changes_from_v10'):
             c.pop(k, None)
     assert b.pop('star_dust') == dict(r_g=2.740, r_ks=0.306, sys_frac=0.2, needed_beyond_pc=150)
+    assert b['density_match'].pop('star_log') is True
     assert a == b                                                  # every other cutoff unchanged
 
 
@@ -75,9 +76,19 @@ def test_far_star_without_reddening_is_not_measured(ebv):
     assert star.measure(st, dust=DUST) is None                    # not measured, never "measured too small"
 
 
-def test_near_star_without_reddening_keeps_the_old_size():
+def test_near_star_without_reddening_keeps_the_old_size_and_says_so():
     st = far_star(ebv=0.0, dist_pc=100.0); st['ebv'] = np.nan
-    assert star.measure(st, dust=DUST)['R'] == pytest.approx(star.measure(st)['R'], rel=1e-9)
+    new = star.measure(st, dust=DUST)
+    assert new['R'] == pytest.approx(star.measure(st)['R'], rel=1e-9)
+    assert 'dust-corrected' not in new['method'] and 'dust ignored' in new['method'] and new['ebv'] is None
+
+
+@pytest.mark.parametrize('ebv', [0.1, 0.3, 0.5])
+def test_low_density_fails_on_a_dusty_star_under_the_ratio_error(ebv):
+    # with a plain +- error at E(B-V) 0.5 every low density passed (Fable review, diplo #131); as a ratio it fails
+    st = far_star(ebv=ebv); sm = star.measure(st, dust=DUST)
+    assert star.density_check(density_of_fit(0.1 * sm['rho']), sm, V12).outcome == FAIL
+    assert star.density_check(density_of_fit(sm['rho']), sm, V12).outcome == PASS
 
 
 def test_far_red_dwarf_without_reddening_keeps_its_ks_size():
@@ -100,7 +111,7 @@ def density_of_fit(st_true_rho):
     return dict(rho=st_true_rho, rho_e=0.08 * st_true_rho, b=0.3, k=0.08, P=3.4)
 
 
-def test_real_planet_on_a_dusty_star_failed_v10_and_passes_v11():
+def test_real_planet_on_a_dusty_star_failed_v10_and_passes_v12():
     st = far_star(ebv=0.5, radius=1.3, mass=1.1)
     true_rho = 1.1 / 1.3 ** 3                                      # what a planet's transit would read
     fit = density_of_fit(true_rho)
@@ -108,7 +119,7 @@ def test_real_planet_on_a_dusty_star_failed_v10_and_passes_v11():
     assert star.density_check(fit, star.measure(st, dust=DUST), V12).outcome == PASS
 
 
-@pytest.mark.parametrize('ebv, factor', [(0.5, 6.0), (0.1, 6.0), (0.1, 0.15)])   # a far mismatch: another host
+@pytest.mark.parametrize('ebv, factor', [(0.5, 6.0), (0.5, 0.15), (0.5, 0.05), (0.1, 6.0), (0.1, 0.15)])   # another host
 def test_goes_red_on_purpose(ebv, factor):
     st = far_star(ebv=ebv, radius=1.3, mass=1.1)
     fit = density_of_fit(factor * 1.1 / 1.3 ** 3)
@@ -119,3 +130,12 @@ def test_far_star_without_reddening_makes_the_density_test_unmeasured():
     st = far_star(); st['ebv'] = np.nan
     fit = density_of_fit(0.5)
     assert star.density_check(fit, star.measure(st, dust=DUST), V12).outcome == UNMEASURED
+
+
+def test_a_star_not_measured_still_leaves_the_companion_check_a_mass():
+    # a far hot star with no E(B-V) is not measured under v12; the Gaia heavy-companion rule-out then uses the TIC
+    # mass (pipeline._mass), and LEO-Vetter the TIC radius and mass (vetters.leo), so neither goes silent
+    from transit import pipeline
+    st = far_star(); st['ebv'] = np.nan
+    assert star.measure(st, dust=DUST) is None
+    assert pipeline._mass(None, st) == pytest.approx(1.1)
