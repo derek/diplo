@@ -109,6 +109,15 @@ An archive did not answer (ESA's Gaia archive has maintenance windows; NASA's ar
 DIPLO already falls back by itself: Gaia questions go to ESA's Gaia archive when the Heidelberg copy does not answer (since 3 Dec 2026), and light curves come from NASA's download service when the bulk files do not. Run `diplo check`,
 then the same command again later: downloads are kept, so a second run is faster.
 
+### Three Gaia tests "not measured", with HTTP 400 or 503 from Gaia (0.7.2 and earlier)
+
+On 6 Dec 2026 the Heidelberg copy of Gaia began serving only Gaia DR4, and answers every DR3 question with HTTP 400
+("Unknown table"). DIPLO then asked ESA's copy, whose quick-answer route was refusing work ("maximum number of
+synchronous queued jobs reached", HTTP 503). Together that lost the "which star dims", image-offset and
+TRICERATOPS tests. Newer versions send DR3 questions to ESA first, then to ESA's queued route (its own queue), and
+remember not to ask Heidelberg for DR3 again. Upgrade (`pip install -U diplo`); if every copy is still down, the
+tests stay "not measured" (never a pass): run the star again later.
+
 ### "Not found" for a known signal
 DIPLO reads TESS-SPOC full-frame light curves only. A star with only 2-minute or QLP light curves comes out
 "not measured: no data", and a long period with fewer than two or three dips in the sectors available comes
