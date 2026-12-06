@@ -175,16 +175,22 @@ def rotation(L, mask=None):
     tb, fb, _ = periodic.binlc(t, f, 1 / 24.)
     if len(tb) < 50:
         return np.nan, np.nan
-    ls = LombScargle(tb, fb)
-    fr, pw = ls.autopower(minimum_frequency=1 / 15, maximum_frequency=12, samples_per_peak=3)
+    fr, pw = periodic.lomb_scargle(tb, fb, 1 / 15, 12, 3)
     k = int(np.argmax(pw))
     # polish the peak on a fine grid: the coarse grid alone is only good to ~1/(6 x data span) in frequency,
     # too coarse for the echo gate, which compares P with n x spin to 0.05%
     step = fr[1] - fr[0] if len(fr) > 1 else 0.0
     if step > 0:
-        ff = np.linspace(fr[k] - step, fr[k] + step, 41)
-        ff = ff[ff > 0]
-        pf = ls.power(ff)
+        if periodic.exact_math():
+            from . import exact
+            f0 = max(fr[k] - step, step / 20)          # the same 41-point grid, as start + k x step / 20
+            ff = f0 + (step / 20) * np.arange(41)
+            ff = ff[ff <= fr[k] + step * (1 + 1e-9)]
+            pf = exact.ls_power(np.ascontiguousarray(tb, float), np.ascontiguousarray(fb, float), f0, step / 20, len(ff))
+        else:
+            ff = np.linspace(fr[k] - step, fr[k] + step, 41)
+            ff = ff[ff > 0]
+            pf = LombScargle(tb, fb).power(ff)
         if pf.max() >= pw[k]:
             return float(1 / ff[np.argmax(pf)]), float(pf.max())
     return float(1 / fr[k]), float(pw[k])
