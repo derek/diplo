@@ -93,6 +93,31 @@ def gh(path, accept=None):
     return out.stdout
 
 
+def reviewed_before(pr, sha):
+    """True when another commit of this pull request already has a finished Fable review (success or failure)."""
+    try:
+        commits = [c['sha'] for c in json.loads(gh(f'repos/{REPO}/pulls/{pr}/commits?per_page=100'))]
+        for c in commits:
+            if c == sha:
+                continue
+            for st in json.loads(gh(f'repos/{REPO}/commits/{c}/statuses?per_page=100')):
+                if st['context'] == 'fable review':
+                    if st['state'] in ('success', 'failure'):
+                        return True
+                    break
+    except Exception as e:                                 # unsure: treat as a first review (the stronger one)
+        print(f'could not look for an earlier review: {e}')
+    return False
+
+
+def pick_effort(effort, first):
+    """`auto` (the default since 6 Dec 2026, Derek): high for a change's first review, where the real catches were
+    found, and medium for a re-review after a fix, which mostly checks that the fix worked."""
+    if effort != 'auto':
+        return effort
+    return 'high' if first else 'medium'
+
+
 def gather(pr):
     """Everything the reviewer reads, as one text, plus notes about what was cut."""
     meta = json.loads(gh(f'repos/{REPO}/pulls/{pr}'))
@@ -178,7 +203,7 @@ def main(argv=None):
     ap.add_argument('--pr', type=int, help='pull request number')
     ap.add_argument('--ref', help='its branch (when the number is not known)')
     ap.add_argument('--sha', help='commit to put the status on (default: the pull request head)')
-    ap.add_argument('--effort', default='medium', choices=['low', 'medium', 'high', 'xhigh', 'max'])
+    ap.add_argument('--effort', default='auto', choices=['auto', 'low', 'medium', 'high', 'xhigh', 'max'])
     ap.add_argument('--out', help='write the answer and usage as JSON here')
     ap.add_argument('--post', action='store_true', help='comment on the pull request and set the status')
     ap.add_argument('--dry-run', action='store_true', help='gather and size only; no API call, no spend')
@@ -193,6 +218,8 @@ def main(argv=None):
     run_url = (f'{os.environ["GITHUB_SERVER_URL"]}/{REPO}/actions/runs/{os.environ["GITHUB_RUN_ID"]}'
                if os.environ.get('GITHUB_RUN_ID') else None)
     print(f'PR #{a.pr} ({sha[:7]}): {len(text):,} characters to read (about {len(text) // 4:,} tokens); notes: {notes or "none"}')
+    a.effort = pick_effort(a.effort, not reviewed_before(a.pr, sha))
+    print(f'effort: {a.effort}')
     if a.dry_run:
         return 0
     t0 = time.time()

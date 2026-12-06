@@ -47,3 +47,9 @@ def test_the_schema_matches_what_the_renderer_reads():
 
 def test_cost_uses_the_published_rates():
     assert abs(fr.cost(dict(input_tokens=1_000_000, output_tokens=1_000_000)) - 48.0) < 1e-9
+
+
+def test_first_review_is_high_and_a_re_review_is_medium():
+    assert fr.pick_effort('auto', True) == 'high'
+    assert fr.pick_effort('auto', False) == 'medium'
+    assert fr.pick_effort('low', True) == 'low'                 # an explicit choice always wins

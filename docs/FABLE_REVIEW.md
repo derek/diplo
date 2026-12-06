@@ -41,10 +41,11 @@ To go ahead past a blocking review, a person reads it and adds the label **`revi
 pushed and the review runs again). The label lifts only this review, never the scorecard.
 
 ## Cost and time
-Since 6 Dec 2026 it runs at **medium effort** (was high; `--effort` in `scripts/fable_review.py`). At high effort, the
+Since 6 Dec 2026 (Derek) a change's **first review runs at high effort** and a **re-review after a fix at medium**
+(`--effort auto` in `scripts/fable_review.py`; before, every review ran at high). At high effort, the
 six reviews of 5-6 Dec cost $0.69 to $1.71 each (16,000 to 27,000 tokens written, about three quarters of the cost),
-about 70% of all Platform credit spent in that time. Medium should write less; check the first reviews' cost line
-and whether they still find the same kind of problem (the dust-fix catches on #131 were found at high).
+about 70% of all Platform credit spent in that time. Most real catches came from first reviews; re-reviews mostly check a fix. Check the
+re-reviews' cost line and whether they still catch a fix that did not work.
 
 Measured by replaying 0.6's mirror-test pull request (#60, 975 added lines, 27,000 tokens in): **4.1 minutes and
 $1.35** (49,235 tokens read incl. thinking, 23,962 written, at $8 / $40 per million). Expect about 2 to 10 minutes
