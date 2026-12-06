@@ -17,7 +17,8 @@ One sweep does, in order:
    - ordinary pull request: the tests workflow passed on its newest commit; if it touches code, cutoffs or
      dependencies, the deep scorecard passed on that commit too (the bot starts it once the tests are green);
      if it is a science change (a new calibration file or a shipped config), no other science change has merged
-     since the last official release ("one science change per release");
+     since the last official release ("one science change per release") and Claude Fable's review found nothing
+     blocking; that review runs first and the deep scorecard starts only after it (6 Dec 2026);
    - release-please's pull request: the "release checks" passed; a release candidate also needs the latest nightly
      run on main not to have failed; an official version needs a release candidate of it, the deep scorecard on the
      release commit, and a version below 1.0.
@@ -232,13 +233,16 @@ def ordinary_pr_verdict(pr, files, tests_ok, scorecard_state, other_science_sinc
     if sci and other_science_since_release:
         return 'wait', (f'science change ({", ".join(sci)}) but {other_science_since_release} already merged since '
                         'the last official release: one science change per release')
+    # Fable first, then the deep scorecard (Derek, 6 Dec 2026): a review that asks for a fix used to come after the
+    # ~1 hour scorecard, so the scorecard ran twice (0.8.0, #117). Only a Fable-clean commit (or one a person marked
+    # `review-answered`) gets the scorecard.
+    if sci and review_state != 'success' and not any(lb['name'] == REVIEW_ANSWERED for lb in pr.get('labels', [])):
+        return 'wait', f'fable review {review_state or "not started"} (the deep scorecard starts after it)'
     if needs_scorecard(files):
         if scorecard_state is None:
             return 'start-scorecard', 'touches code, cutoffs or dependencies: deep scorecard needed'
         if scorecard_state != 'success':
             return 'wait', f'deep scorecard {scorecard_state}'
-    if sci and review_state != 'success' and not any(lb['name'] == REVIEW_ANSWERED for lb in pr.get('labels', [])):
-        return 'wait', f'fable review {review_state or "not started"}'
     if frozen and not any(lb['name'] == FREEZE_PASS_LABEL for lb in pr.get('labels', [])):
         return 'wait', f'frozen: {frozen}'
     return 'merge', 'every check passed'
@@ -477,7 +481,7 @@ def review_wanted_off(pr):
 
 
 def start_review(pr, sha, state, dry=False):
-    """Start Claude Fable's review of this commit once (it runs beside the deep scorecard); return the status to use."""
+    """Start Claude Fable's review of this commit once (before the deep scorecard); return the status to use."""
     if state == 'pending' and not scorecard_stalled(sha, context=REVIEW_STATUS, workflow='fable-review.yml',
                                                     title='fable review'):
         return state
@@ -723,10 +727,12 @@ def sweep(dry=False):
             tok = tests_ok(sha)
             review = status_of(sha, REVIEW_STATUS) if sci and review_on() else 'success'
             # once per release, not once per push (Derek, 5 Dec 2026): the Science Officer is asked only when the
-            # change is in its final state, tests and deep scorecard already passed, so a fix-up push that fails
-            # the tests costs nothing. A later push is a new final state and is reviewed again.
+            # tests pass, so a fix-up push that fails them costs nothing; a later push is reviewed again. Since
+            # 6 Dec 2026 the review comes before the deep scorecard (a few minutes and about $1 against an hour), so
+            # a fix Fable asks for no longer costs a second scorecard. A change that must wait for the next release
+            # (one science change per release) is not reviewed yet.
             if sci and review_on() and not pr.get('draft') and tok and not review_wanted_off(pr) \
-                    and status_of(sha, SCORECARD_STATUS) == 'success':
+                    and not other_science:
                 review = start_review(pr, sha, review, dry)
             verdict, why = ordinary_pr_verdict(pr, files, tok, status_of(sha, SCORECARD_STATUS),
                                                other_science if sci else None, review, frozen)

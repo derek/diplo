@@ -130,5 +130,7 @@ jobs:
               --body "The publish workflow failed for ${{ github.ref_name }} ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})): its install tests or the upload did not pass, so nothing was uploaded. The release bot starts no further release until this is looked at (docs/RELEASING.md). After fixing, re-run the failed jobs." || true
           else
             sleep 45         # let PyPI's JSON page show the new version
+            # refresh the DORA numbers on Strata now, not at the nightly run (0.7.1 and 0.7.2 waited for it, 5 Dec 2026)
+            gh workflow run dora.yml --repo "${{ github.repository }}" --ref main || true
           fi
           gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main || true

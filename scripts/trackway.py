@@ -908,7 +908,7 @@ function drawDora() {
   const lead = document.getElementById('doralead'), cards = document.getElementById('doracards');
   if (!DORA) { lead.textContent = 'Delivery numbers: not measured yet (the data has not been collected).'; return; }
   const fmtH = h => h === null || h === undefined ? 'n/a' : (h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`);
-  lead.innerHTML = 'DORA is the standard way to ask how well a team ships. Here a "deploy" is an official DIPLO release reaching PyPI. ' +
+  lead.innerHTML = 'DORA is the standard way to ask how well a team ships. Here a "deploy" is an official DIPLO release reaching PyPI, minor (0.7.0) and patch (0.7.1) alike. ' +
     `Counted from git, GitHub and PyPI, as of ${esc(DORA.as_of.slice(0, 16).replace('T', ' '))} UTC. ` +
     '<a href="https://github.com/derek/diplo/blob/main/docs/DORA.md">What each number means</a>.';
   const f = DORA.failure, pct = x => Math.round(100 * x) + '%';
@@ -916,7 +916,7 @@ function drawDora() {
   cards.innerHTML =
     card(DORA.deploy.per_week === null ? 'n/a' : DORA.deploy.per_week, `official releases per week (${DORA.deploy.official} so far, plus ${DORA.deploy.candidates} release candidates)`) +
     card(fmtH(DORA.lead.median_h), `median lead time: a change merging to it being in an official release (${DORA.lead.changes} changes)`) +
-    card(f.rate === null ? 'n/a' : `${pct(f.rate)} <span class="w">(${f.blocked} of ${f.attempts})</span>`, `release attempts blocked by a failed check; 95% range ${f.range ? pct(f.range[0]) + ' to ' + pct(f.range[1]) : 'n/a'}. ${f.patched} of ${f.official} official releases needed a patch after`) +
+    card(f.rate === null ? 'n/a' : `${pct(f.rate)} <span class="w">(${f.blocked} of ${f.attempts})</span>`, `release attempts blocked by a failed check; 95% range ${f.range ? pct(f.range[0]) + ' to ' + pct(f.range[1]) : 'n/a'}`) +
     card(fmtH(DORA.restore.median_h), `median time to restore (${DORA.restore.incidents.length} incidents)`) +
     card(`${DORA.lead.waiting.changes}`, `changes merged but not yet in an official release (oldest ${fmtH(DORA.lead.waiting.oldest_h)}; ${DORA.lead.waiting.science} of them science)`);
   const bar = (title, rows, vals, better, whole) => mini('doragrid', rows, title, vals, better, undefined, whole);
