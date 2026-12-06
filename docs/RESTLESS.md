@@ -198,3 +198,8 @@ times the noise, so a rule that damages strong signals shows up in design.
    on a tie (within 2), C0 (fewer stars change). If none qualifies, 0.9 is reported as "no fix found".
 
 Then once each: the round-2 sealed stars, then blind set C (plan registered first), then the deep scorecard.
+
+**Round-2 sealed stars (fixed 6 Dec 2026 14:30 UTC, before any round-2 result):** pool rows 2801-4000 (claimed 14:25 UTC),
+screened: 135 stars (`scripts/restless_stars/sealed2_tics.txt`). Quiet control: the 23 north-ecliptic red dwarfs of the
+red-dwarf hunts TTS-0118, TTS-0121 and TTS-0130 that are not in the round-1 control (seeded draw, seed 20261206; fewer
+than the 40 asked for: `control2_tics.txt`). Same fakes rule, seed 9003, one deep fake per star.
