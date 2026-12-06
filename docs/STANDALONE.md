@@ -19,6 +19,9 @@ a pair of stars eclipsing each other, could explain it better. It is the toolkit
 to start, and `diplo suggest` lists starting stars with known answers. AI assistants: run `diplo guide` first (the
 guide is also `transit/AGENTS.md` inside the package).
 
+A prompt that works in any AI assistant that can run code: *Install DIPLO from PyPI (`pip install "diplo[leo]"`,
+Python 3.13+), run `diplo guide`, then let's investigate HD 172167* (any star name or TIC number).
+
 ## Install
 
 ```bash

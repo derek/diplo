@@ -137,8 +137,38 @@ def _size_earth(V, det):
     return float(np.sqrt(d) * R * EARTH_PER_SUN) if d and d > 0 else None
 
 
+def _chart_data(folder, t, f, V):
+    """Small CSV files for interactive charts (an AI helper or a web page can draw them; DIPLO 6 Dec 2026):
+    lightcurve.csv, the whole light curve in 30-minute bins, and dip.csv, every point within three dip lengths of
+    mid-dip, folded on the period. Information only: nothing reads them back. Returns the file names written."""
+    P, t0, D = V['P'], V['t0'], V['dur_h'] / 24
+    ok = np.isfinite(t) & np.isfinite(f)
+    t, f = np.asarray(t)[ok], np.asarray(f)[ok]
+    if t.size == 0:
+        return []
+    out = []
+    k = np.floor((t - t.min()) / (30 / 1440)).astype(int)
+    keys, inv = np.unique(k, return_inverse=True)
+    n = np.bincount(inv)
+    bt, bf = np.bincount(inv, t) / n, np.bincount(inv, f) / n
+    with open(os.path.join(folder, 'lightcurve.csv'), 'w') as fh:
+        fh.write('time_btjd,brightness,points\n')
+        fh.writelines(f'{a:.5f},{b:.6f},{c}\n' for a, b, c in zip(bt, bf, n))
+    out.append('lightcurve.csv')
+    x = (((t - t0) / P + 0.5) % 1 - 0.5) * P
+    m = np.abs(x) < 3 * D
+    if m.any():
+        with open(os.path.join(folder, 'dip.csv'), 'w') as fh:
+            fh.write('hours_from_mid_dip,brightness,dip_number\n')
+            fh.writelines(f'{a:.4f},{b:.6f},{c}\n' for a, b, c in
+                          zip(x[m] * 24, f[m], np.round((t[m] - t0) / P).astype(int)))
+        out.append('dip.csv')
+    return out
+
+
 def _plots(folder, t, f, V):
-    """fold.png (the dip, folded on its period) and odd_even.png. Returns the file names written."""
+    """lightcurve.png (every measurement, dips marked), fold.png (the dip, folded on its period) and odd_even.png.
+    Returns the file names written."""
     try:
         import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
     except Exception:
@@ -147,6 +177,14 @@ def _plots(folder, t, f, V):
     x = (((t - t0) / P + 0.5) % 1 - 0.5) * P
     m = np.abs(x) < 3 * D
     out = []
+    ok = np.isfinite(t) & np.isfinite(f)
+    if ok.sum() > 10:
+        fig, ax = plt.subplots(figsize=(7, 2.8))
+        ax.plot(t[ok], f[ok], '.', ms=0.8, color='0.6')
+        ax.plot(t[ok & (np.abs(x) < D / 2)], f[ok & (np.abs(x) < D / 2)], '.', ms=1.5, color='#e0892f')
+        ax.set_xlabel('time (days, TESS clock)'); ax.set_ylabel('relative brightness')
+        ax.set_title('Every measurement; orange: during a dip'); fig.tight_layout()
+        fig.savefig(os.path.join(folder, 'lightcurve.png'), dpi=130); plt.close(fig); out.append('lightcurve.png')
 
     def binned(xx, yy, n=60):
         e = np.linspace(xx.min(), xx.max(), n + 1); i = np.digitize(xx, e) - 1
@@ -205,9 +243,82 @@ def _fmt_row(c, rules=None):
     return f'| {what[0]} | {what[1]} | {o} | {v} | {str(c.cut).replace("|", "/")} | {reason} | `{c.test}` |'
 
 
+PICTURE_WORDS = {
+    'lightcurve.png': 'Every brightness measurement TESS took of this star. The orange points fall during a dip.',
+    'fold.png': 'All the dips stacked on top of each other (folded on the period). A planet gives a flat-bottomed or '
+                'rounded dip that is the same every time; the orange line is the average.',
+    'odd_even.png': 'Odd-numbered dips beside even-numbered dips. If they differ in depth, the dips are probably two '
+                    'stars eclipsing each other, not one planet.'}
+
+
+def _plain_numbers(V, sig):
+    """The signal in everyday words: how often, how deep, how long, how big."""
+    d, out = V.get('depth'), []
+    out.append(f"- **How often:** a dip every {V['P']:.2f} days.")
+    if d and d == d and d > 0:
+        out.append(f"- **How deep:** the star gets {100 * d:.2g}% dimmer (about 1 part in {1 / d:,.0f}).")
+    out.append(f"- **How long:** each dip lasts about {V['dur_h']:.1f} hours.")
+    if V.get('ntr'):
+        out.append(f"- **How many seen:** {V['ntr']} dips in the TESS data.")
+    if sig.get('size_earth'):
+        e = sig['size_earth']
+        like = ('about Earth-sized' if e < 1.5 else 'between Earth and Neptune in size' if e < 3.5 else
+                'about Neptune-sized' if e < 6 else 'between Neptune and Jupiter in size' if e < 9 else
+                'about Jupiter-sized or bigger')
+        out.append(f"- **How big, if it is a planet:** about {e:.1f} times Earth's width ({like}).")
+    return out
+
+
+def _report_body(sig, rules):
+    """Everyone first, then astronomers (Derek, 6 Dec 2026): pictures and the signal in plain words at the top,
+    every number, cutoff and test id lower down under "For astronomers"."""
+    L = []
+    known_hits = [c for c in sig['checks'] if (c.test.startswith('novelty.') and (c.reason or '').startswith('already known'))
+                  or (c.test == 'known.ffi_tce' and 'already flagged' in (c.reason or ''))]
+    if known_hits:
+        where = {'novelty.known_object': 'the TOI and CTOI lists', 'novelty.spoc_tce': "NASA's 2-minute detection list (SPOC TCEs)",
+                 'known.ffi_tce': "NASA's full-frame detection list (TESS-SPOC)"}
+        hits = [where.get(c.test, c.test) for c in known_hits]
+        verb = 'holds' if len(hits) == 1 else 'hold'
+        L += [f"Not a new find: {' and '.join(hits)} already {verb} a signal at this period (or a simple multiple of it).", '']
+    V = sig['vet']
+    pics = sig.get('plots', [])
+    if pics:
+        L += ['## What it looks like', '']
+        for p in pics:
+            L += [f'![{p}]({p})', '', PICTURE_WORDS.get(p, ''), '']
+    L += ['## The signal in plain words', ''] + _plain_numbers(V, sig) + ['']
+    if sig.get('_chart_data'):
+        L += ['The numbers behind the pictures are in ' + ' and '.join(f'`{c}`' for c in sig['_chart_data'])
+              + ', ready for an interactive chart.', '']
+    L += ['## What a person should still check', '',
+          '- Whether anyone has already written about this star (NASA Exoplanet Archive, ADS, ExoFOP).',
+          '- Each dip by eye, and whether the dips line up in time with gaps or jumps in the data.',
+          '- A sharper image of the star: TESS pixels are 21 arcseconds wide, so a faint neighbour can hide inside one.',
+          ] + (['- The false-positive score again over more runs if it sits near the 1.5% line.'] if sig.get('triceratops') else []) + ['']
+    L += ['## For astronomers', '', 'Every number, cutoff and test below is also in `results.json`; ask about any of them.', '',
+          '### The signal', '', '| Number | Value |', '| --- | --- |',
+          f"| Period | {V['P']:.5f} days |", f"| Dip depth | {1e6 * V.get('depth', float('nan')):.0f} ppm ({100 * V.get('depth', float('nan')):.3g}%) |",
+          f"| Dip length | {V['dur_h']:.2f} hours |", f"| Dips seen | {V.get('ntr', '?')} |",
+          f"| Search score (SDE) | {V.get('sde') or float('nan'):.1f} ({V.get('search_mode')}); this star's cutoff {sig['cut']:.1f} |"]
+    if sig.get('size_earth'):
+        L.append(f"| Estimated size | {sig['size_earth']:.1f} Earth radii (from the fitted dip shape and the star's size) |")
+    tri = sig.get('triceratops')
+    if tri:
+        L.append(f"| False-positive score (TRICERATOPS) | {tri} ({FPP_LINE_WORDS}) |")
+    L += ['', '### Every test', '', ('Cheapest first. "Not measured" means the data or an archive was missing; it never counts as a pass. '
+          '"Info" lines are recorded but cannot change the tier.') if rules else
+          ('Cheapest first. Each value is compared with its frozen cutoff. "Not measured" means the data or an archive was '
+           'missing; it is never treated as within the cutoff. "Info" lines are recorded with no cutoff.'), '',
+          '| Test | What it checks | Outcome | Value | Cutoff | Note | Id |', '| --- | --- | --- | --- | --- | --- | --- |']
+    L += [_fmt_row(c, rules) for c in sig['checks']] + ['']
+    return L
+
+
+
 def _report(folder, tic, sig, others, notes, config):
     """REPORT.md (the plain-english reporter): the result in the first sentence (it may be read aloud), then the
-    signal, tests and plots. Neutral (measurements and cutoffs, no tier) unless the config names rules."""
+    pictures and the signal in plain words, then every number and test under "For astronomers". Neutral (measurements and cutoffs, no tier) unless the config names rules."""
     if 'plain-english' not in config.reporters:
         return
     rules = config.rules
@@ -229,41 +340,15 @@ def _report(folder, tic, sig, others, notes, config):
               'with; it gives no verdict. A dip that stays within every cutoff is still only a signal, never a confirmed planet. '
               'To also get a tier, run again with a config that names a rule file (`rules:` in the config; the Transit '
               'Trials project\'s rules are rules/gauntlet.yaml in its repository).', '']
-        known_hits = [c for c in sig['checks'] if (c.test.startswith('novelty.') and (c.reason or '').startswith('already known'))
-                      or (c.test == 'known.ffi_tce' and 'already flagged' in (c.reason or ''))]
-        if known_hits:
-            where = {'novelty.known_object': 'the TOI and CTOI lists', 'novelty.spoc_tce': "NASA's 2-minute detection list (SPOC TCEs)",
-                     'known.ffi_tce': "NASA's full-frame detection list (TESS-SPOC)"}
-            hits = [where.get(c.test, c.test) for c in known_hits]
-            verb = 'holds' if len(hits) == 1 else 'hold'
-            L += [f"Not a new find: {' and '.join(hits)} already {verb} a signal at this period (or a simple multiple of it).", '']
-        V = sig['vet']
-        L += ['## The signal', '', '| Number | Value |', '| --- | --- |',
-              f"| Period | {V['P']:.5f} days |", f"| Dip depth | {1e6 * V.get('depth', float('nan')):.0f} ppm ({100 * V.get('depth', float('nan')):.3g}%) |",
-              f"| Dip length | {V['dur_h']:.2f} hours |", f"| Dips seen | {V.get('ntr', '?')} |",
-              f"| Search score (SDE) | {V.get('sde') or float('nan'):.1f} ({V.get('search_mode')}); this star's cutoff {sig['cut']:.1f} |"]
-        if sig.get('size_earth'):
-            L.append(f"| Estimated size | {sig['size_earth']:.1f} Earth radii (from the fitted dip shape and the star's size) |")
-        tri = sig.get('triceratops')
-        if tri:
-            L.append(f"| False-positive score (TRICERATOPS) | {tri} ({FPP_LINE_WORDS}) |")
-        L += [''] + [f'![{p}]({p})' for p in sig.get('plots', [])] + ['']
-        L += ['## Every test', '', ('Cheapest first. "Not measured" means the data or an archive was missing; it never counts as a pass. '
-              '"Info" lines are recorded but cannot change the tier.') if rules else
-              ('Cheapest first. Each value is compared with its frozen cutoff. "Not measured" means the data or an archive was '
-               'missing; it is never treated as within the cutoff. "Info" lines are recorded with no cutoff.'), '',
-              '| Test | What it checks | Outcome | Value | Cutoff | Note | Id |', '| --- | --- | --- | --- | --- | --- | --- |']
-        L += [_fmt_row(c, rules) for c in sig['checks']] + ['']
-        L += ['## What a person should still check', '',
-              '- Whether anyone has already written about this star (NASA Exoplanet Archive, ADS, ExoFOP).',
-              '- Each dip by eye, and whether the dips line up in time with gaps or jumps in the data.',
-              '- A sharper image of the star: TESS pixels are 21 arcseconds wide, so a faint neighbour can hide inside one.',
-              ] + (['- The false-positive score again over more runs if it sits near the 1.5% line.'] if sig.get('triceratops') else []) + ['']
+    if sig is not None:
+        L += _report_body(sig, rules)
+    else:
+        L += ['## For astronomers', '']
     if others:
-        L += ['## Other signals the search found', '', '| Period (days) | Score (SDE) | Outcome |', '| --- | --- | --- |']
+        L += ['### Other signals the search found', '', '| Period (days) | Score (SDE) | Outcome |', '| --- | --- | --- |']
         L += [f"| {o['P']:.4f} | {o['sde']:.1f} | {o['why']} |" for o in others] + ['']
     rec = config.record()
-    L += ['## How this was made', '', f"DIPLO {__version__} (the Transit Trials toolkit), config `{config.label()}` "
+    L += ['### How this was made', '', f"DIPLO {__version__} (the Transit Trials toolkit), config `{config.label()}` "
           f"({'ships with DIPLO' if config.shipped else 'not a config that ships with DIPLO'}; steps: {', '.join(config.steps)}; "
           f"fingerprint {rec['sha256'][:12]}). TESS sectors used: "
           f"{', '.join(map(str, notes.get('sectors') or [])) or 'none'} (TESS-SPOC and SPOC light curves). Cutoffs: frozen files "
@@ -273,7 +358,7 @@ def _report(folder, tic, sig, others, notes, config):
     if notes.get('sectors_without'):
         L[-1:] = [f"TESS also observed this star in sectors {', '.join(map(str, notes['sectors_without']))}, which have no "
                   'SPOC or TESS-SPOC light curve; DIPLO does not read those sectors yet.', '']
-    L += ['## How to credit this', '', CITE, '']
+    L += ['### How to credit this', '', CITE, '']
     if not config.shipped:          # a hand-made config: say so near the top, where it can't be missed
         L[2:2] = [f"*Made with the config `{config.label()}` (fingerprint {rec['sha256'][:12]}), which does not ship with "
                   "DIPLO; DIPLO's own checks have not tested it.*", '']
@@ -440,6 +525,7 @@ def run(tic, period=None, out=None, config=None, log=print, argv=(), progress=No
         if i == 0:
             lead = sig
             sig['plots'] = _plots(folder, t, f, V)
+            sig['_chart_data'] = _chart_data(folder, t, f, V)
         else:
             others.append(dict(P=V['P'], sde=V.get('sde') or 0, why=f'{rules.tier_name(key)} on the quick tests: {why}' if rules
                                else 'quick tests: ' + neutral_summary(cheap)['line']))

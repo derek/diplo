@@ -16,6 +16,8 @@ run it on their own computer.
 
 **New to this, or using an AI assistant?** Install it (below), then type `diplo`: it says what it does and where to
 start. Ask your AI assistant to run `diplo guide` first; that guide tells it how to help you hunt.
+A prompt that works in any AI assistant that can run code: *Install DIPLO from PyPI (`pip install "diplo[leo]"`,
+Python 3.13+), run `diplo guide`, then let's investigate HD 172167* (any star name or TIC number).
 
 **0.x versions are an honest attempt at being accurate, not a reviewed scientific tool: don't cite them as one.**
 
