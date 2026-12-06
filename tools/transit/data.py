@@ -119,7 +119,7 @@ def star(tic, gaia=True):
     f = lambda k: float(r[k]) if r.get(k) is not None else np.nan
     out.update(rad=f('rad'), mass=f('mass'), teff=f('Teff'), logg=f('logg'), tmag=f('Tmag'), kmag=f('Kmag'),
                e_kmag=f('e_Kmag'), ra=f('ra'), dec=f('dec'), contratio=f('contratio'), d=f('d'),
-               ebv=f('ebv'), e_ebv=f('e_ebv'))
+               ebv=f('ebv'), e_ebv=f('e_ebv'), teff_src=r.get('TeffFlag'))
     if not gaia:
         out['gaia'] = None
         return out

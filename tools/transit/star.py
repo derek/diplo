@@ -55,25 +55,65 @@ def colour_ebv(st, teff, cc):
     return (c - c0) / r, float(np.hypot(slope, float(cc['intrinsic']))) / r
 
 
+def gaia_ebv(st, gc, frac):
+    """(E(B-V) from Gaia DR3's own GSP-Phot reddening E(BP-RP), its 1-sigma error), or None when Gaia lists none.
+    GSP-Phot fits the star's Gaia BP/RP spectrum and parallax by itself, so it does not use the TIC's dust or
+    temperature. Its published intervals are far too narrow, so the error has a floor (gc['floor']) and the same
+    fractional allowance as the TIC value."""
+    g = st.get('gaia') or {}
+    e = num(g.get('ebpminrp_gspphot'))
+    if not ok(e):
+        return None
+    r = float(gc['r_bprp'])
+    lo, hi = num(g.get('ebpminrp_gspphot_lower')), num(g.get('ebpminrp_gspphot_upper'))
+    half = 0.5 * (hi - lo) / r if ok(lo) and ok(hi) and hi > lo else 0.0
+    v = max(e, 0.0) / r
+    return v, float(np.sqrt(float(gc['floor']) ** 2 + (frac * v) ** 2 + half ** 2))
+
+
 def _dust_trusted(st, dust):
-    """deep_tests_v12 colour_check: (True/False/None, text). False when the TIC's E(B-V) and the star's own colour
-    disagree by more than max_sigma; None when the colour can't be read."""
+    """deep_tests_v12 colour_check: (True/False/None, text). False when the TIC's E(B-V) and a second estimate
+    disagree by more than max_sigma; None when no second estimate can be made.
+
+    The second estimate must not lean on the TIC's E(B-V) itself. When the TIC temperature came from a spectrum
+    (TIC column TeffFlag 'spect') it is the star's Gaia BP-RP colour read against that temperature. Otherwise the
+    TIC temperature was itself worked out from the colour after removing the TIC's E(B-V), so the colour would
+    hand the same E(B-V) back (Fable review 3 of diplo #131); then it is Gaia DR3's own GSP-Phot reddening
+    (gaia_check)."""
     cc = dust.get('colour_check')
     if not cc:
         return True, ''
     ebv, e_ebv = num(st.get('ebv')), num(st.get('e_ebv'))
-    ce = colour_ebv(st, st.get('teff'), cc)
-    if ce is None:
-        return None, 'no Gaia colour or temperature to check the dust against'
+    gc = cc.get('gaia_check')
+    if gc and str(st.get('teff_src') or '').strip().lower() != 'spect':
+        ce, what = gaia_ebv(st, gc, float(dust['sys_frac'])), 'Gaia DR3 GSP-Phot (TIC temperature not from a spectrum)'
+        if ce is None:
+            return None, 'TIC temperature not from a spectrum and no Gaia GSP-Phot reddening to check the dust against'
+    else:
+        ce, what = colour_ebv(st, st.get('teff'), cc), 'the Gaia colour'
+        if ce is None:
+            return None, 'no Gaia colour or temperature to check the dust against'
     e_tic = float(np.hypot(e_ebv if ok(e_ebv) and e_ebv >= 0 else ce[1], float(dust['sys_frac']) * ebv))
     z = abs(ebv - ce[0]) / float(np.hypot(e_tic, ce[1]))
-    txt = f'TIC E(B-V) {ebv:.2f} vs {ce[0]:.2f} +- {ce[1]:.2f} from the Gaia colour ({z:.1f} sigma)'
+    txt = f'TIC E(B-V) {ebv:.2f} vs {ce[0]:.2f} +- {ce[1]:.2f} from {what} ({z:.1f} sigma)'
     return bool(z <= float(cc['max_sigma'])), txt
 
 
+def _check_err(st, dust):
+    cc = dust.get('colour_check')
+    if not cc:
+        return 0.0
+    gc = cc.get('gaia_check')
+    if gc and str(st.get('teff_src') or '').strip().lower() != 'spect':
+        ce = gaia_ebv(st, gc, float(dust['sys_frac']))
+    else:
+        ce = colour_ebv(st, st.get('teff'), cc)
+    return ce[1] if ce else 0.0
+
+
 def _dust_draws(st, dist_pc, dust, rng, n):
-    """(E(B-V) draws, why): why is 'tic' (the TIC's value), 'near' (no usable value, close enough to ignore dust,
-    as before), 'far' (no value beyond needed_beyond_pc) or 'untrusted' (a value the colour check or a missing error
+    """(E(B-V) draws, why): why is 'tic' (the TIC's value), 'near' (no value, close enough to ignore dust, as
+    before), 'near_untrusted' (a value the check rules out, close enough to ignore dust), 'far' (no value beyond needed_beyond_pc) or 'untrusted' (a value the colour check or a missing error
     rules out, beyond needed_beyond_pc); for the last two the draws are zero and the caller decides."""
     ebv, e_ebv = num(st.get('ebv')), num(st.get('e_ebv'))
     far = dist_pc > float(dust['needed_beyond_pc'])     # within it, dust that can't be used is ignored, as before
@@ -81,10 +121,9 @@ def _dust_draws(st, dist_pc, dust, rng, n):
         return np.zeros(n), ('far' if far else 'near')
     trusted, _ = _dust_trusted(st, dust)
     if trusted is not True:
-        return np.zeros(n), ('untrusted' if far else 'near')   # TIC dust and the star's own colour disagree (or can't be compared)
+        return np.zeros(n), ('untrusted' if far else 'near_untrusted')   # TIC dust and the second estimate disagree (or can't be compared)
     if not (ok(e_ebv) and e_ebv >= 0):
-        ce = colour_ebv(st, st.get('teff'), dust['colour_check']) if dust.get('colour_check') else None
-        e_ebv = ce[1] if ce else 0.0             # v12: no TIC error -> the colour estimate's error, never zero
+        e_ebv = _check_err(st, dust)             # v12: no TIC error -> the second estimate's error, never zero
     sig = float(np.hypot(e_ebv, float(dust['sys_frac']) * ebv))
     return np.clip(rng.normal(ebv, sig, n), 0, None), 'tic'
 
@@ -144,8 +183,9 @@ def measure(st, n=20000, seed=1, dust=None):
         why = 'TIC E(B-V) not trusted' if dust_src == 'untrusted' else 'no TIC E(B-V)'
         out['method'] += f', {why}: dust in Ks not corrected (Ks feels about a ninth of the dust G does)'
         out['extinction_ignored'] = True
-    elif dust and dust_src == 'near':
-        out['method'] += ', no TIC E(B-V): dust ignored (within 150 pc)'
+    elif dust and dust_src in ('near', 'near_untrusted'):
+        why = 'TIC E(B-V) not trusted' if dust_src == 'near_untrusted' else 'no TIC E(B-V)'
+        out['method'] += f', {why}: dust ignored (within 150 pc)'
         out['extinction_ignored'] = False
     elif dust:
         out['method'] += f", dust-corrected (TIC E(B-V) {out['ebv']:.3f}, A_G {out['A_G']:.2f})"

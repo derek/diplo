@@ -40,14 +40,24 @@ sample C below shows what each part does on its own.
    2018) and in 2MASS Ks `A_Ks = 0.306 x E(B-V)` (Yuan, Liu & Xiang 2013), with E(B-V) the TIC's own `ebv`. Its
    error is the TIC's `e_ebv` plus 20% of E(B-V) for the dust map itself (`sys_frac`, a round number set before any
    result), drawn in its own random stream, so a star with no dust gets exactly the old answer.
-2. **`star_dust.colour_check`: use the catalogue's dust only when the star's colour agrees** (added after the second
-   Fable review). Dust also reddens a star, so its Gaia BP-RP colour, compared with the dust-free colour of a star at
-   its temperature (Pecaut & Mamajek 2013 table, version 2022.04.16), gives a second, independent estimate:
-   `E(B-V) = (BP-RP - dust-free BP-RP) / 1.339` (`R_BP - R_RP`, Casagrande & VandenBerg 2018). Its error comes from
-   150 K in temperature and 0.04 mag of star-to-star spread (round numbers). If the two disagree by more than 3
-   combined error bars, or the colour can't be read, the TIC's value is not used: beyond 150 pc a size from the G
-   band is then *not measured*; within 150 pc dust is ignored, as before. A TIC value listed without an error takes
-   the colour estimate's error, never zero. The case that prompted it: TOI-4507 at 178 pc, listed with E(B-V) 0.51,
+2. **`star_dust.colour_check`: use the catalogue's dust only when a second estimate agrees** (added after the second
+   Fable review; second estimate fixed after the third). If the two disagree by more than 3 combined error bars, or
+   no second estimate can be made, the TIC's value is not used: beyond 150 pc a size from the G band is then *not
+   measured*; within 150 pc dust is ignored, as before (the method line says the TIC value was not trusted). A TIC
+   value listed without an error takes the second estimate's error, never zero. The second estimate depends on where
+   the TIC temperature came from (TIC column `TeffFlag`):
+   - **Temperature from a spectrum** (`spect`): the star's Gaia BP-RP colour against the dust-free colour of a star
+     at that temperature (Pecaut & Mamajek 2013 table, version 2022.04.16): `E(B-V) = (BP-RP - dust-free BP-RP) /
+     1.339` (`R_BP - R_RP`, Casagrande & VandenBerg 2018), error from 150 K and 0.04 mag of star-to-star spread.
+   - **Temperature from the colour** (anything else, mostly `dered`): the TIC made that temperature from the same
+     colour after removing its own E(B-V), so the colour would hand the TIC's value straight back and could never
+     disagree (the third Fable review's blocking point). These stars are checked against Gaia DR3's own reddening
+     from GSP-Phot (`ebpminrp_gspphot / 1.339`), which fits the Gaia BP/RP spectrum and parallax without the TIC.
+     Its published intervals are far too narrow, so its error is a floor of 0.04 (about 0.1 mag in A_G; Andrae et
+     al. 2023 report it reads too much dust in nearly dust-free stars) plus the same 20%. No GSP-Phot value: not
+     trusted.
+
+   The case that prompted the check: TOI-4507 at 178 pc (temperature from a spectrum), listed with E(B-V) 0.51,
    whose colour says 0.01 +- 0.05; the correction had made this correctly sized star twice too big.
 3. **`density_match.star_log`: the star's density error as a ratio** (added after the first Fable review). The dust
    estimate can make a far star's density uncertain by tens of percent; with a plain +- error, three error bars then
@@ -130,6 +140,43 @@ the run was stopped (four false positives, listed with no result). Every change:
   planet with few transits; this change does not touch why).
 
 Other tests (pixels, odd/even, LEO-Vetter) still judge every false positive; this table is the density test alone.
+
+## After the third Fable review: the colour check was not independent
+
+The third review (commit 82148d7) found that for most stars the colour check compared the TIC's dust with itself:
+the TIC works out a temperature from the Gaia colour after removing its own E(B-V), so reading the dust back off
+that colour at that temperature returns the same value. Splitting samples A and B by the TIC's `TeffFlag` confirms
+it (`scripts/star_dust_review3_split.py`): for the 137 stars whose temperature came from the colour (`dered`) the
+check's disagreement had an rms of 0.25 error bars and 82% agreed within 0.4; for the 99 with a spectroscopic
+temperature, 0.79 and 44%. So those 137 stars were checked against nothing. Fix: they are now checked against Gaia
+DR3 GSP-Phot (rule 2 above); spectroscopic-temperature stars keep the colour check. Disclosure: the 0.04 floor is a
+round number, but it was chosen after looking at how GSP-Phot and the TIC agree on samples A and B (median gap
+-0.01, robust spread 0.03 at E(B-V) under 0.1 and 0.08-0.12 at 0.2 or more), so the figures below are not blind.
+
+Everything below re-measured from the same cached TIC and Gaia rows (`scripts/star_dust_review3_recheck.py`,
+`docs/star_dust/review3_sizes.csv`; sample C: `scripts/star_dust_review3_refresh_c.py` adds the two new columns to
+each saved star record, then `scripts/star_dust_sample_c_judge.py`, `docs/star_dust/sample_c_density_review3.csv`):
+
+| | v10 | v12, colour check only | v12 now |
+| --- | --- | --- | --- |
+| A: 192 hosts beyond 150 pc, size within 10% of published | 110 | 124 | 120 |
+| A: size not measured | 0 | 0 | 5 |
+| B: 45 hosts with E(B-V) 0.2 or more, size within 10% | 5 | 25 | 20 |
+| B: size not measured | 0 | 1 | 7 |
+| C: 28 dusty confirmed planets, density test passes | 20 | 28 | 24 (69-94%), 4 not measured, 0 fail |
+| C: 20 measured dusty false positives, density test fails | 6 | 4 | 3 (5-36%), 9 not measured |
+| Wrong dust caught: TIC E(B-V) raised by 0.3 on the 137 colour-temperature stars | - | almost none (the check can't disagree) | 97 refused, 8 no GSP-Phot (not measured), 32 let through |
+
+What it costs: every new loss is a size or density test that is now *not measured*, never a wrong answer. 11 of
+the 237 hosts lose their size: 8 because Gaia publishes no GSP-Phot reddening for them, 3 (WISPIT 1, TOI-892,
+HATS-55) because GSP-Phot says about 0.02 where the TIC says 0.2-0.34, and there the TIC value gave the published
+size, so GSP-Phot is the one that is wrong. In sample C the same thing happens to 2 planets and 3 false positives;
+one false-positive catch (TOI-1023.01) becomes not measured. Still clearly better than v10 on sizes, and no
+planet fails.
+
+Not done yet, queued: a fresh sample drawn with a new seed and judged once (the samples above have now shaped every
+part of the rule); the four false positives whose sample C fits were stopped; the four scorecard lines that went
+up, star by star; a 3D dust map comparison.
 
 ## What this says, plainly
 

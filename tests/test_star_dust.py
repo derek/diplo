@@ -21,8 +21,9 @@ V12 = yaml.safe_load(open(os.path.join(CAL_DIR, 'deep_tests_v12.yaml')))
 DUST = V12['star_dust']
 
 
-def far_star(ebv=0.5, e_ebv=0.03, dist_pc=600.0, teff=6000.0, mass=1.1, radius=1.3):
-    """A made-up F/G star whose true radius is `radius`, seen through `ebv` of dust (TIC-style dict)."""
+def far_star(ebv=0.5, e_ebv=0.03, dist_pc=600.0, teff=6000.0, mass=1.1, radius=1.3, teff_src='spect', gsp=None):
+    """A made-up F/G star whose true radius is `radius`, seen through `ebv` of dust (TIC-style dict). teff_src is the
+    TIC's TeffFlag; gsp is Gaia's GSP-Phot E(B-V) (default: the true dust)."""
     plx = 1000.0 / dist_pc - 0.02                  # star.measure adds the +0.02 mas zero-point back
     # absolute G of the true star: bolometric magnitude minus the bolometric correction
     L = radius ** 2 * (teff / 5772.0) ** 4
@@ -30,8 +31,11 @@ def far_star(ebv=0.5, e_ebv=0.03, dist_pc=600.0, teff=6000.0, mass=1.1, radius=1
     G = G_abs + 5 * np.log10(dist_pc / 10) + DUST['r_g'] * (ebv if ebv == ebv else 0.0)
     tab = np.array(DUST['colour_check']['bprp0'], float)          # the star's colour, reddened by the same dust
     bprp = float(np.interp(teff, tab[:, 0], tab[:, 1])) + DUST['colour_check']['r_bprp'] * (ebv if ebv == ebv else 0.0)
-    return dict(gaia=dict(parallax=plx, parallax_error=0.02, phot_g_mean_mag=G, bp_rp=bprp), kmag=np.nan, e_kmag=np.nan,
-                teff=teff, mass=mass, ebv=ebv, e_ebv=e_ebv)
+    g = (ebv if ebv == ebv else 0.0) if gsp is None else gsp
+    r = DUST['colour_check']['r_bprp']
+    return dict(gaia=dict(parallax=plx, parallax_error=0.02, phot_g_mean_mag=G, bp_rp=bprp, ebpminrp_gspphot=r * g,
+                          ebpminrp_gspphot_lower=r * g - 0.002, ebpminrp_gspphot_upper=r * g + 0.002),
+                kmag=np.nan, e_kmag=np.nan, teff=teff, mass=mass, ebv=ebv, e_ebv=e_ebv, teff_src=teff_src)
 
 
 def test_v12_only_adds_the_dust_block_and_the_ratio_error():
@@ -107,7 +111,7 @@ def test_red_dwarf_ks_correction_is_small():
     tab = np.array(DUST['colour_check']['bprp0'], float)
     st = dict(gaia=dict(parallax=1000 / 50 - 0.02, parallax_error=0.02, phot_g_mean_mag=12.0,
                         bp_rp=float(np.interp(4000.0, tab[:, 0], tab[:, 1])) + 1.339 * 0.02), kmag=10.0,
-              e_kmag=0.02, teff=4000.0, mass=0.6, ebv=0.02, e_ebv=0.01)
+              e_kmag=0.02, teff=4000.0, mass=0.6, ebv=0.02, e_ebv=0.01, teff_src='spect')
     old, new = star.measure(st), star.measure(st, dust=DUST)
     assert 'Mann2015' in new['method']
     assert 0 < new['R'] / old['R'] - 1 < 0.01                      # A_Ks = 0.006 mag: well under 1%
@@ -189,3 +193,35 @@ def test_without_the_ratio_error_the_low_density_case_was_red_before():
     st = far_star(ebv=0.5); sm = star.measure(st, dust=DUST)
     assert star.density_check(density_of_fit(0.1 * sm['rho']), sm, plain).outcome == PASS
     assert star.density_check(density_of_fit(0.1 * sm['rho']), sm, V12).outcome == FAIL
+
+
+def test_colour_based_temperature_is_checked_against_gaia_not_its_own_colour():
+    # Fable review 3 of diplo #131: when the TIC made its temperature from the colour after removing its own E(B-V),
+    # the colour hands that E(B-V) back. Made up: true dust 0.05, TIC says 0.35; the TIC temperature (here 6000 K) is
+    # what the colour gives after removing 0.35, so the colour check agrees with the wrong value. GSP-Phot says 0.05.
+    st = far_star(ebv=0.35, dist_pc=400.0, teff_src='dered', gsp=0.05)
+    cc_only = copy.deepcopy(DUST); cc_only['colour_check'].pop('gaia_check')
+    assert star._dust_trusted(st, cc_only)[0] is True          # red before: the colour alone cannot see it
+    ok_, txt = star._dust_trusted(st, DUST)
+    assert ok_ is False and 'GSP-Phot' in txt
+    assert star.measure(st, dust=DUST) is None                  # beyond 150 pc: no G-band size rather than a wrong one
+
+
+def test_colour_based_temperature_with_honest_dust_is_trusted():
+    st = far_star(ebv=0.3, dist_pc=400.0, teff_src='dered')
+    assert star._dust_trusted(st, DUST)[0] is True
+    assert star.measure(st, dust=DUST)['R'] == pytest.approx(1.3, rel=0.03)
+
+
+def test_colour_based_temperature_without_gaia_dust_is_not_measured():
+    st = far_star(ebv=0.3, dist_pc=400.0, teff_src='dered'); st['gaia'].pop('ebpminrp_gspphot')
+    assert star._dust_trusted(st, DUST)[0] is None
+    assert star.measure(st, dust=DUST) is None
+    st['teff_src'] = None                                        # an old saved record without the column: same, safe
+    assert star.measure(st, dust=DUST) is None
+
+
+def test_near_star_with_refused_dust_says_the_value_was_not_trusted():
+    near = far_star(ebv=0.0, dist_pc=120.0, radius=1.04); near['ebv'], near['e_ebv'] = 0.5, 0.01
+    m = star.measure(near, dust=DUST)['method']
+    assert 'TIC E(B-V) not trusted: dust ignored (within 150 pc)' in m
