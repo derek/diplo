@@ -4,6 +4,7 @@ Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO 
 
 | Version | Planets found | Planets within | False positives caught | Upside-down false alarms | Fakes found | Fakes within | Median s/star | Total s | Not measured | Measured |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 0.9.0 | 8/14 | 2/14 | 3/8 | 0 | 23/32 | 10/32 | 107.0 | 13133 | 0 | 2026-12-06 |
 | 0.8.1 | 8/14 | 2/14 | 3/8 | 0 | 23/32 | 10/32 | 109.2 | 12618 | 0 | 2026-12-06 |
 | 0.8.0 | 8/14 | 2/14 | 3/8 | 0 | 23/32 | 10/32 | 109.5 | 12738 | 0 | 2026-12-06 |
 
@@ -11,18 +12,18 @@ Written by `scripts/trackway.py strata`; do not edit by hand. One row per DIPLO 
 
 ```mermaid
 xychart-beta
-  x-axis ["0.8.0", "0.8.1"]
+  x-axis ["0.8.0", "0.8.1", "0.9.0"]
   y-axis "passing every test"
-  bar [12, 12]
+  bar [12, 12, 12]
 ```
 
 ## Speed: median seconds per star, without archive lookups (less is better)
 
 ```mermaid
 xychart-beta
-  x-axis ["0.8.0", "0.8.1"]
+  x-axis ["0.8.0", "0.8.1", "0.9.0"]
   y-axis "seconds"
-  bar [109.5, 109.2]
+  bar [109.5, 109.2, 107.0]
 ```
 
 ## Older benchmark: Trackway 5
