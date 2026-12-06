@@ -63,6 +63,7 @@ def _patch_triceratops():
             cls.evaluate_pv = evaluate_pv
     import astroquery.gaia as aqg
     if getattr(aqg.Gaia, '_heidelberg_shim', False):
+        _patch_tesscut()
         return
 
     class _Job:
@@ -82,6 +83,59 @@ def _patch_triceratops():
             return _Job(Table.read(io.BytesIO(b if isinstance(b, bytes) else b.encode()), format='csv'))
         launch_job_async = launch_job
     aqg.Gaia = _Shim()
+    _patch_tesscut()                       # after the Gaia shim: importing the tool binds whichever Gaia is there
+
+
+class _DirectTesscut:
+    """Stands in for lightkurve's search result: download_all() fetches the cutout straight from MAST's TESScut service."""
+
+    def __init__(self, target, sector):
+        self.target, self.sector = target, sector
+
+    def __len__(self):
+        return 1
+
+    def download_all(self, cutout_size=None, **kw):
+        import types
+        from astroquery.mast import Tesscut
+        size = list(cutout_size) if cutout_size is not None else 15
+        hdus = Tesscut.get_cutouts(coordinates=self.target, size=size, sector=int(self.sector))
+        if not hdus:
+            raise RuntimeError(f'TESScut has no cutout for sector {self.sector}')
+        return [types.SimpleNamespace(hdu=hdus[0])]
+
+
+class _LightkurveTesscutFallback:
+    """TRICERATOPS gets each sector's TESS image with lightkurve.search_tesscut, which first asks MAST's general
+    search service. When that search fails, the tool silently drops the sector, and DIPLO then got an IndexError
+    (6 Dec 2026: TOI-270 sector 30, every time, on GitHub and in the cloud, while sectors 5 and 32 worked). The same
+    cutout then comes straight from MAST's TESScut service (astroquery Tesscut.get_cutouts): the same images through
+    another door, said in the log. Everything else is the real lightkurve module."""
+    _tesscut_fallback = True
+
+    def __init__(self, lk):
+        self._lk = lk
+
+    def __getattr__(self, name):
+        return getattr(self._lk, name)
+
+    def search_tesscut(self, target=None, sector=None, **kw):
+        try:
+            found = self._lk.search_tesscut(target=target, sector=sector, **kw)
+            if len(found):
+                return found
+            why = 'found nothing'
+        except Exception as ex:
+            why = f'did not answer ({type(ex).__name__})'
+        print(f'TESS image search for sector {sector} {why}; cutout taken from MAST TESScut directly')
+        return _DirectTesscut(target, sector)
+
+
+def _patch_tesscut():
+    """Give TRICERATOPS the TESScut fallback above (its own module reference only; DIPLO's lightkurve is untouched)."""
+    import triceratops.triceratops as tr
+    if not getattr(tr.lightkurve, '_tesscut_fallback', False):
+        tr.lightkurve = _LightkurveTesscutFallback(tr.lightkurve)
 
 
 # What TRICERATOPS 1.1 prints when it could not get its star lists and quietly dropped scenarios.
@@ -208,6 +262,11 @@ def triceratops(tic, sectors, phase, flux, flux_err, P, depth, apertures=None, r
         with contextlib.redirect_stdout(log):
             note('finding nearby stars in Gaia', step='triceratops')
             T, rec['setup'] = triceratops_target(tr, int(tic), sectors, search_radius=10)
+            got = getattr(T, 'pix_coords', None)
+            if got is not None and len(got) < len(sectors):     # a sector's TESS image could not be had at all
+                return Check('fpp.triceratops', UNMEASURED, None, lab,
+                             f'not measured: TRICERATOPS got TESS images for only {len(got)} of the '
+                             f'{len(sectors)} sectors {list(map(int, sectors))}', extra=dict(inputs=rec))
             if apertures is None:
                 apertures = []
                 for i in range(len(sectors)):
