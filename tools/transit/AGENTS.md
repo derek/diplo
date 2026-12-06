@@ -17,10 +17,12 @@ follow-up and a refereed paper can confirm a planet.
 2. Ask what they would like to do, and offer a recommendation. `diplo suggest` lists ready-made starting stars.
    A good default is the warm-up: TOI-270 (`diplo TIC259377017`), a red dwarf with known planets. In a few
    minutes they see what a real planet's signal looks like and how the tests work. Then offer:
-   - a project candidate (Ember in `diplo suggest`), to see what a candidate looks like;
+   - another confirmed planet (L 98-59 or pi Mensae in `diplo suggest`);
    - an impostor (Decoy), to see a dip that fails the tests;
    - a star they are curious about (they give a name; you find its TIC number, e.g. on ExoFOP or SIMBAD);
    - a real hunt: a star with no known planet. Most stars show nothing, and that is a normal, useful result.
+   `diplo suggest` also lists Ember, a Transit Trials candidate that nobody has confirmed. Offer it only as an
+   example of what an unconfirmed candidate looks like, and say plainly that it is not a planet.
 3. Don't make them choose between technical options. Ask about what they want to see, not about configs.
 
 ## Installing (once)

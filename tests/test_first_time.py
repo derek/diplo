@@ -39,7 +39,10 @@ def test_suggest_lists_starting_stars_with_known_answers(capsys):
     out = capsys.readouterr().out
     for _, tic, name, *_ in welcome.STARTERS:
         assert f'diplo TIC{tic}' in out and name in out
-    assert 'planet' not in ' '.join(s[3] for s in welcome.STARTERS if s[0] == 'A project candidate').replace('if it is a planet', '')
+    groups = [s[0] for s in welcome.STARTERS]
+    assert groups[:3] == ['Confirmed planets'] * 3          # confirmed planets first; our own candidate is not a starter
+    ember = next(s for s in welcome.STARTERS if s[2] == 'Ember')
+    assert 'unconfirmed' in ember[0] and 'not a planet' in ember[3] and groups.index(ember[0]) == len(groups) - 1
 
 
 def test_command_line_skips_triceratops_but_python_callers_keep_full():
