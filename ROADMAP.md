@@ -18,6 +18,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.11 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec; was 0.8; diplo #66 on hold; moves up again if it recovers real planets) |
 | 0.12 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9, then 0.11) |
 | 0.13 | NASA 2-minute and QLP light curves | Planned (was 0.12) |
+| Next after 0.13 | Light curves DIPLO builds itself from the TESS images, for stars with no NASA light curve or on request (`--from-pixels`) | Planned (6 Dec; was 0.35; Derek said go 6 Dec); takes the next free number |
 | 0.14 | Kepler and K2 | Planned (was 0.13) |
 | 0.15 | Transit timing that moves (dip-by-dip times) | Planned (new, 5 Dec; was 0.14) |
 | 0.16 | Exomoons on Kepler | Planned (new, 5 Dec; was 0.15; Derek: right after Kepler) |
@@ -35,7 +36,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.28 | Varying nearby stars count against a wobble candidate | Conditional on a hunch (new, 5 Dec) |
 | 0.29 to 0.32 | Gaia black holes, one fix each: circular orbits, eclipse gate, two-halves check, dust-corrected mass floor | Planned (new, 5 Dec); after 0.11 |
 | 0.33, 0.34 | Wobble: control by brightness; lit red dwarf check | Conditional on hunches (new, 5 Dec) |
-| 0.35 | Light curves from the images for stars with none | Planned (new, 5 Dec) |
+| 0.35 | Moved up: now "Next after 0.13" (6 Dec) | Moved |
 | 0.36, 0.37 | Gaia edge-on eclipse search and Gaia brightness snapshots come into DIPLO | Planned (new, 5 Dec) |
 | 0.38 to 0.43 | Several stars at once: joint triple fit, fourth body, star families, unstable planets, non-eclipsing pairs, tilts | Planned (new, 5 Dec) |
 | Speed patches (new, 4 Dec) | Speed on the scorecard, mirror-test reuse, faster TRICERATOPS (step A) with shared saved archive answers, cheap-tests-first as an opt-in config | Planned in [four batches](#speed-work-new-4-dec-2026); none may move a result |
@@ -278,6 +279,50 @@ and is not affected.
 Read NASA's 2-minute light curves and the QLP light curves, not only the TESS-SPOC full-frame ones. Six Transit
 Trials cases currently come out "not measured: no data" because of this. It will change more results than any
 other item here, so it goes in a release of its own. (Was 0.7 until 2 Dec 2026, 0.8, 0.9, then 0.10 on 3 Dec, 0.12 and then 0.13 on 5 Dec 2026.)
+
+### Next after 0.13: light curves DIPLO builds from the TESS images (new place 6 Dec 2026; was 0.35)
+
+Many stars have no NASA light curve: too faint for the full-frame pipelines (fainter than about Tmag 13.5), too
+bright (saturated, like Vega), or never picked. Today DIPLO stops on them with "not measured: no data", and helpers
+build their own curve by hand, each a little differently. Derek's go, 6 Dec 2026, 8:39 AM PT (project thread "Make
+DIPLO results appeal to everyone"). This release builds the curve inside DIPLO, the same way every time.
+
+- **What it does.** When no NASA light curve exists (after 0.13: no 2-minute, TESS-SPOC or QLP curve), or when asked
+  with `--from-pixels`, DIPLO downloads the TESS image cut-outs (TESScut, the same 15 x 15 pixel files the pixel
+  tests already use), measures the star in a small box centred on the star's catalogue position (worked out from
+  the image's sky coordinates, never on the brightest pixel), takes off the sky background, and removes the share
+  of light that belongs to catalogued neighbours (from Gaia, as NASA's pipeline does). The normal search, the
+  upside-down run and every test then run on that curve with the cutoffs unchanged. The pixel tests get the very
+  same cut-outs. Every report, results.json and case.yaml says "light curve built by DIPLO from TESS images".
+- **Evidence.** TTS-0176 (57 of 160 stars had no NASA curve), TTS-0179 (11 of 30 never observed, 19 searched on
+  hand-built curves), B24h (13 still not measured); the hunts TTS-0198 to TTS-0208 built their own curves by hand.
+  About a third of the leftover stars were never in a sector at all (hunch H-0179), so *never observed* is reported
+  as its own outcome, apart from *not measured*.
+- **Where the method comes from.** Transit Trials `tools/hunt_kit.py` (merged in TT PR 526), used by the hourly
+  hunts TTS-0198 to TTS-0208. Its fix carries over: the old hand-made box sat on the brightest pixel and read a
+  neighbour's dip about 14 times too shallow (TIC 332506555).
+- **Switched on only by a new frozen file and config version.** `pixel_lightcurve_v1.yaml` holds the box size,
+  background rule, quality mask, the smallest usable sector and the label; older configs give exactly the older
+  results (they still say "not measured: no data"). Real and upside-down data come from the same homemade curve
+  and get the same cleaning.
+- **Second-class source** (proposed, "when in doubt, downgrade"): a signal seen only in a DIPLO-built curve cannot
+  reach Strong candidate until a NASA curve or an independent photometry shows it too. Too-bright stars whose
+  light spills out of the box (saturated) are reported as *not measured: saturated* in this release; a bright-star
+  box is a follow-up.
+- **Checked on settled stars, never our candidates.** A fresh draw of NASA-confirmed planets and TFOPWG false
+  positives that have a NASA full-frame curve, none from the sealed blind sets A, B or C: (1) the homemade curve
+  against NASA's on the same sectors: period found, depth and search score agree within a stated range;
+  (2) planted fake planets found on homemade curves against NASA curves of the same stars; (3) false alarms on the
+  same homemade curves turned upside down, against NASA curves; (4) false positives kept, homemade against NASA.
+  Every fraction with its 95% range. The deep scorecard should not move (its stars all have NASA curves); it runs
+  anyway.
+- **Success.** Fewer stars "not measured: no data"; agreement with NASA's curves within the stated range; fake
+  planets found at a rate whose 95% range overlaps NASA's; no more upside-down survivors than on NASA curves.
+- **Motivated by** Oasis (TIC 331695337, a 1.79-day signal found on hand-built TESScut curves on 6 Dec 2026). It is
+  not evidence for the change; its old and new results go side by side in Transit Trials docs/MOTIVATED_BY.md.
+- **Needs** 0.13 for the fallback order (NASA curves first, QLP included); the forced `--from-pixels` path does not.
+  **Size** L (about a week). **Unlocks** 0.36 (the Gaia edge-on search) and every hunt on faint stars.
+  Follow-ups: a bright-star box; cut-outs from the AWS copy of the full-frame images when MAST's TESScut is down.
 
 ### 0.14: Kepler and K2
 
@@ -590,17 +635,10 @@ which one the star's light allows.
 
 ### Track D: stars with no light curve, and moving hunts in
 
-### 0.35: light curves from the images for stars with no ready-made one (new, 5 Dec 2026)
+### 0.35: moved up (6 Dec 2026)
 
-Many stars have no 2-minute (SPOC) or QLP curve. DIPLO builds a curve from the TESS image cutouts (TESScut)
-for them, flags it as a second-class source, and every gate treats real and upside-down data the same.
-
-- **Evidence.** TTS-0176 (57 of 160 stars had none), TTS-0179 (11 of 30 never observed, 19 searched this way),
-  B24h (13 still unmeasured). Hunch H-0179 says about a third of the leftover stars were never in a sector
-  at all, so the release also reports *never observed* as its own outcome.
-- **Success.** On stars that have both a SPOC and a TESScut curve the TESScut curve's numbers match the SPOC
-  numbers within a stated range; fewer stars are *not measured*; no new upside-down survivor.
-- **Needs** 0.13 (the light-curve readers). **Size** M to L.
+Light curves from the TESS images are now "Next after 0.13" in the first queue, with Derek's go of 6 Dec 2026.
+Its evidence moved with it.
 
 ### 0.36: the Gaia edge-on eclipse search comes into DIPLO (new, 5 Dec 2026)
 
@@ -705,7 +743,7 @@ First count how many pairs have both a DR4 tilt and a TOI; compare only if the t
 | Ahead of the first queue's slow ones | 0.24, 0.25 | Small, need nothing, make every later given-period hunt more honest |
 | With the first queue's 0.12 | 0.29 to 0.32 | Each waits for 0.12 and test bench G; four releases from one finished report |
 | Any day | 0.41 | Needs nothing from other releases |
-| After 0.13 | 0.35, 0.36 | Need the light-curve readers; 0.36 is a no-change move first |
+| After 0.13 | 0.36 (light curves from images moved to "Next after 0.13") | Needs the light-curve readers and the images step; a no-change move first |
 | After 0.15 | 0.38 to 0.40, 0.42 | Need per-dip timing |
 | After 0.23 | 0.28, 0.33, 0.34, 0.43 | Need the wobble search in DIPLO |
 | Only if their hunch holds | 0.26, 0.27, 0.33, 0.34 | Marked **Conditional** |
