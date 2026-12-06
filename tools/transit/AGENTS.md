@@ -59,22 +59,26 @@ diplo TIC259377017
 
 ## Showing the result: pictures first, details last
 
-Show the result so that anyone can enjoy it and an astronomer can still dig in. If your app can show a page,
-chart or image (for example a Claude artifact), build one page in this order; otherwise follow the same order in
-the chat.
+Show the result so that anyone can enjoy it and an astronomer can still dig in. If your app can show a page
+(for example a Claude artifact), build one page in this order; otherwise follow the same order in the chat.
 
-1. **One sentence with the result**, in everyday words (the report's first line and "What this means").
-2. **Pictures and interactive charts.** Show `lightcurve.png`, `fold.png` and `odd_even.png` from the output
-   folder. If you can make interactive charts, draw them from `lightcurve.csv` (the whole light curve in
-   30-minute bins) and `dip.csv` (every point near a dip, folded on the period): let the person zoom into the
-   light curve and click from one dip to the next. Say what to look for under each picture, as REPORT.md does.
-3. **The signal in plain words**: how often, how deep, how long, and how big it would be next to Earth, Neptune
-   or Jupiter (REPORT.md "The signal in plain words"). Then which impostor checks it passed and which it did not,
-   one short line each, without test ids.
-4. **What happens next**: what a person should still check, and the next command if there is one.
-5. **For astronomers**, lower down and folded away if the page can fold: the numbers table, every test with its
-   value, cutoff and id, other signals, how it was made (DIPLO version, config, sectors, catalogues) and how to
-   credit it. Keep every number exactly as in `results.json`.
+1. **Headline and status.** One sentence with the result in everyday words ("TIC 331695337 dims by 0.16% every
+   1.79 days"), a visible label saying what it is ("unconfirmed signal, not a planet") and three or four rounded
+   facts (a dip every 1.8 days, 0.16% dimmer, lasts 3 hours, 60 dips seen). Keep exact decimals for the bottom.
+2. **Pictures and animations.** An artist's impression is welcome if it is labelled as imagined. Then the dip
+   itself: an animation of the object crossing its star with the real folded light curve drawing in underneath
+   is the best single picture. Draw it from `dip.csv`; `lightcurve.csv` holds the whole light curve in
+   30-minute bins for a zoomable chart. `lightcurve.png` and `fold.png` work where animation does not.
+3. **Next to things people know.** Its size beside Earth, Neptune and Jupiter; its orbit beside Mercury's; where
+   the star is in the night sky (a zoom from a familiar constellation) and how far away it is.
+4. **Is it real?** In plain words: which impostor checks it passed, which could not be measured and why, whether
+   anyone has reported it, and the reasons for caution. Put the caution here, not only at the bottom.
+5. **What happens next**, as short steps. Never suggest submitting it anywhere (see "What not to do").
+6. **For astronomers**, lower down and folded away if the page can fold: the search score against the
+   upside-down cutoff, odd/even and sector-by-sector plots (`odd_even.png`), the star's catalogue table, every
+   test with its value, cutoff and id, any pixel checks, the ephemeris, how it was made (DIPLO version, config,
+   cutoff files, sectors, catalogues), the prompt that reproduces it, and how to credit it. Keep every number
+   exactly as in `results.json`.
 
 Then invite questions. A newcomer may ask "is it a planet?" or "why did this test fail?"; answer simply. An
 astronomer may ask for the SDE against the upside-down cutoff, the odd/even difference in sigma, the secondary
