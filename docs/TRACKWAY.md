@@ -108,6 +108,10 @@ Science (each against the previous release):
 | planted fakes found with every quick test within its cutoff (of 8) | higher |
 
 The table also lists the stars whose results changed at all. A patch release (0.2.1) must not change any.
+Since 0.8.1 each changed star carries a plain reason: *a look-up came back empty in one run (archive outage)* (Trackway
+fetches from the archives, so a TESS image or Gaia look-up that failed once leaves a test without a value), *different
+processors* (each result now records its processor model: on 0.7.2, two upside-down stars' signal lists followed the
+GitHub machine's processor, not the DIPLO version) or *numbers moved*. Only the last points at DIPLO itself.
 
 Speed: the median seconds per star (without archive lookups), and the total seconds for each step across all stars,
 adjusted to the reference machine with the machine-speed index (since Trackway 3, below). The raw seconds and each
