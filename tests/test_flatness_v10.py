@@ -4,7 +4,7 @@ exactly their old answers."""
 import copy, glob, math, os
 import pytest
 import gates
-from transit import config
+from transit import config, paths
 
 V9, V10 = gates.load('periodic_gates', 9), gates.load('periodic_gates', 10)
 # a long dip on a subgiant with slow noise: flat for its noise (red 1.3), leftovers 7% of the dip (design-half numbers)
@@ -58,7 +58,12 @@ def test_only_the_flatness_size_bar_changed():
 
 
 def test_giant_list_unchanged_and_old_configs_keep_their_files():
-    cal = os.path.dirname(gates.__file__).replace('tools', 'calibration')
-    assert not glob.glob(os.path.join(cal, 'giant_gates_v3.yaml'))           # 0.8 leaves giant-sized dips alone
+    newest = max(int(f.rsplit('_v', 1)[1][:-5]) for f in glob.glob(os.path.join(paths.CAL_DIR, 'giant_gates_v*.yaml')))
+    assert newest == 2                                                       # 0.8 leaves giant-sized dips alone
+    g = next(x for x in gates.load('giant_gates', newest)['gates'] if x['id'] == 'G1_oot')
+    assert g['rel_cut'] == 0.03
     assert config.load('quick@5').cutoff_files['periodic'] == 'periodic_gates_v9.yaml'
     assert config.load('quick@6').cutoff_files['periodic'] == 'periodic_gates_v10.yaml'
+    # the same long dip judged by each config's own periodic file: the old config keeps its old answer
+    assert oot(LONG, gates.load('periodic_gates', config.load('quick@5').periodic_cutoffs[1])) == 'fail'
+    assert oot(LONG, gates.load('periodic_gates', config.load('quick@6').periodic_cutoffs[1])) == 'pass'

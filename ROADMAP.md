@@ -11,7 +11,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
 | 0.6 | The "mirror test" for pulsating stars | Released (0.6.0 on 4 Dec) |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Release candidate 0.7.0-rc1 (4 Dec); deep scorecard 28 of 28 the same |
-| 0.8 | The flatness check stops rejecting real long transits | Built 6 Dec (periodic_gates_v10, quick@6 / full@6): smaller than planned, see 0.8 |
+| 0.8 | The flatness check stops rejecting real long transits | Built 6 Dec as a looser size bar (periodic_gates_v10): more planted fakes kept, no real-planet gain shown yet; see 0.8 |
 | 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8, then 0.9, then 0.10) |
 | 0.10 | The hold-out test says "not measured" instead of failing real planets | Planned (new, 5 Dec; was 0.17, moved up because it loses real planets) |
 | 0.11 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec; was 0.8; diplo #66 on hold; moves up again if it recovers real planets) |

@@ -1,4 +1,4 @@
-# DIPLO 0.8: the flatness check stops rejecting real long transits (design, 5 Dec 2026)
+# DIPLO 0.8: a looser size bar in the flatness check (design, 5 Dec 2026)
 
 **Status:** built (periodic_gates_v10, configs quick@6 / full@6; the giant gate list is unchanged). The design and selection rule below
 were written before any upside-down (null) result was looked at; results and the choice are at the end.
@@ -53,7 +53,7 @@ Real and upside-down data go through the same code, cleaning and gates.
 search score 8 on each star and takes about 30 seconds a star on 4 cores. The false-alarm line uses the stars finished
 by 23:30 UTC, whatever they show (each worker goes through its stars in TIC order, so both halves get the same share).
 
-## Result (5 Dec 2026, 23:30 UTC)
+## Result (5 Dec 2026)
 
 All 524 stars finished inside the time box (0 errors; 300 fakes, each once; 524 stars upside down, each once; 3,448
 upside-down peaks; no fake used a default star size). Raw rows: project folder `diplo-0.8/flatness-replay/`
@@ -73,8 +73,8 @@ score and the catalogue gates; "upside-down" = upside-down signals that pass eve
 | R1 (no bar) | 76 | 120 (82) |
 
 By the rule fixed beforehand, only R2(0.10) adds no upside-down signal, so it is chosen: **periodic_gates_v10 =
-v9 with rel_cut 0.10**. Dropping the bar altogether keeps 8 more fakes but triples the upside-down signals: the bar
-is doing real work against slow-noise false alarms, it was just set too tight.
+v9 with rel_cut 0.10**. Dropping the bar altogether keeps 8 more fakes but triples the upside-down signals: on these fakes the bar does
+real work against slow-noise false alarms, and 3% was tighter than it needed to be. Real planets have not shown a gain.
 
 **Sealed half, graded once after the choice** (154 planted, 272 stars, 1,745 peaks):
 
@@ -130,3 +130,18 @@ keep v2's 3% bar in 0.8. The deep scorecard re-runs on this version.
 0.8 and was not built; the "which stars flipped" report (test bench C) also does not exist yet. Note on independence:
 the same thread designed and graded; the sealed counts and the design counts come from the same files, split by TIC
 parity in `scripts/flatness_select.py`.
+
+## Order of work and what is still on trust (6 Dec 2026, after the second Fable review)
+
+File times on the run machine (UTC, 5 Dec): fakes finished 20:29; the last upside-down rows 23:21:24; the counting
+script was written and first run on the design half at 23:22:49 (its table and the mechanical choice above came out
+of that one command); the sealed half was first counted in the next command, a minute or two later. The design and
+sealed rows sit in the same files and were made and counted by the same thread, so "sealed" rests on that order, not
+on a separate keeper. A grade by another thread on stars outside the 524, with its pass mark written first, would
+remove that doubt.
+
+`scripts/flatness_select.py` now checks that there are 300 fakes and 524 stars, each once, with no error rows, and that
+its copy of the rule agrees with the stored v9 outcome and with `gates.evaluate` under v10 on every row (3,696 rows).
+It prints the upside-down signals above the search cutoff (sealed: 2 -> 3) and fakes rescued and lost (21 / 0).
+Not done: the extra false alarms (the 3 sealed upside-down signals above the cutoff, the scorecard's newly passing
+small false positive) have not been run through the deep tests (test bench B).
