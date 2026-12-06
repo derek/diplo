@@ -13,6 +13,7 @@ Ported from run 1-3's vet.py, plus the fields periodic_gates_v2/v3 use:
     gates.evaluate(V, star, tce_periods, known_periods, gates.load('periodic_gates', 3))
 """
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from astropy.timeseries import BoxLeastSquares, LombScargle
@@ -20,28 +21,64 @@ from astropy.timeseries import BoxLeastSquares, LombScargle
 from . import periodic, data as _data
 
 
+def refine_threads():
+    """How many BLS look-ups refine() runs side by side: DIPLO_REFINE_THREADS if set, else NUMBA_NUM_THREADS when
+    the caller limited it (a scorecard or TRICERATOPS worker that already runs one star per core), else every core
+    this job may use."""
+    for k in ('DIPLO_REFINE_THREADS', 'NUMBA_NUM_THREADS'):
+        v = os.environ.get(k)
+        if v:
+            return max(1, int(v))
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except AttributeError:
+        return max(1, os.cpu_count() or 1)
+
+
+_POOL = {}             # {(pid, threads): ThreadPoolExecutor}; a forked child makes its own
+
+
+def _pool(n):
+    key = (os.getpid(), n)
+    if key not in _POOL:
+        _POOL[key] = ThreadPoolExecutor(max_workers=n, thread_name_prefix='diplo-refine')
+    return _POOL[key]
+
+
 def refine(t, f, sd, P0, dur0, dP=None, pmax=None):
     """Best period, epoch, duration near P0 (search over +-max(6 phase-drift steps, 3 search-grid steps)),
     then every alias P0 x n/m (n, m <= 10): an alias with a clearly higher SNR (> 1.15x) wins. Searches
-    often lock on to 2-5x the true period (TOI 6245.01 at 3x), and with few transits to n/m aliases."""
+    often lock on to 2-5x the true period (TOI 6245.01 at 3x), and with few transits to n/m aliases.
+
+    Speed (DIPLO 0.8.1): the ~60 alias look-ups are independent, and astropy's BLS lets go of Python's lock
+    while it works, so they run side by side on refine_threads() cores. They are then compared in the same
+    order as before, so the answer is exactly the same; only the wall time changes (this step was ~85-90%
+    of vetting time)."""
     B = t.max() - t.min()
+    t = np.ascontiguousarray(t, dtype=float)
+    f = np.ascontiguousarray(f, dtype=float)
+    dy = np.full(len(t), sd)
 
     def one(Pc, span):
         step = 0.2 * dur0 * Pc / B
         P = np.arange(Pc - span, Pc + span + step, step)
         durs = np.unique(np.clip(np.array([0.5, 0.7, 1.0, 1.4, 2.0]) * dur0, 0.01, 0.9 * Pc / 4))
-        r = BoxLeastSquares(t, f, dy=np.full(len(t), sd)).power(P, durs, objective='snr', oversample=20)
+        r = BoxLeastSquares(t, f, dy=dy).power(P, durs, objective='snr', oversample=20)
         j = int(np.argmax(r.power))
         return float(r.period[j]), float(r.transit_time[j]), float(r.duration[j]), float(r.depth[j]), float(r.depth_snr[j])
     span = max(dur0 * P0 / B * 6, 3 * (dP or 0), P0 * 2e-5)
     best = one(P0, span)
     base = best[0]
     pmax = periodic.max_period(np.sort(t), periodic.PMAX if pmax is None else pmax)
+    todo = []
     for r in sorted({a / b for a in range(1, 11) for b in range(1, 11)} - {1.0}):
         Pr = base * r
         if Pr < 0.5 or Pr > pmax:     # same range as the search
             continue
-        alt = one(Pr, max(dur0 * Pr / B * 6, Pr * 2e-5))
+        todo.append((Pr, max(dur0 * Pr / B * 6, Pr * 2e-5)))
+    n = min(refine_threads(), len(todo))
+    alts = list(_pool(n).map(lambda a: one(*a), todo)) if n > 1 else [one(*a) for a in todo]
+    for alt in alts:                  # same order and rule as the one-at-a-time loop
         if alt[4] > 1.15 * best[4] and alt[3] > 0:
             best = alt
     return best
