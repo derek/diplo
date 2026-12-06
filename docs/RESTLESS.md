@@ -101,4 +101,31 @@ through its stars in TIC order so every variant gets the same stars.
 
 ## Results
 
-(not yet measured)
+### Design half (6 Dec 2026, 05:59 UTC; GitHub Actions run 47608338550 on branch claude/project-thread-c2bira)
+
+All rows finished well inside the time box: 177 bench fakes on 59 stars and 24 control fakes on 12 red dwarfs, none
+skipped, none not measured; 71 stars upside down under every variant, none not measured. Raw rows: project folder
+`diplo-0.9/restless/out/` (SHA-256 of the sorted per-file hashes `ca1fb9fb...`); counts re-made by
+`scripts/restless_select.py out design`. "Found" = above the search cutoff (no upside-down signal passed every other gate
+above the frozen floor, so the cutoff is the floor, 12.0 / 14.86, for every variant). "Kept" = found and passing every
+gate except the search score and catalogue gates. Wilson 95% ranges in brackets.
+
+| Variant | Bench found (of 177) | Bench kept | Control found (of 24) | Control kept | Upside-down signals (of peaks) | Bench kept: new / lost vs today |
+| --- | --- | --- | --- | --- | --- | --- |
+| v10 (today) | 98 (48-62%) | 63 (29-43%) | 21 (69-96%) | 16 | 3 of 253 (0.4-3.4%) | |
+| B1(0.8) | 104 (51-66%) | 66 (31-45%) | 21 | 16 | 4 of 257 (0.6-3.9%) | 3 / 0 |
+| **B1(0.9)** | **108 (54-68%)** | **71 (33-47%)** | 21 | 16 | 4 of 264 (0.6-3.8%) | **8 / 0** |
+| A1 | 101 (50-64%) | 64 (29-43%) | 21 | 16 | 4 of 270 (0.6-3.7%) | 2 / 1 |
+
+No upside-down signal of any variant passed every other gate above the frozen floor. The notch cleaning was used on 3
+of the matched bench fakes today, 21 with B1(0.8) and 39 with B1(0.9); never on a control star.
+
+**Choice, by the rule above:** step 1 drops nothing (every variant's upside-down range overlaps today's, control
+found 21 = 21); step 2: B1(0.9) keeps the most bench fakes, 8 more than today (at least 5 needed), none lost.
+**0.9 = B1(0.9): the cleaning is chosen at the dip's own time scale, ratio 0.9.** A1 (score against noise at each box's
+length) gained 1 net and waits.
+
+What it does not fix: the bench is still well below the quiet control (found 54-68% against 69-96%: the ranges almost
+touch but do not overlap on the design half). Among found bench fakes that fail a cheap test, the first failure is
+mostly `G1_seasons` (20 under every variant: one observing season shows the dip too weakly) and `G1_single` (7-10);
+those are later work, not this release. Search time per fake is unchanged (median 5 s on these machines).
