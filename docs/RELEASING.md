@@ -137,7 +137,7 @@ and a release built on an unreleased one waits for it (for example 0.7 waits for
 
 ## What stays with Derek
 
-- 1.0 and every later version. 1.0 waits for professional review ([STANDALONE.md](STANDALONE.md#before-10)).
+- 1.0 and every later version. 1.0 waits for professional review ([BEFORE_1_0.md](BEFORE_1_0.md#before-10)).
 - Zenodo.
 - Any trade-off: a change where a number gets worse. It waits with a red "deep scorecard" status, and Derek decides.
 - The test on his own Mac ([RELEASE_TEST.md](RELEASE_TEST.md)), now only before 1.0. The CI installs on Linux,
