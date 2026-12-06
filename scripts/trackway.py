@@ -253,6 +253,9 @@ def run_one(job, workdir):
     total = time.time() - clock
     row = dict(id=_job_id(job), kind=kind, tic=tic, version=transit.__version__, seconds=dict(watch.seconds),
                seconds_total=round(total, 2), seconds_startup=round(startup, 2))
+    blas = _blas()
+    if blas:
+        row['blas'] = blas
     if vetting[0] and 'search_null' in row['seconds']:
         row['seconds']['vetting'] = round(vetting[0], 2)
         row['seconds']['search_null'] = round(max(0.0, row['seconds']['search_null'] - vetting[0]), 2)
@@ -280,6 +283,17 @@ def run_one(job, workdir):
         row['found'] = bool(hits)
         row['within'] = any(_all_within(s) for s in hits)
     return row
+
+
+def _blas():
+    """Which maths library kernel numpy used (OpenBLAS picks one per processor; report only, 6 Dec 2026): a star whose
+    numbers differ in the last digits between machines can then be linked to the kernel. None without threadpoolctl."""
+    try:
+        from threadpoolctl import threadpool_info
+        return [{k: i.get(k) for k in ('internal_api', 'architecture', 'version', 'num_threads')}
+                for i in threadpool_info() if i.get('user_api') == 'blas'] or None
+    except Exception:
+        return None
 
 
 # ---------------------------------------------------------------------------------------------- machine speed
