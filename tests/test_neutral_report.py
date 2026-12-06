@@ -55,7 +55,7 @@ def test_neutral_report_has_no_tier_and_says_how_to_get_one(tmp_path):
     text = _report(tmp_path, config.load('quick'))
     assert not any(w in text for w in TIER_WORDS), [w for w in TIER_WORDS if w in text]
     assert 'rules:' in text and 'gauntlet.yaml' in text
-    assert 'config `quick@5`' in text and 'ships with DIPLO' in text
+    assert 'config `quick@6`' in text and 'ships with DIPLO' in text
     assert 'outside the cutoff' in text and 'within the cutoff' in text
 
 
