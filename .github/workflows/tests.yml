@@ -53,6 +53,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
+      # The two Mac installs run on a branch push only when something that decides how DIPLO installs or starts
+      # changed (Derek's 29 Nov install bugs were both dependency/build problems). Release pull requests, main, tags
+      # and the nightly run always run all three computers, so a Mac-only break is still caught before any release.
+      linux_only: ${{ steps.scope.outputs.linux_only }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,12 +67,21 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           echo docs_only=false >> "$GITHUB_OUTPUT"
+          echo linux_only=false >> "$GITHUB_OUTPUT"
           [ "$EVENT" = push ] || exit 0
-          case "$REF" in refs/heads/main|refs/tags/*) exit 0;; esac
+          case "$REF" in refs/heads/main|refs/tags/*|refs/heads/release-please--*) exit 0;; esac
           git fetch -q origin main || { echo "::warning::could not read main; running every check"; exit 0; }
           files=$(git diff --name-only origin/main...HEAD) || exit 0
           [ -n "$files" ] || exit 0
           echo "$files"
+          # install and start-up files: pyproject.toml (dependencies, pins, entry points), diplo-setup, diplo check,
+          # the command line and folder handling, and this workflow itself
+          if echo "$files" | grep -qE '^(pyproject\.toml|tools/transit/(fix_pytransit|selftest|cli|paths|__init__)\.py|\.github/workflows/tests\.yml)$'; then
+            echo "install files changed: Linux and both Macs"
+          else
+            echo "::notice::no install file changed: Linux only (the Macs run on the release pull request and nightly)"
+            echo linux_only=true >> "$GITHUB_OUTPUT"
+          fi
           if echo "$files" | grep -qvE '^(docs/.*\.md|(ROADMAP|README|AGENTS|CLAUDE|DRIFT|SECURITY|CITATION)\.md)$'; then exit 0; fi
           echo "::notice::only documentation changed: the install checks are skipped"
           echo docs_only=true >> "$GITHUB_OUTPUT"
@@ -82,32 +95,32 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest' || needs.changes.outputs.linux_only != 'true')
       - uses: actions/setup-python@v5
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest' || needs.changes.outputs.linux_only != 'true')
         with:
           python-version: "3.13"
       - name: Install from a built wheel, as pip users get it
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest' || needs.changes.outputs.linux_only != 'true')
         run: |
           python -m pip install --upgrade pip build
           python -m build --wheel
           python -m pip install "$(ls dist/*.whl)[leo]" pytest   # as users are told to install it; a run with deep tests needs LEO-Vetter (0.2)
       - name: diplo-setup (TRICERATOPS must import)
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest' || needs.changes.outputs.linux_only != 'true')
         run: |
           diplo-setup | tee setup.log
           grep -q "TRICERATOPS imports: yes" setup.log
       - name: Quick tests (against the installed package)
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest' || needs.changes.outputs.linux_only != 'true')
         run: |
           mkdir -p /tmp/t && cp -r tests scripts benchmarks /tmp/t/ && cd /tmp/t   # scripts + benchmarks for the Trackway tests
           python -m pytest -q tests
       - name: The command starts
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest' || needs.changes.outputs.linux_only != 'true')
         run: diplo --help
       - name: diplo check --local (imports, setup, folders), for the default config and for quick
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest' || needs.changes.outputs.linux_only != 'true')
         # Only this computer: an outside archive that is down must not stop a release candidate (Derek,
         # 1 Dec 2026, after Gaia Heidelberg and the NASA Exoplanet Archive timed out). The archives are checked in
         # the "archives" job below, which reports but does not block.
