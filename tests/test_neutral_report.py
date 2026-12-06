@@ -25,7 +25,8 @@ TIER_WORDS = ('Strong candidate', 'Vetted', 'Weak candidate', 'Unconfirmed signa
 
 def test_neutral_is_the_default_and_a_config_adds_rules(tmp_path):
     a = cli.parse_args(['TIC1'])
-    assert a.cfg.name == 'full' and a.cfg.rules is None
+    assert a.cfg.name == 'quick' and a.cfg.rules is None      # the command line skips TRICERATOPS by default (5 Dec 2026)
+    assert cli.parse_args(['TIC1', '--config', 'full']).cfg.rules is None
     assert cli.parse_args(['TIC1', '--config', 'quick']).cfg.rules is None
     assert tiered_config(tmp_path).rules.name == 'gauntlet'
     with pytest.raises(SystemExit):

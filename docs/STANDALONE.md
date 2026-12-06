@@ -4,6 +4,10 @@
 transit-vetting toolkit of [Transit Trials](https://derek.io/transit-trials/) (`tools/transit`,
 [TOOLKIT.md](https://github.com/derek/transit-trials/blob/main/docs/TOOLKIT.md)) packaged so that anyone can
 install it and run it on their own computer. Its home is [github.com/derek/diplo](https://github.com/derek/diplo).
+
+**New to planet hunting, or using an AI assistant?** After installing, type `diplo`: it says what it does and where
+to start, and `diplo suggest` lists starting stars with known answers. AI assistants: run `diplo guide` first (the
+guide is also `transit/AGENTS.md` inside the package).
 **0.1.0rc2 is a release candidate (29 Nov 2026): a test release for install and packaging problems, not for real science yet.**
 
 | Step | What | State |

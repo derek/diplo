@@ -14,6 +14,9 @@ analyzing whether a dip in a star's brightness looks like a planet passing in fr
 It is the vetting toolkit of [Transit Trials](https://derek.io/transit-trials/), packaged so that anyone can
 run it on their own computer. 
 
+**New to this, or using an AI assistant?** Install it (below), then type `diplo`: it says what it does and where to
+start. Ask your AI assistant to run `diplo guide` first; that guide tells it how to help you hunt.
+
 **0.x versions are an honest attempt at being accurate, not a reviewed scientific tool: don't cite them as one.**
 
 ## Install
@@ -51,9 +54,9 @@ A Sun-like star with no known planet: nothing passes
 diplo TIC229738635
 ```
 
-Skip TRICERATOPS, the slowest test: minutes instead of up to an hour
+Add TRICERATOPS, the slowest test (up to an hour; the command line skips it unless asked)
 ```
-diplo TIC259377017 --config quick
+diplo TIC259377017 --config full
 ```
 
 A config file of your own ([docs/CONFIG.md](docs/CONFIG.md)): here the Transit Trials rules add a tier (Vetted)

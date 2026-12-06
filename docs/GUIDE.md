@@ -9,8 +9,8 @@ same answers, your install works and you know how to read a report. You don't ne
 diplo check
 ```
 
-Every line should be green. `diplo check` checks for the default config (`full`); `diplo check --config quick`
-checks for the quick one; `diplo check --local` checks only this computer, not the outside archives. The deep tests need LEO-Vetter (`pip install --pre "diplo[leo]"`): without it, a run
+Every line should be green. `diplo check` checks for the default config (`quick`); `diplo check --config full`
+checks for the one with TRICERATOPS; `diplo check --local` checks only this computer, not the outside archives. The deep tests need LEO-Vetter (`pip install --pre "diplo[leo]"`): without it, a run
 that includes them stops before downloading anything and says what to install. Every run does this fast local
 check first (about a second). A yellow VizieR or HEASARC line only means a catalogue was down. If anything is red, see
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
@@ -59,7 +59,7 @@ Open the folder `diplo-TIC259377017/` and read `REPORT.md`:
   recorded but don't count for or against the signal.
 - **"What a person should still check"** is the work DIPLO can't do for you.
 
-Without `--config quick` (the default is `full`), the report also gives TRICERATOPS's false-positive score as a mean and range over 20
+With `--config full` (the command line runs `quick` unless told otherwise), the report also gives TRICERATOPS's false-positive score as a mean and range over 20
 runs. The score assumes the dip is real and the star is a typical one.
 
 To test a signal you already know about, give its period in days:

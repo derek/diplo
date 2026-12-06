@@ -39,6 +39,31 @@ STEPS = {
     'triceratops': ('TRICERATOPS', 'TRICERATOPS false-positive score', 3000),   # 20 runs of ~2.5 min (deep_tests n_runs)
     'report': ('report', 'writing the report', 5),
 }
+# step name -> one plain sentence on what the step just did and why (printed after its result line unless --brief):
+# the narration for people new to planet hunting, and for an AI helper to pass along while a hunt runs.
+EXPLAIN = {
+    'download': "Fetched the star's brightness, measured by TESS every few minutes for weeks at a time, and its size "
+                'and temperature from star catalogues.',
+    'search': 'Folded the brightness record at thousands of possible orbit lengths, looking for a dip that comes back '
+              'at the same interval, as a planet passing in front of its star would.',
+    'search_null': 'Ran the same search on the brightness record turned upside down. Real dips cannot appear there, so '
+                   'whatever it finds shows how strong a "signal" plain noise can make on this star: a real one must beat it.',
+    'quick': 'Quick tests: do odd and even dips match (a pair of stars often gives two different eclipses)? Is there '
+             'a second, fainter dip halfway round? Is the dip a sensible length for this star? Is it already known?',
+    'star_fit_shape': "Fitted a planet's dip shape: a planet gives a rounded dip whose length matches the star's size; "
+                      'two stars grazing each other give a V shape.',
+    'pixels': "Looked at TESS's images, pixel by pixel, to see whether the dimming sits on this star or on a "
+              'neighbour that shares its pixels.',
+    'aperture': "Measured the star's brightness again with our own method, to check the dip is not made by how "
+                'NASA added up the pixels.',
+    'leo': 'Asked LEO-Vetter, an independent vetting tool written by other astronomers, for a second opinion.',
+    'holdout': 'Hid part of the data, found the dip in the rest, and checked it turns up where predicted in the hidden part.',
+    'gaia_flags': "Checked the Gaia space telescope's measurements of the star: is it really two stars, or near a "
+                  'known eclipsing pair?',
+    'kepler': 'Checked whether the older Kepler or K2 telescopes also watched this star.',
+    'ffi_tce': "Checked NASA's own detection reports for this star.",
+    'triceratops': 'TRICERATOPS worked out how likely it is that something other than a planet makes this dip.',
+}
 SEARCH = ['download', 'search', 'search_null', 'quick']
 DEEP = ['star_fit_shape', 'pixels', 'aperture', 'leo', 'holdout', 'gaia_flags', 'kepler', 'ffi_tce']
 
@@ -121,7 +146,7 @@ def step_outcome(checks):
 class Progress:
     """plan(steps) sets the steps still to come; done(name, ...) finishes a step and prints its result."""
 
-    def __init__(self, stream=None, enabled=True, width=20, steps=None, colour=None, rules=False):
+    def __init__(self, stream=None, enabled=True, width=20, steps=None, colour=None, rules=False, explain=False):
         self.stream = stream or sys.stderr
         self.enabled = enabled
         self.tty = enabled and hasattr(self.stream, 'isatty') and self.stream.isatty()
@@ -135,6 +160,8 @@ class Progress:
         self.step_done = 0.0     # part of the current step finished, when the step reports it (note(done=...))
         self.seen = []           # every check shown so far, for the "so far" line
         self.rules = rules       # None: neutral, the running line counts results instead of naming a tier
+        self.explain = explain   # print each step's plain sentence (EXPLAIN) after its result line
+        self.explained = set()
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread = None
@@ -247,12 +274,20 @@ class Progress:
         elif checks:
             for i, (oc, words) in enumerate(summarize(checks, self.rules)):
                 self.result(label if i == 0 else '', oc, words, secs if i == 0 else None)
+        if text is not None or checks:
+            self.explain_step(name)
         if so_far if so_far is not None else any(c.outcome in (FAIL, UNMEASURED) for c in checks
                                                   if c.test != 'search.sde'):
             oc, words = self.so_far()
             if self.enabled:
                 self._write_line(self._paint('  ' + words, COLOUR[oc]))
         self._draw()
+
+    def explain_step(self, name):
+        """Print the step's plain sentence (EXPLAIN) once, when explanations are on."""
+        if self.enabled and self.explain and name in EXPLAIN and name not in self.explained:
+            self.explained.add(name)
+            self._write_line(self._paint('    ' + EXPLAIN[name], '2'))
 
     def line(self):
         frac = self.fraction()
