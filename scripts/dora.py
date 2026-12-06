@@ -1,7 +1,7 @@
 """DORA delivery numbers for DIPLO, drawn on the Strata page (docs/DORA.md).
 
 DORA ("DevOps Research and Assessment") is the standard way to ask how well a team ships software with four numbers.
-For DIPLO a "deployment" is an official release reaching PyPI. Everything comes from data this repository already
+For DIPLO a "deployment" is an official release reaching PyPI: every x.y.z, minor or patch alike. Everything comes from data this repository already
 has: git history and tags, GitHub pull requests and workflow runs, and the upload times PyPI records.
 
     python3 scripts/dora.py collect --out dora/events.json [--keep old/events.json]   # needs `gh` and network
@@ -165,24 +165,18 @@ def compute(ev, now=None):
         r['attempts'] += 1
         r['blocked'] += a['blocked']
     nb, na = sum(a['blocked'] for a in attempts), len(attempts)
-    # official versions that needed a later patch (same major.minor, higher patch number, rc or official)
-    patched, patches = [], []
-    for v in official:
-        p = version_parts(v)
-        later = [w for w in versions if version_parts(w)[:2] == p[:2] and version_parts(w)[2] > p[2]]
-        if later:
-            first = min(later, key=lambda w: pypi[w])
-            patched.append(v)
-            patches.append(dict(label=f'{v} -> {first}', hours=round(hours(pypi[v], pypi[first]), 1), kind='patched after release'))
+    # A patch release (x.y.1) is a release like any other (Derek, 5 Dec 2026: "from its DORA perspective, there
+    # shouldn't be much of a difference between minor and patch"). Patches here are planned releases (speed, setup),
+    # not hotfixes, so a later patch does not mark the release before it as failed.
     failure = dict(attempts=na, blocked=nb, rate=round(nb / na, 3) if na else None, range=wilson(nb, na),
-                   per_release=list(lines.values()), official=len(official), patched=len(patched), patched_versions=patched)
+                   per_release=list(lines.values()), official=len(official))
     if not na:
         left_out.append('change failure rate: no release pull requests with run records')
     left_out.append('change failure rate counts the "tests" and "trackway" workflows on release pull requests; '
                     'the deep scorecard and "fable review" are commit statuses that GitHub keeps only for the latest commit, '
                     'so a block by them alone is not counted')
 
-    # 4. time to restore: first blocking failure -> that release on PyPI; or a broken official release -> its patch
+    # 4. time to restore: first blocking failure -> that release on PyPI
     incidents = []
     for a in attempts:
         if a['blocked']:
@@ -191,7 +185,6 @@ def compute(ev, now=None):
                                       kind='blocked before release'))
             else:
                 left_out.append(f"time to restore: {a['label']} was blocked but is not on PyPI, so its restore time is not measured")
-    incidents += patches
     restore = dict(incidents=incidents, median_h=round(median([i['hours'] for i in incidents]), 1) if incidents else None)
 
     left_out.append('"how long a found signal waits for a release" is left out: no record says which signals were '
