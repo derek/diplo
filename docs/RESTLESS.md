@@ -135,3 +135,26 @@ those are later work, not this release. Search time per fake is unchanged (media
 Started once, 6 Dec 2026 about 06:20 UTC (GitHub Actions, `scripts/restless_run.txt` = `sealed v10 B1_0.9`): today's
 code and the chosen variant only, the same script, seed and gates. Its numbers are not looked at until the pass mark
 is fixed (Derek, decision asked 6 Dec 2026 about 06:10 UTC).
+
+**Sealed-half result (graded once, 6 Dec 2026 07:15 UTC; run 47616406533; raw rows `diplo-0.9/restless/out-sealed/`,
+hash `080c3a3f...`; `REPLAY_VARIANTS='v10 B1_0.9' scripts/restless_select.py out-sealed sealed`): B1(0.9) FAILS.**
+
+| | Bench found (of 192) | Bench kept | Control found (of 56) | Control kept | Upside-down signals (of peaks) | Search cutoff (all-data) |
+| --- | --- | --- | --- | --- | --- | --- |
+| v10 (today) | 84 (37-51%) | 58 (24-37%) | 45 (68-89%) | 36 | 6 of 380 (0.7-3.4%), none above the floor | 14.86 |
+| B1(0.9) | 25 (9-19%) | 13 (4-11%) | 21 (26-51%) | 21 | 11 of 402 (1.5-4.8%), 1 above the floor | 66.7 |
+
+Bench kept: 3 newly kept, 48 no longer kept. One upside-down signal under B1(0.9) passed every other gate with an
+all-data score of 66.7, which raises that half's search cutoff and takes most fakes below it; even without that one
+star, upside-down signals nearly double (6 -> 11). The notch cleaning was chosen on 5 control fakes' stars (0 today).
+
+## Outcome (6 Dec 2026)
+
+B1(0.9) failed both once-only grades: the sealed half above, and Transit Trials fresh blind set A (restless-star planets
+kept 12 -> 9 of 25; `searches/TTS-0195/runs/0.9.0/GRADE.md`). The blind set showed why: the choice is measured with the
+star's real dips still in the light curve, so on a star with deep dips the running median "looks" noisier and the
+notch cleaning is chosen, which then partly fits the dips away (one planet's signal-to-noise 328 -> 5.8). The design
+half's fakes (7-30 times the noise) were never deep enough to show it, and its upside-down run, by chance, held no star
+like the sealed half's. **0.9 does not ship as built**; `periodic_gates_v11` is not registered. Derek decides the next
+step. Lessons for any retry: plant fakes across the whole depth range, including deep dips; choose the cleaning with
+the star's strongest signal set aside; and size the design half's upside-down run so one bad star is likely to show.
