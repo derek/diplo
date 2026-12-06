@@ -24,9 +24,13 @@ def test_shipped_configs_quick_and_full():
     q, f = config.load('quick'), config.load('full')
     assert q.steps == ('search', 'quick_tests', 'deep_tests') and not q.triceratops
     assert f.steps == ('search', 'quick_tests', 'deep_tests', 'triceratops') and f.triceratops
-    assert f.parent.label() == 'quick@6'                          # full extends quick at an exact version
-    assert q.cutoff_files == f.cutoff_files == {'periodic': 'periodic_gates_v10.yaml', 'deep': 'deep_tests_v10.yaml'}
+    assert f.parent.label() == 'quick@7'                          # full extends quick at an exact version
+    assert q.cutoff_files == f.cutoff_files == {'periodic': 'periodic_gates_v10.yaml', 'deep': 'deep_tests_v12.yaml'}
     assert (q.cutoff_files['deep'], q.periodic_cutoffs) == (cli.DEEP, cli.PERIODIC_GATES)
+    # the 0.8 configs stay shipped, unchanged (deep_tests_v10: the star's size ignores dust)
+    q6, f6 = config.load('quick@6'), config.load('full@6')
+    assert f6.parent.label() == 'quick@6'
+    assert q6.cutoff_files == f6.cutoff_files == {'periodic': 'periodic_gates_v10.yaml', 'deep': 'deep_tests_v10.yaml'}
     # the 0.7 configs stay shipped, unchanged (periodic_gates_v9: the 3% flatness size bar)
     q5, f5 = config.load('quick@5'), config.load('full@5')
     assert f5.parent.label() == 'quick@5'
@@ -53,8 +57,8 @@ def test_shipped_configs_quick_and_full():
 
 def test_the_record_says_which_config_made_a_result():
     r = config.load('full').record()
-    assert (r['name'], r['version'], r['extends'], r['shipped']) == ('full', 6, 'quick@6', True)
-    assert len(r['sha256']) == 64 and r['files'] == ['shipped: full_v6.yaml', 'shipped: quick_v6.yaml']
+    assert (r['name'], r['version'], r['extends'], r['shipped']) == ('full', 7, 'quick@7', True)
+    assert len(r['sha256']) == 64 and r['files'] == ['shipped: full_v7.yaml', 'shipped: quick_v7.yaml']
 
 
 def test_your_own_config_with_rules(tmp_path):
@@ -77,7 +81,7 @@ def test_your_own_config_with_rules(tmp_path):
     (BASE + 'extends: quick@1\nthreshold: 3\n', 'unknown key'),
     ('format: 2\nname: mine\nversion: 1\nextends: quick@1\n', 'format 2'),
     (BASE + 'extends: quick\n', 'exact version'),
-    (BASE + 'extends: quick@7\n', 'no version 7'),
+    (BASE + 'extends: quick@8\n', 'no version 8'),
     (BASE + 'extends: quick@1\nsteps: [search, quick_tests, triceratops]\n', 'needs deep_tests'),
     (BASE + 'extends: quick@1\nsteps: [search, deep_tests]\n', 'needs the steps'),
     (BASE + 'extends: quick@1\nsteps: [search, quick_tests, telepathy]\n', 'unknown step'),

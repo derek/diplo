@@ -1,0 +1,121 @@
+"""deep_tests_v12 (docs/STAR_DUST.md): the star's size is corrected for interstellar dust with the TIC's E(B-V).
+
+v10 and older configs give exactly their old answers; a far, dust-dimmed star that v10 measured too small (and whose
+real planet then failed the density test) is measured at its true size under v11; a far star with no E(B-V) is not
+measured rather than measured too small; and the density test still fails a real mismatch (go-red). Offline: the
+stars are made up, not taken from any search.
+"""
+import copy
+import os
+
+import numpy as np
+import pytest
+import yaml
+
+from transit import star, config
+from transit.outcome import PASS, FAIL, UNMEASURED
+from transit.paths import CAL_DIR
+
+V10 = yaml.safe_load(open(os.path.join(CAL_DIR, 'deep_tests_v10.yaml')))
+V12 = yaml.safe_load(open(os.path.join(CAL_DIR, 'deep_tests_v12.yaml')))
+DUST = V12['star_dust']
+
+
+def far_star(ebv=0.5, e_ebv=0.03, dist_pc=600.0, teff=6000.0, mass=1.1, radius=1.3):
+    """A made-up F/G star whose true radius is `radius`, seen through `ebv` of dust (TIC-style dict)."""
+    plx = 1000.0 / dist_pc - 0.02                  # star.measure adds the +0.02 mas zero-point back
+    # absolute G of the true star: bolometric magnitude minus the bolometric correction
+    L = radius ** 2 * (teff / 5772.0) ** 4
+    G_abs = 4.74 - 2.5 * np.log10(L) - float(star._bc_g(np.array(teff)))
+    G = G_abs + 5 * np.log10(dist_pc / 10) + DUST['r_g'] * (ebv if ebv == ebv else 0.0)
+    return dict(gaia=dict(parallax=plx, parallax_error=0.02, phot_g_mean_mag=G), kmag=np.nan, e_kmag=np.nan,
+                teff=teff, mass=mass, ebv=ebv, e_ebv=e_ebv)
+
+
+def test_v11_only_adds_the_dust_block():
+    a, b = copy.deepcopy(V10), copy.deepcopy(V12)
+    for c in (a, b):
+        for k in ('version', 'status', 'motivated_by', 'note_on_numbering', 'changes_from_v9', 'changes_from_v10'):
+            c.pop(k, None)
+    assert b.pop('star_dust') == dict(r_g=2.740, r_ks=0.306, sys_frac=0.2, needed_beyond_pc=150)
+    assert a == b                                                  # every other cutoff unchanged
+
+
+def test_shipped_configs_old_ignores_dust_new_corrects():
+    assert config.load('quick@6').cutoff_files['deep'] == 'deep_tests_v10.yaml' and 'star_dust' not in V10
+    assert config.load('quick@7').cutoff_files['deep'] == 'deep_tests_v12.yaml'
+
+
+def test_without_dust_block_the_answer_is_exactly_the_old_one():
+    st = far_star()
+    old = star.measure(st)                                         # v10 call
+    assert star.measure(st, dust=None) == old
+    assert star.measure(st, dust=V10.get('star_dust')) == old
+    assert old['extinction_ignored'] is True
+
+
+def test_dust_dimmed_star_gets_its_true_size_back():
+    st = far_star(ebv=0.5, radius=1.3)
+    old, new = star.measure(st), star.measure(st, dust=DUST)
+    assert old['R'] == pytest.approx(1.3 / 10 ** (0.2 * DUST['r_g'] * 0.5), rel=0.03)   # ~0.70: far too small
+    assert new['R'] == pytest.approx(1.3, rel=0.03)
+    assert new['R_e'] > old['R_e']                                 # the dust map's own error is carried
+    assert new['rho'] < old['rho'] / 4                             # the density moves the most (R cubed)
+    assert new['extinction_ignored'] is False and 'dust-corrected' in new['method']
+
+
+def test_no_dust_means_no_change():
+    st = far_star(ebv=0.0, e_ebv=0.0)
+    assert star.measure(st, dust=DUST)['R'] == pytest.approx(star.measure(st)['R'], rel=1e-9)
+
+
+@pytest.mark.parametrize('ebv', [np.nan, None, -0.1])
+def test_far_star_without_reddening_is_not_measured(ebv):
+    st = far_star(ebv=0.0); st['ebv'] = ebv
+    assert star.measure(st, dust=DUST) is None                    # not measured, never "measured too small"
+
+
+def test_near_star_without_reddening_keeps_the_old_size():
+    st = far_star(ebv=0.0, dist_pc=100.0); st['ebv'] = np.nan
+    assert star.measure(st, dust=DUST)['R'] == pytest.approx(star.measure(st)['R'], rel=1e-9)
+
+
+def test_far_red_dwarf_without_reddening_keeps_its_ks_size():
+    st = dict(gaia=dict(parallax=1000 / 300 - 0.02, parallax_error=0.02, phot_g_mean_mag=16.0), kmag=12.5,
+              e_kmag=0.02, teff=3800.0, mass=0.5, ebv=np.nan, e_ebv=np.nan)
+    new = star.measure(st, dust=DUST)
+    assert 'Mann2015' in new['method'] and 'no TIC E(B-V)' in new['method'] and new['extinction_ignored']
+    assert new['R'] == pytest.approx(star.measure(st)['R'], rel=1e-9)
+
+
+def test_red_dwarf_ks_correction_is_small():
+    st = dict(gaia=dict(parallax=1000 / 50 - 0.02, parallax_error=0.02, phot_g_mean_mag=12.0), kmag=10.0,
+              e_kmag=0.02, teff=3400.0, mass=0.3, ebv=0.02, e_ebv=0.01)
+    old, new = star.measure(st), star.measure(st, dust=DUST)
+    assert 'Mann2015' in new['method']
+    assert 0 < new['R'] / old['R'] - 1 < 0.01                      # A_Ks = 0.006 mag: well under 1%
+
+
+def density_of_fit(st_true_rho):
+    return dict(rho=st_true_rho, rho_e=0.08 * st_true_rho, b=0.3, k=0.08, P=3.4)
+
+
+def test_real_planet_on_a_dusty_star_failed_v10_and_passes_v11():
+    st = far_star(ebv=0.5, radius=1.3, mass=1.1)
+    true_rho = 1.1 / 1.3 ** 3                                      # what a planet's transit would read
+    fit = density_of_fit(true_rho)
+    assert star.density_check(fit, star.measure(st), V10).outcome == FAIL
+    assert star.density_check(fit, star.measure(st, dust=DUST), V12).outcome == PASS
+
+
+@pytest.mark.parametrize('ebv, factor', [(0.5, 6.0), (0.1, 6.0), (0.1, 0.15)])   # a far mismatch: another host
+def test_goes_red_on_purpose(ebv, factor):
+    st = far_star(ebv=ebv, radius=1.3, mass=1.1)
+    fit = density_of_fit(factor * 1.1 / 1.3 ** 3)
+    assert star.density_check(fit, star.measure(st, dust=DUST), V12).outcome == FAIL
+
+
+def test_far_star_without_reddening_makes_the_density_test_unmeasured():
+    st = far_star(); st['ebv'] = np.nan
+    fit = density_of_fit(0.5)
+    assert star.density_check(fit, star.measure(st, dust=DUST), V12).outcome == UNMEASURED

@@ -1,0 +1,14 @@
+# DIPLO's quick run: the search, the quick tests and the deep tests, without TRICERATOPS (minutes, not an hour).
+# Version 7: quick@6 with deep_tests_v12: the star's size is corrected for interstellar dust (TIC E(B-V)), so far,
+# dust-dimmed stars are no longer measured too small (docs/STAR_DUST.md).
+# Frozen: never edit a released config. A change is a new file, quick_v8.yaml. Format: docs/CONFIG.md.
+format: 1
+name: quick
+version: 7
+description: Search, quick tests and deep tests; no TRICERATOPS. A few minutes per star.
+steps: [search, quick_tests, deep_tests]
+cutoffs:
+  periodic: periodic_gates_v10
+  deep: deep_tests_v12
+rules: none
+reporters: [plain-english, json]

@@ -370,7 +370,7 @@ def deep_periodic(tic, V, cal_deep, run_triceratops='survivors', L=None, st=None
         now = time.time(); tm[name] = round(now - clock, 1); clock = now
         if progress is not None:
             progress(name, checks[shown:]); shown = len(checks)
-    sm = _star.measure(st)
+    sm = _star.measure(st, dust=cal_deep.get('star_dust'))   # deep_tests_v12: dust-corrected size
     det['star'] = sm
     exposure = _fit.exposure_table(cal_deep)     # legacy times unless the cutoff file lists corrected ones
     fr = _fit.fit_periodic(t, f, s, sd, P, t0, dur, exposure=exposure)
@@ -449,7 +449,7 @@ def deep_single(tic, m, ev, cal_deep, L=None, st=None):
     from .outcome import Check, INFO
     st = st if st is not None else data.star(tic)
     t0_ = time.time()
-    sm = _star.measure(st)
+    sm = _star.measure(st, dust=cal_deep.get('star_dust'))   # deep_tests_v12: dust-corrected size
     depth = max(m.get('depth', 0) or 0, 1e-6)
     host, cen, pd_ = _pix.run(tic, dict(kind='single', tc=m['tc'], dur=ev[1] / 24), depth, st, cal_deep)
     checks = [host, cen]

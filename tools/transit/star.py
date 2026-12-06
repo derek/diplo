@@ -6,7 +6,18 @@
   L and Teff (TIC Teff, at least +-100 K); mass from the TIC with 10% error (a density from the radius
   alone would be circular).
 Errors by Monte Carlo. Anything missing (no parallax, no Ks) -> None, and the density test is unmeasured.
-Extinction is ignored: fine within ~150 pc, flagged beyond.
+
+Dust (interstellar extinction). Without `dust` (deep_tests_v10 and earlier) it is ignored: fine within ~150 pc,
+flagged beyond. Dust makes a far star look fainter, so a size read from its brightness comes out too small and its
+density too high; a real planet then fails the density test (seen on 4 stars at 560-890 pc in Transit Trials
+TTS-0198 and TTS-0204: our radius 30-47% below Gaia FLAME's and the TIC's). With `dust` (deep_tests_v12, the
+`star_dust` block) the brightness is corrected with the TIC's own reddening E(B-V) (column `ebv`, the same value
+the TIC used to deredden its temperature, so the two stay consistent): A_G = R_G * E(B-V) and
+A_Ks = R_Ks * E(B-V). Its error is the TIC's e_ebv plus a fractional allowance for the dust map itself (`sys_frac`),
+drawn in its own Monte Carlo stream (so zero dust gives exactly the old answer); a draw below zero is set to zero.
+Beyond `needed_beyond_pc` a star with no E(B-V) cannot be corrected: a size from G is then not measured (None)
+rather than measured too small; a red-dwarf size from Ks is kept (Ks feels about a ninth of the dust G does), and
+says so in `method`.
 """
 import numpy as np
 
@@ -26,8 +37,21 @@ def _bc_g(teff):
     return np.where(a == 1, bc_h, bc_c)
 
 
-def measure(st, n=20000, seed=1):
-    """st: data.star(tic) dict. Returns dict(R, R_e, M, M_e, rho, rho_e (solar units), method, dist_pc) or None."""
+def _dust_draws(st, dist_pc, dust, rng, n):
+    """E(B-V) draws for the dust correction, or None when it cannot be made (see the module notes)."""
+    ebv, e_ebv = num(st.get('ebv')), num(st.get('e_ebv'))
+    if not (ok(ebv) and ebv >= 0):
+        if dist_pc > float(dust['needed_beyond_pc']):
+            return None
+        return np.zeros(n)                       # close enough that ignoring dust is fine (the old behaviour)
+    e_ebv = e_ebv if ok(e_ebv) and e_ebv >= 0 else 0.0
+    sig = float(np.hypot(e_ebv, float(dust['sys_frac']) * ebv))
+    return np.clip(rng.normal(ebv, sig, n), 0, None)
+
+
+def measure(st, n=20000, seed=1, dust=None):
+    """st: data.star(tic) dict. Returns dict(R, R_e, M, M_e, rho, rho_e (solar units), method, dist_pc) or None.
+    dust: the `star_dust` block of deep_tests_v12+ (correct for interstellar dust), or None (ignore it, as before)."""
     g = st.get('gaia') or {}
     plx, plx_e = num(g.get('parallax')), num(g.get('parallax_error'))
     if not (ok(plx) and plx > 0 and ok(plx_e)):
@@ -38,8 +62,16 @@ def measure(st, n=20000, seed=1):
     d = 1000 / p
     K, Ke = num(st.get('kmag')), num(st.get('e_kmag'))
     out = dict(dist_pc=float(np.median(d)))
+    if dust:
+        E = _dust_draws(st, out['dist_pc'], dust, np.random.default_rng(seed + 7919), len(d))   # own stream: zero dust = the old answer
+        no_ebv = E is None                        # far star, no E(B-V): only the G-band size needs it (below)
+        E = np.zeros(len(d)) if no_ebv else E
+        A_G, A_K = float(dust['r_g']) * E, float(dust['r_ks']) * E
+        out['ebv'] = None if no_ebv else float(np.median(E)); out['A_G'] = None if no_ebv else float(np.median(A_G))
+    else:
+        A_G = A_K = np.zeros(len(d))
     if ok(K):
-        MK = rng.normal(K, Ke if ok(Ke) else 0.03, len(d)) - 5 * np.log10(d / 10)
+        MK = rng.normal(K, Ke if ok(Ke) else 0.03, len(d)) - 5 * np.log10(d / 10) - A_K
         mk = float(np.median(MK))
     else:
         mk = float('nan')
@@ -50,11 +82,13 @@ def measure(st, n=20000, seed=1):
         out['method'] = 'Mann2015 R(MKs) + Mann2019 M(MKs), Gaia DR3 parallax'
         out['MKs'] = mk
     else:
+        if dust and no_ebv:
+            return None                          # a G-band size without the dust is too small: not measured
         G = num(g.get('phot_g_mean_mag')); T = num(st.get('teff')); Mt = num(st.get('mass'))
         if not (ok(G) and ok(T) and ok(Mt)):
             return None
         Tm = rng.normal(T, 100.0, len(d))
-        Mbol = G - 5 * np.log10(d / 10) + _bc_g(Tm)
+        Mbol = G - A_G - 5 * np.log10(d / 10) + _bc_g(Tm)
         Lum = 10 ** (-0.4 * (Mbol - 4.74))
         R = np.sqrt(Lum) / (Tm / 5772.0) ** 2
         M = rng.normal(Mt, 0.1 * Mt, len(d))
@@ -64,7 +98,14 @@ def measure(st, n=20000, seed=1):
     rho = M / R ** 3
     q = lambda v: (float(np.median(v)), float(0.5 * (np.percentile(v, 84) - np.percentile(v, 16))))
     out['R'], out['R_e'] = q(R); out['M'], out['M_e'] = q(M); out['rho'], out['rho_e'] = q(rho)
-    out['extinction_ignored'] = bool(out['dist_pc'] > 150)
+    if dust and no_ebv:                          # red dwarf: Ks barely feels dust (A_Ks = 0.11 A_G), so it is kept
+        out['method'] += ', no TIC E(B-V): dust in Ks ignored (under 1% in radius for E(B-V) < 0.1)'
+        out['extinction_ignored'] = True
+    elif dust:
+        out['method'] += f", dust-corrected (TIC E(B-V) {out['ebv']:.3f}, A_G {out['A_G']:.2f})"
+        out['extinction_ignored'] = False
+    else:
+        out['extinction_ignored'] = bool(out['dist_pc'] > 150)
     return out
 
 

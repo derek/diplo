@@ -13,6 +13,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Release candidate 0.7.0-rc1 (4 Dec); deep scorecard 28 of 28 the same |
 | 0.8 | The flatness check stops rejecting real long transits | Built 6 Dec as a looser size bar (periodic_gates_v10): more planted fakes kept, no real-planet gain shown yet; see 0.8 |
 | 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8, then 0.9, then 0.10) |
+| Next free number | The star's size is corrected for dust, so real planets around far stars stop failing the density test | Built 6 Dec (deep_tests_v12, diplo PR for it on `hold`); its number is Derek's call (new, 6 Dec) |
 | 0.10 | The hold-out test says "not measured" instead of failing real planets | Planned (new, 5 Dec; was 0.17, moved up because it loses real planets) |
 | 0.11 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec; was 0.8; diplo #66 on hold; moves up again if it recovers real planets) |
 | 0.12 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9, then 0.11) |
@@ -203,6 +204,23 @@ flatness fix (0.8) first and the leftovers resume after it, with a second look a
 - **Success** (to be confirmed by Derek before grading): noise-sized fakes on the grading half found at a rate
   whose 95% range overlaps the red-dwarf control's, with no rise in upside-down survivors. Then the leftovers
   stars are looked at again.
+
+### Next free number: the star's size is corrected for dust (new, 6 Dec 2026)
+
+DIPLO reads a star's size from how bright it looks and how far away it is, and ignored the dust in between. Far
+stars came out too small and too dense, and a real planet around one fails the star-density test. Seen twice in
+Transit Trials hourly hunts (TTS-0198, TTS-0204: four stars at 560-890 pc, our radius 30-47% below Gaia FLAME's
+and the TIC's, every one failing `stellar.density_match`).
+
+- **The change.** `deep_tests_v12` (`star_dust`, configs `quick@7`/`full@7`): correct the Gaia G and 2MASS Ks
+  brightness with the TIC's own E(B-V) before working out the size; a far star with no E(B-V) gets no G-band size
+  (not measured) rather than one that is too small. [docs/STAR_DUST.md](docs/STAR_DUST.md).
+- **Checked on confirmed planets, not our candidates.** 192 confirmed planets' host stars beyond 150 pc: size within
+  10% of the published one for 124 (was 110); on the 13 dustiest, 9 (was 0).
+- **Doubt queued.** On lightly reddened stars the new sizes run 2-5% large; the deep scorecard's false-positive
+  lines judge whether that lets more eclipsing pairs through.
+- **Size** S. **Order.** Derek decides where it goes (6 Dec 2026): it stops real planets being thrown away, like
+  0.8 to 0.10.
 
 ### 0.10: the hold-out test says "not measured" instead of failing real planets (new, 5 Dec 2026; was 0.17)
 
