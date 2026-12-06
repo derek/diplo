@@ -368,6 +368,7 @@ def test_a_star_that_asked_the_network_is_data_missing_not_a_pass():
     tw.mark_missing_data(rows[0], [dict(host='mast.stsci.edu'), dict(host='mast.stsci.edu'), dict(host='gea.esac.esa.int')])
     assert rows[0]['measured'] is False and rows[0]['result'] == 'data missing'
     assert rows[0]['missing_data'] == ['gea.esac.esa.int', 'mast.stsci.edu'] and rows[0]['requests_refused'] == 3
+    assert rows[0]['why'].endswith('was: measured')                  # what the run said before it was marked
     s = tw.summarize(rows, 'b', 1, data=dict(mode='snapshot', snapshot='123'))
     assert s['missing_data'] == ['planet-1'] and 'planet-1' in s['unmeasured']
     assert s['metrics']['planets_found'] == 1                 # never counted

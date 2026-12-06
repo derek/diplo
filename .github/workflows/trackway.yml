@@ -219,14 +219,19 @@ jobs:
         if: needs.plan.outputs.data != 'live'
         uses: actions/download-artifact@v4
         with:
+          # each part in its own folder: parts hold the same files (a star searched on two machines), and unpacking
+          # them into one folder at the same time corrupted a light curve (6 Dec 2026 test run 47611545489)
           pattern: trackway-data-part-*-of-${{ needs.plan.outputs.data_parts }}
-          merge-multiple: true
-          path: /home/runner/trackway-data
+          path: /home/runner/trackway-parts
           run-id: ${{ needs.plan.outputs.data }}
           github-token: ${{ github.token }}
-      - name: Make the snapshot look freshly downloaded (so nothing is re-asked because a copy is old)
+      - name: Join the parts and make the snapshot look freshly downloaded (so nothing is re-asked because a copy is old)
         if: needs.plan.outputs.data != 'live'
         run: |
+          mkdir -p /home/runner/trackway-data
+          # one part after the other; a file in several parts is the same download, the last copy wins
+          for p in /home/runner/trackway-parts/*/; do rsync -a --remove-source-files "$p" /home/runner/trackway-data/; done
+          rm -rf /home/runner/trackway-parts
           python scripts/trackway.py freshen "$LCCACHE_ROOT" "$LCCACHE_BULK"
           echo "Snapshot from run ${{ needs.plan.outputs.data }} (${{ needs.plan.outputs.data_created }}): $(du -sh /home/runner/trackway-data | cut -f1)"
       - name: Install every DIPLO version in its own environment

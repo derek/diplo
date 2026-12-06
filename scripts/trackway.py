@@ -364,12 +364,13 @@ def mark_missing_data(row, asked):
     It is not measured, and says so loudly (`missing_data`: the hosts it asked), so the gate can tell "rebuild the
     snapshot" apart from DIPLO failing to measure."""
     hosts = sorted({r.get('host') or '?' for r in asked})
+    was = f'was: {row.get("result")}' + (f' ({row.get("why")})' if row.get('why') else '')
     row['measured'] = False
     row['missing_data'] = hosts
     row['requests_refused'] = len(asked)
     row['result'] = 'data missing'
     row['why'] = (f'asked the network {len(asked)} time(s) ({", ".join(hosts)}) for data the saved snapshot does not '
-                  f'have; was: {row.get("result")}' + (f' ({row.get("why")})' if row.get('why') else ''))[:400]
+                  f'have; {was}')[:400]
     return row
 
 
