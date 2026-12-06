@@ -27,15 +27,18 @@ jobs:
       - run: |
           echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache-root" >> "$GITHUB_ENV"
           echo "HALF=$(awk '{print $1; exit}' scripts/restless_run.txt)" >> "$GITHUB_ENV"
-          echo "REPLAY_VARIANTS=$(awk 'NR==1{$1=""; print substr($0,2); exit}' scripts/restless_run.txt)" >> "$GITHUB_ENV"
+          # round 2 format: HALF SEED VARIANT... (half 'all' plants one deep fake per star too)
+          echo "SEED=$(awk '{print $2; exit}' scripts/restless_run.txt)" >> "$GITHUB_ENV"
+          echo "REPLAY_VARIANTS=$(awk 'NR==1{$1=""; $2=""; sub(/^ +/, ""); print; exit}' scripts/restless_run.txt)" >> "$GITHUB_ENV"
+          echo "REPLAY_DEEP=1" >> "$GITHUB_ENV"
           python -m pip install -q ".[leo]"
           diplo-setup > /dev/null
       - name: Replay (worker ${{ matrix.k }} of 8)
         timeout-minutes: 330
         run: |
           S=scripts/restless_stars
-          python -u scripts/restless_replay.py fakes out bench   $S/bench_tics.txt   $HALF ${{ matrix.k }} 8 3 9001
-          python -u scripts/restless_replay.py fakes out control $S/control_tics.txt $HALF ${{ matrix.k }} 8 2 9001
+          python -u scripts/restless_replay.py fakes out bench   $S/bench_tics.txt   $HALF ${{ matrix.k }} 8 3 $SEED
+          python -u scripts/restless_replay.py fakes out control $S/control_tics.txt $HALF ${{ matrix.k }} 8 2 $SEED
           python -u scripts/restless_replay.py null  out bench   $S/bench_tics.txt   $HALF ${{ matrix.k }} 8
           python -u scripts/restless_replay.py null  out control $S/control_tics.txt $HALF ${{ matrix.k }} 8
       - uses: actions/upload-artifact@v4

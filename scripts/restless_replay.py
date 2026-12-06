@@ -22,6 +22,9 @@ from transit.outcome import jsonable
 CAL = gates.load('periodic_gates', 10)          # today's gates (0.8); sets the deep-dip and mirror switches
 VARIANTS = {'v10': {}, 'B1_0.8': {'DIPLO_NOTCH_CHOICE': 'dip_scale:0.8'},
             'B1_0.9': {'DIPLO_NOTCH_CHOICE': 'dip_scale:0.9'}, 'A1': {'DIPLO_SCORE_RED': '1'}}
+VARIANTS.update({'C0': {'DIPLO_NOTCH_FILL': '1'},
+                 'C1': {'DIPLO_NOTCH_FILL': '1', 'DIPLO_NOTCH_CHOICE': 'dip_scale:0.9'}})    # round 2 (docs/RESTLESS.md)
+DEEP_RANGE = (30.0, 300.0)                      # round 2: one deep fake per star (fake index i = NPER)
 # The design half ran all four (commit 57a6c59, where A1's code lives). A1 was not chosen and its code was taken out;
 # the sealed half runs today's code and the chosen variant only (REPLAY_VARIANTS='v10 B1_0.9').
 if os.environ.get('REPLAY_VARIANTS'):
@@ -32,13 +35,15 @@ KN = dict(known_periods=[], tce_periods=[])     # catalogue gates are left out o
 
 
 def use(variant):
-    for k in ('DIPLO_NOTCH_CHOICE', 'DIPLO_SCORE_RED'):
+    for k in ('DIPLO_NOTCH_CHOICE', 'DIPLO_SCORE_RED', 'DIPLO_NOTCH_FILL'):
         os.environ.pop(k, None)
     os.environ.update(VARIANTS[variant])
 
 
 def stars(path, half):
     t = sorted({int(x) for x in open(path).read().split()})
+    if half == 'all':                           # round 2: every star in the file
+        return t
     return [x for x in t if (x % 2 == 0) == (half == 'design')]
 
 
@@ -47,7 +52,7 @@ def expected_snr(t, sd, kw):
     return float(np.sqrt(np.sum(d * d)) / sd)
 
 
-def draw(L, st, rng):
+def draw(L, st, rng, snr=None):
     """Transit Trials tools/snr_fakes.draw, sized on today's cleaned light curve."""
     R, M = st.get('rad'), st.get('mass')
     if R is None or not np.isfinite(R):
@@ -62,7 +67,7 @@ def draw(L, st, rng):
     b = float(rng.uniform(0, 0.9))
     a_rs = float(4.2066 * P ** (2 / 3) * M ** (1 / 3) / R)
     t0 = float(rng.uniform(t[0], t[0] + P))
-    target = float(np.exp(rng.uniform(*np.log(SNR_RANGE))))
+    target = float(np.exp(rng.uniform(*np.log(snr or SNR_RANGE))))
     kw = dict(P=P, t0=t0, rp_rs=0.02, a_rs=a_rs, b=b)
     for _ in range(4):
         now = expected_snr(t, sd, kw)
@@ -118,14 +123,16 @@ def fakes(out, group, starfile, half, K, N, NPER, SEED):
     have = done(path, lambda r: (r['tic'], r['i']))
     fh = open(path, 'a')
     for tic in tics:
-        for i in range(NPER):
+        for i in range(NPER + (1 if os.environ.get('REPLAY_DEEP') else 0)):
             if (tic, i) in have:
                 continue
             rng = np.random.default_rng([SEED, tic, i])
             row = dict(tic=tic, i=i, group=group, half=half)
             try:
                 L = data.load(tic); st = data.star(tic, gaia=False)
-                kw, info = draw(L, st, rng)
+                deep = i == NPER
+                kw, info = draw(L, st, rng, DEEP_RANGE if deep else None)
+                row['deep'] = deep
                 row.update(kw=kw, **info)
                 L2 = inject.transit(L, **kw)
                 for v in VARIANTS:

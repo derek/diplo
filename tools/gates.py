@@ -50,6 +50,10 @@ def load(name, version):
             os.environ['DIPLO_NOTCH_CHOICE'] = f"dip_scale:{float(nc['ratio'])}"
         else:
             os.environ.pop('DIPLO_NOTCH_CHOICE', None)
+        if (cal.get('cleaning') or {}).get('notch_fill'):
+            os.environ['DIPLO_NOTCH_FILL'] = '1'
+        else:
+            os.environ.pop('DIPLO_NOTCH_FILL', None)
         if (cal.get('cleaning') or {}).get('keep_deep_dips'):
             os.environ['DIPLO_KEEP_DEEP_DIPS'] = '1'
         else:

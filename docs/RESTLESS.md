@@ -158,3 +158,43 @@ half's fakes (7-30 times the noise) were never deep enough to show it, and its u
 like the sealed half's. **0.9 does not ship as built**; `periodic_gates_v11` is not registered. Derek decides the next
 step. Lessons for any retry: plant fakes across the whole depth range, including deep dips; choose the cleaning with
 the star's strongest signal set aside; and size the design half's upside-down run so one bad star is likely to show.
+
+## Round 2 (redesign, Derek's choice 6 Dec 2026 6:20 AM Pacific; written before any round-2 result)
+
+**What was wrong.** Looking at the blind set's lost planets and at deep fakes planted on round-1 design stars showed two
+faults, not one:
+
+1. **The notch cleaning deletes long, deep dips.** It fits a curve to the points on both sides of each point and leaves
+   out points more than 3 times the scatter from the previous fit. Inside a dip longer than its fitting window, every
+   nearby point is such an outlier, so a point in the middle of the dip has no kept points on one side, its fit
+   returns "no value", and the point is removed from the light curve. On 5 deep fakes (150-300 times the noise, 11-25
+   day orbits) on round-1 design stars, the notch cleaning removed every in-dip point on 4 of them. This is in today's
+   code too; it only bites on the few stars (young, spotted) that today's rule sends to the notch cleaning.
+2. **Round 1's rule sent many more stars to the notch cleaning** (67 of 140 blind stars), so fault 1 hit real planets.
+
+**The fix (fault 1).** A point whose fit has no kept points on one side gets the same fit over a window twice, then
+four times, as wide (weights of the last pass kept), instead of being removed. Points at the very ends of a stretch of
+data (nothing at all on one side) are still removed, as today. On the same 5 deep fakes the dips are kept at
+0.94-1.12 of their planted depth on 4 (the fifth keeps its dip but has only 2 transits in the data, so the quick
+depth check could not see it). Switched on by the cutoff file's `cleaning: notch_fill: true`.
+
+**Candidates (round 2):**
+- **C0**: today's choice of cleaning (15-minute rule) + the fill fix. Only stars already sent to the notch cleaning change.
+- **C1**: round 1's dip-scale choice (ratio 0.9) + the fill fix.
+
+**Stars.** Design: all 123 round-1 bench stars and all 39 control stars (both round-1 halves have now been looked at, so
+neither can grade anything). Sealed: new, never-searched NASA leftovers pool rows claimed for round 2 (claims.csv,
+session `diplo-0.9.0-round2-sealed`), screened by the same star rules, plus fresh blind set C (built by a separate thread)
+for real planets.
+
+**Fakes.** As round 1 (seed 9002 instead of 9001, so they are new fakes), plus one **deep fake per star** at 30-300
+times the noise, so a rule that damages strong signals shows up in design.
+
+**Choice (fixed now).** On the design stars:
+1. Drop a candidate that loses any deep fake that today's code keeps, net (kept deep fakes must not fall).
+2. Drop a candidate whose upside-down signals passing every other gate rise beyond the 95% range, or that puts any
+   upside-down signal above the frozen floor that today's code does not, or that finds fewer control fakes.
+3. Of the rest, the one that keeps the most noise-sized (7-30) bench fakes, needing at least 5 more than today;
+   on a tie (within 2), C0 (fewer stars change). If none qualifies, 0.9 is reported as "no fix found".
+
+Then once each: the round-2 sealed stars, then blind set C (plan registered first), then the deep scorecard.

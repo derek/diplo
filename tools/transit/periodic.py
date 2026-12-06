@@ -165,6 +165,19 @@ def detrend_notch(t, f, gap_half, win_half, mask=None, passes=NOTCH_PASSES):
                 break
             s = 1.4826 * np.nanmedian(np.abs(r - np.nanmedian(r)))
             w = (np.abs(r) < 3 * s).astype(np.float64)
+        if base is not None and notch_fill():
+            # A point inside a dip longer than the fitting window has no kept points left on one side (the dip's
+            # own points were left out as outliers), so the fit returns NaN and the whole dip was DELETED (TOIs on
+            # restless stars lost nearly all their signal, Transit Trials TTS-0195 0.9.0 grade). Such points get
+            # the same fit over a window twice, then four times as wide, with the weights of the last pass; points
+            # at the very ends of a stretch (no data on one side at all) stay NaN as before. v11 on only.
+            gone = ~np.isfinite(base)
+            for k in (2.0, 4.0):
+                if not gone.any():
+                    break
+                wide = _notch_fit(ts, fs, w, gap_half, k * win_half)
+                base = np.where(gone & np.isfinite(wide), wide, base)
+                gone = ~np.isfinite(base)
         out[seg] = (f if f_in is None else f_in)[seg] / base
     return out
 
@@ -256,6 +269,15 @@ def notch_choice():
     if v.startswith('dip_scale:'):
         return float(v.split(':', 1)[1])
     return None
+
+
+NOTCH_FILL_ENV = 'DIPLO_NOTCH_FILL'
+
+
+def notch_fill():
+    """True when the cutoff file (periodic_gates v11 on) asks the notch cleaning to widen its window for points whose
+    neighbours were all left out, instead of deleting them; set by gates.load in the environment. Off by default."""
+    return os.environ.get(NOTCH_FILL_ENV) == '1'
 
 
 def _binned_rsd(t, f, width):

@@ -33,6 +33,7 @@ def others_pass(outcomes):
 
 def main(out, half):
     nulls, fakes = rows(out, 'null', half), rows(out, 'fakes', half)
+    fakes = [r for r in fakes if all(v in r for v in VARIANTS) or 'skipped' in r or 'error' in r]
     res = {}
     for v in VARIANTS:
         cuts, fa, above_floor, peaks, nm = dict(FLOOR), 0, 0, 0, 0
@@ -49,8 +50,9 @@ def main(out, half):
                         cuts[c['mode']] = float(c['sde'])
         one = dict(cutoffs=cuts, null_stars=len(nulls) - nm, null_not_measured=nm, null_peaks=peaks,
                    false_alarms=fa, false_alarms_95=wilson(fa, peaks), false_alarms_above_floor=above_floor)
-        for g in ('bench', 'control'):
-            fs = [r for r in fakes if r['group'] == g]
+        for g in ('bench', 'control', 'bench_deep', 'control_deep'):
+            base_g, deep = g.replace('_deep', ''), g.endswith('_deep')
+            fs = [r for r in fakes if r['group'] == base_g and bool(r.get('deep')) == deep]
             ok = [r for r in fs if 'skipped' not in r and 'error' not in r and v in r]
             found = [r for r in ok if r[v]['matched'] and r[v]['sde'] > cuts.get(r[v]['mode'], 1e9)]
             kept = [r for r in found if others_pass(r[v]['outcomes'])]
@@ -63,8 +65,12 @@ def main(out, half):
                           notch_cleaned_matched=notch)
         res[v] = one
     # paired flips against today, bench fakes kept
-    base = {(r['tic'], r['i']): r for r in fakes if r['group'] == 'bench' and 'v10' in r}
     for v in VARIANTS[1:]:
+        res[v]['kept_flips'] = {}
+    for cat, deep in (('bench', False), ('bench_deep', True), ('control_deep', True)):
+      grp = cat.replace('_deep', '')
+      base = {(r['tic'], r['i']): r for r in fakes if r['group'] == grp and bool(r.get('deep')) == deep and 'v10' in r}
+      for v in VARIANTS[1:]:
         def kept(r, vv, cuts):
             x = r[vv]
             return x['matched'] and x['sde'] > cuts.get(x['mode'], 1e9) and others_pass(x['outcomes'])
@@ -74,7 +80,7 @@ def main(out, half):
                 continue
             a, b = kept(r, 'v10', res['v10']['cutoffs']), kept(r, v, res[v]['cutoffs'])
             gain += b and not a; loss += a and not b
-        res[v]['bench_kept_flips'] = dict(newly_kept=gain, no_longer_kept=loss)
+        res[v]['kept_flips'][cat] = dict(newly_kept=gain, no_longer_kept=loss)
     print(json.dumps(res, indent=1, default=lambda x: round(x, 3)))
     return res
 
