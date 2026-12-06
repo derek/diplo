@@ -12,8 +12,8 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.6 | The "mirror test" for pulsating stars | Released (0.6.0 on 4 Dec) |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Release candidate 0.7.0-rc1 (4 Dec); deep scorecard 28 of 28 the same |
 | 0.8 | The flatness check stops rejecting real long transits | Built 6 Dec as a looser size bar (periodic_gates_v10): more planted fakes kept, no real-planet gain shown yet; see 0.8 |
-| 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8, then 0.9, then 0.10) |
-| Next free number | The star's size is corrected for dust; dusty NASA planets passing the density test 20 -> 28 of 28 | Built 6 Dec (deep_tests_v12, diplo #131 on `hold`); its number is Derek's call (new, 6 Dec) |
+| After 0.9 | Small dips on restless stars (cleaning or noise estimate); takes the next number | Planned (new, 3 Dec; was 0.8, then 0.9, then 0.10) |
+| 0.9 | The star's size is corrected for dust; dusty NASA planets passing the density test 20 -> 28 of 28 | Built 6 Dec (deep_tests_v12, diplo #131); Derek chose 6 Dec to ship it next as 0.9.0 |
 | 0.10 | The hold-out test says "not measured" instead of failing real planets | Planned (new, 5 Dec; was 0.17, moved up because it loses real planets) |
 | 0.11 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec; was 0.8; diplo #66 on hold; moves up again if it recovers real planets) |
 | 0.12 | Gaia black-hole search: orbit-size error fix, speed check, fresh sealed test | Planned (new, 3 Dec; was 0.9, then 0.11) |
@@ -180,7 +180,7 @@ priority (5 Dec 2026, after TRICERATOPS speed).
   check (the ledger lists them), and unpause the NASA leftovers hunt. 0.9 (restless stars) then adds its own re-run
   of the leftovers stars when it ships. Both are queued in the hunt ledger.
 
-### 0.9: small dips on restless stars (new, 3 Dec 2026; was 0.8, then 0.9, then 0.10)
+### Next after 0.9: small dips on restless stars (new, 3 Dec 2026; was 0.8, then 0.9, then 0.10, then 0.9 again; the dust fix took 0.9 on 6 Dec)
 
 On stars whose light wanders by itself (spots, pulsations, eclipses) the search misses small dips that would be
 easy on a quiet star. Seen three times in Transit Trials: young stars (TTS-0077, TTS-0087: small fakes 0 of 60),
@@ -205,7 +205,7 @@ flatness fix (0.8) first and the leftovers resume after it, with a second look a
   whose 95% range overlaps the red-dwarf control's, with no rise in upside-down survivors. Then the leftovers
   stars are looked at again.
 
-### Next free number: the star's size is corrected for dust (new, 6 Dec 2026)
+### 0.9: the star's size is corrected for dust (new, 6 Dec 2026)
 
 DIPLO reads a star's size from how bright it looks and how far away it is, and ignored the dust in between. Far
 stars came out too small and too dense, and a real planet around one fails the star-density test. Seen twice in
@@ -221,8 +221,8 @@ and the TIC's, every one failing `stellar.density_match`).
   instead of 6. Star sizes on 44 heavily dusty confirmed hosts: within 10% for 25 (was 4).
 - **Doubt queued.** Sizes on heavily dusty stars now run about 6% large (were 27% small); checking the TIC's dust
   against a 3D map is the follow-up.
-- **Size** S. **Order.** Derek decides where it goes (6 Dec 2026): it stops real planets being thrown away, like
-  0.8 to 0.10.
+- **Size** S. **Order.** Derek, 6 Dec 2026: ship it next as 0.9.0 (the restless-stars work, planned as 0.9, takes
+  the next number; it failed both grades and is being redesigned).
 
 ### 0.10: the hold-out test says "not measured" instead of failing real planets (new, 5 Dec 2026; was 0.17)
 
