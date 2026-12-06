@@ -6,6 +6,23 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.7.3](https://github.com/derek/diplo/compare/v0.7.2...v0.7.3) (2026-12-06)
+
+
+### New
+
+* a first hunt that explains itself (welcome, starter stars, AI guide, no TRICERATOPS by default) and Gaia DR3 via ESA ([#119](https://github.com/derek/diplo/issues/119)) ([bd5e57d](https://github.com/derek/diplo/commit/bd5e57d311ce40663bb873ad9fc949ca191f81a9))
+
+
+### Documentation
+
+* keep the PyPI page free of stale version text ([#120](https://github.com/derek/diplo/issues/120)) ([7355836](https://github.com/derek/diplo/commit/735583619ceb82c56be7003df0684643d07feb4a))
+
+
+### Other
+
+* release 0.7.3 (no release candidates below 1.0) ([5d068c7](https://github.com/derek/diplo/commit/5d068c7c5fcdb633ae5a1c46b36e30fe61897938))
+
 ## [0.7.2](https://github.com/derek/diplo/compare/v0.7.1...v0.7.2) (2026-12-05)
 
 

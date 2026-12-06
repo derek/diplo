@@ -302,6 +302,20 @@ def calibrate():
     return round(time.perf_counter() - t0, 4)
 
 
+def cpu_model():
+    """The processor's model name (0.8.1). GitHub gives different processor models under the same machine label, and the
+    search's numbers can differ in the last digits between them (0.7.2's Trackway: two upside-down stars' signal lists
+    followed the processor, not the DIPLO version), so a star's science is only compared like for like."""
+    try:
+        with open('/proc/cpuinfo') as f:
+            for line in f:
+                if line.lower().startswith('model name'):
+                    return line.split(':', 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or None
+
+
 def speed_index(cal_seconds):
     """Median calibration time -> index (1.0 = reference machine; lower = slower machine). None if not measured."""
     cs = [c for c in cal_seconds or [] if c]
@@ -358,7 +372,7 @@ def summarize(rows, label, bench_version, calibration=None):
                             total_seconds=round(sum(r['seconds_total'] for r in rows), 1),
                             total_without_lookups=round(sum(per_star), 1), steps=steps,
                             calibration_seconds=list(calibration or []), speed_index=speed_index(calibration)),
-                machine=dict(cpus=os.cpu_count(), system=platform.platform(), python=platform.python_version(),
+                machine=dict(cpus=os.cpu_count(), cpu=cpu_model(), system=platform.platform(), python=platform.python_version(),
                              runner=os.environ.get('RUNNER_NAME') or os.environ.get('RUNNER_OS') or 'local'),
                 when_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), stars=rows)
 
@@ -431,6 +445,8 @@ def _tag(s, shard, planned=None):
     s['shards'] = shard[1] if shard else 1
     s['machines'] = [dict(shard=shard[0] if shard else 0, speed_index=s['timing']['speed_index'],
                           seconds=s['timing']['total_without_lookups'], **s['machine'])]
+    for r in s.get('stars') or []:       # which processor each star ran on, for why_changed() after merge()
+        r.setdefault('cpu', s['machine'].get('cpu'))
     return s
 
 
@@ -481,6 +497,21 @@ def _fingerprint(row):
     return json.dumps([row.get('result'), sigs], sort_keys=True)
 
 
+def why_changed(r, s):
+    """A plain reason for a changed star (0.8.1, report only). Trackway fetches from the archives, so a look-up that
+    failed in one run shows as a test with no value there; that is an outage, not DIPLO. Results measured on
+    different processor models can also differ in the last digits of the search (0.7.2: two upside-down stars)."""
+    def gaps(row):
+        return {(i, c[0]) for i, g in enumerate(row.get('signals') or []) for c in g.get('checks', [])
+                if c[1] in ('unmeasured', 'info') and c[2] is None}
+    if gaps(r) != gaps(s) and [g.get('P') for g in r.get('signals') or []] == [g.get('P') for g in s.get('signals') or []]:
+        return 'a look-up came back empty in one run (archive outage)'
+    ca, cb = r.get('cpu'), s.get('cpu')
+    if ca and cb and ca != cb:
+        return f'different processors ({ca} / {cb})'
+    return 'numbers moved'
+
+
 def trackway_of(r):
     """The Trackway version a result was measured with (results from before versioning are 1)."""
     return int(r.get('trackway', 1))
@@ -509,6 +540,7 @@ def compare(a, b, speed_a=None):
             else:
                 flags.append(f'science within noise: {words} went from {x} to {y}, inside its 95% range (reported, not blocking)')
     changed = [r['id'] for r, s in zip(a['stars'], b['stars']) if r['id'] == s['id'] and _fingerprint(r) != _fingerprint(s)]
+    changed_why = {r['id']: why_changed(r, s) for r, s in zip(a['stars'], b['stars']) if r['id'] in changed}
     unmeasured = sorted(set(a['unmeasured']) | set(b['unmeasured']))
     if unmeasured:
         flags.append(f'not measured: {len(unmeasured)} star run(s) ({", ".join(unmeasured)}); this comparison cannot approve a release')
@@ -561,7 +593,7 @@ def compare(a, b, speed_a=None):
         if step not in LOOKUP_STEPS and max(x, y) >= BUDGET_MIN_SECONDS and s > BUDGET_STEP_SLOWER:
             flags.append(f'speed: step "{step}" {100 * s:.0f}% slower in total (budget {100 * BUDGET_STEP_SLOWER:.0f}%)')
     return dict(before=a['label'], after=b['label'], trackway=(ta_, tb_), metrics=rows, timing=trows,
-                changed_stars=changed, flags=flags, speed_index=(ka, kb), adjusted=adjusted,
+                changed_stars=changed, changed_why=changed_why, flags=flags, speed_index=(ka, kb), adjusted=adjusted,
                 same_machines=same_machines)
 
 
@@ -665,8 +697,10 @@ def markdown(c):
             continue
         ch = f"{100 * r['change']:+.0f}%" if r['before'] else ''
         lines.append(f"| {r['step']} | {r['before']:.0f} | {r['after']:.0f} | {ch} |")
+    why = c.get('changed_why') or {}
     lines += ['', f"Stars whose results changed: {len(c['changed_stars'])}"
-              + (f" ({', '.join(c['changed_stars'])})" if c['changed_stars'] else ' (identical results)'), '']
+              + (f" ({', '.join(x + (f': {why[x]}' if x in why else '') for x in c['changed_stars'])})"
+                 if c['changed_stars'] else ' (identical results)'), '']
     lines += (['**Flags** (science, not measured and median speed flags block a release; the rest are reported):'] + [f'- {f}' for f in c['flags']]) if c['flags'] else ['No flags.']
     lines += ['', '_Archive lookups (light curves, Gaia, Kepler, NASA lists) depend on the archives and the cache, not on '
               'DIPLO, and are left out of the time per star and the speed budgets._']
@@ -908,7 +942,7 @@ function drawDora() {
   const lead = document.getElementById('doralead'), cards = document.getElementById('doracards');
   if (!DORA) { lead.textContent = 'Delivery numbers: not measured yet (the data has not been collected).'; return; }
   const fmtH = h => h === null || h === undefined ? 'n/a' : (h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`);
-  lead.innerHTML = 'DORA is the standard way to ask how well a team ships. Here a "deploy" is an official DIPLO release reaching PyPI. ' +
+  lead.innerHTML = 'DORA is the standard way to ask how well a team ships. Here a "deploy" is an official DIPLO release reaching PyPI, minor (0.7.0) and patch (0.7.1) alike. ' +
     `Counted from git, GitHub and PyPI, as of ${esc(DORA.as_of.slice(0, 16).replace('T', ' '))} UTC. ` +
     '<a href="https://github.com/derek/diplo/blob/main/docs/DORA.md">What each number means</a>.';
   const f = DORA.failure, pct = x => Math.round(100 * x) + '%';
@@ -916,7 +950,7 @@ function drawDora() {
   cards.innerHTML =
     card(DORA.deploy.per_week === null ? 'n/a' : DORA.deploy.per_week, `official releases per week (${DORA.deploy.official} so far, plus ${DORA.deploy.candidates} release candidates)`) +
     card(fmtH(DORA.lead.median_h), `median lead time: a change merging to it being in an official release (${DORA.lead.changes} changes)`) +
-    card(f.rate === null ? 'n/a' : `${pct(f.rate)} <span class="w">(${f.blocked} of ${f.attempts})</span>`, `release attempts blocked by a failed check; 95% range ${f.range ? pct(f.range[0]) + ' to ' + pct(f.range[1]) : 'n/a'}. ${f.patched} of ${f.official} official releases needed a patch after`) +
+    card(f.rate === null ? 'n/a' : `${pct(f.rate)} <span class="w">(${f.blocked} of ${f.attempts})</span>`, `release attempts blocked by a failed check; 95% range ${f.range ? pct(f.range[0]) + ' to ' + pct(f.range[1]) : 'n/a'}`) +
     card(fmtH(DORA.restore.median_h), `median time to restore (${DORA.restore.incidents.length} incidents)`) +
     card(`${DORA.lead.waiting.changes}`, `changes merged but not yet in an official release (oldest ${fmtH(DORA.lead.waiting.oldest_h)}; ${DORA.lead.waiting.science} of them science)`);
   const bar = (title, rows, vals, better, whole) => mini('doragrid', rows, title, vals, better, undefined, whole);

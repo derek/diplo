@@ -132,8 +132,17 @@ def test_a_science_change_also_needs_the_fable_review():
     # a person's label lifts a blocking review, nothing else
     assert v(pr(labels=['review-answered']), SCIENCE, True, 'success', other, 'failure')[0] == 'merge'
     assert v(pr(labels=['review-answered']), SCIENCE, True, 'pending', other, 'failure')[0] == 'wait'
-    # the scorecard still starts first
+    # the review comes first (6 Dec 2026): no scorecard until it passes, so a fix it asks for costs no second scorecard
+    for state in (None, 'pending', 'failure', 'error'):
+        verdict, why = v(pr(), SCIENCE, True, None, other, state)
+        assert verdict == 'wait' and 'fable review' in why, state
     assert v(pr(), SCIENCE, True, None, other, 'success')[0] == 'start-scorecard'
+    assert v(pr(labels=['review-answered']), SCIENCE, True, None, other, 'failure')[0] == 'start-scorecard'
+    # a scorecard already running or failed still holds a reviewed change
+    assert v(pr(), SCIENCE, True, 'pending', other, 'success')[0] == 'wait'
+    assert v(pr(), SCIENCE, True, 'failure', other, 'success')[0] == 'wait'
+    # one science change per release still comes before both
+    assert 'one science change' in v(pr(), SCIENCE, True, None, '#117', None)[1]
     # docs and plain code never wait for the review
     assert v(pr(), DOCS, True, None, None, 'error')[0] == 'merge'
     assert v(pr(), CODE, True, 'success', None, 'error')[0] == 'merge'
@@ -306,3 +315,37 @@ def test_a_release_pull_request_with_only_docs_waits_and_freezes_nothing(monkeyp
     done.clear()
     rb.sweep()
     assert ('merge', 2) in done
+
+
+def test_sweep_asks_fable_before_starting_the_scorecard(monkeypatch):
+    # 6 Dec 2026: on a science pull request with green tests and no scorecard yet, the sweep starts the review and
+    # not the scorecard; once the review passes, the next sweep starts the scorecard
+    statuses, started = {}, []
+    sci_pr = pr()
+    monkeypatch.setattr(rb, 'tags', lambda: ['v0.7.2'])
+    monkeypatch.setattr(rb, 'gh_pages', lambda path: [sci_pr] if 'pulls?' in path else SCIENCE)
+    monkeypatch.setattr(rb, 'nightly_state', lambda: ('success', None))
+    monkeypatch.setattr(rb, 'publish_failed', lambda tag: False)
+    monkeypatch.setattr(rb, 'release_as_pending', lambda tags: None)
+    monkeypatch.setattr(rb, 'science_since', lambda tag: None)
+    monkeypatch.setattr(rb, 'tests_ok', lambda sha: True)
+    monkeypatch.setattr(rb, 'status_of', lambda sha, ctx: statuses.get(ctx))
+    monkeypatch.setattr(rb, 'scorecard_stalled', lambda *a, **k: False)
+    monkeypatch.setattr(rb, 'set_status', lambda sha, ctx, state, text, url=None, dry=False: statuses.__setitem__(ctx, state))
+    monkeypatch.setattr(rb, 'dispatch', lambda wf, git_ref, dry=False, **kw: started.append(wf))
+    monkeypatch.setattr(rb, 'merge', lambda *a, **k: started.append('merge'))
+    monkeypatch.setattr(rb, 'after_merges', lambda dry=False: None)
+    monkeypatch.delenv('FABLE_REVIEW', raising=False)
+    rb.sweep()
+    assert started == ['fable-review.yml'] and rb.SCORECARD_STATUS not in statuses
+    rb.sweep()                                                  # review still running: nothing new
+    assert started == ['fable-review.yml']
+    statuses[rb.REVIEW_STATUS] = 'failure'                      # a blocking concern: no scorecard
+    rb.sweep()
+    assert started == ['fable-review.yml']
+    statuses[rb.REVIEW_STATUS] = 'success'
+    rb.sweep()
+    assert started == ['fable-review.yml', 'scorecard.yml']
+    statuses[rb.SCORECARD_STATUS] = 'success'
+    rb.sweep()
+    assert started[-1] == 'merge'

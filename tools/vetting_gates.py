@@ -14,7 +14,7 @@ Both are fail-closed: missing inputs give 'unmeasured', never 'pass'.
     cal = vg.load(1)
     vg.gaia_eb_neighbour(P, depth, target_g, ebs, cal)   # ebs: rows with frequency, sep (arcsec), phot_g_mean_mag
     vg.gaia_rv_scatter(gaia_row, cal)                    # gaia_row: dict of Gaia DR3 gaia_source columns
-    vg.query_eb_neighbours(ra, dec, cal)                 # the Gaia query used in the study (ARI Heidelberg TAP)
+    vg.query_eb_neighbours(ra, dec, cal)                 # the Gaia query used in the study (any lccache Gaia copy)
 Each returns (outcome, value, detail).
 """
 import io, math, os, urllib.parse, urllib.request
@@ -27,7 +27,7 @@ except ImportError:                    # loaded by file path without tools/ on s
     import sys
     sys.path.insert(0, HERE)
     from transit.paths import CAL_DIR
-TAP = 'https://gaia.ari.uni-heidelberg.de/tap/sync'
+TAP = 'https://gaia.ari.uni-heidelberg.de/tap/sync'   # kept for old scripts; queries go through lccache's Gaia copies
 
 
 def load(version=1):
@@ -104,6 +104,6 @@ def query_eb_neighbours(ra, dec, cal, timeout=120):
          f"DISTANCE(POINT('ICRS',g.ra,g.dec), POINT('ICRS',{ra},{dec}))*3600 AS sep "
          f"FROM gaiadr3.vari_eclipsing_binary AS e JOIN gaiadr3.gaia_source AS g ON e.source_id=g.source_id "
          f"WHERE CONTAINS(POINT('ICRS',g.ra,g.dec), CIRCLE('ICRS',{ra},{dec},{r}))=1")
-    data = urllib.parse.urlencode({'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'csv', 'QUERY': q}).encode()
-    txt = urllib.request.urlopen(TAP, data, timeout=timeout).read().decode()
-    return pd.read_csv(io.StringIO(txt)).to_dict('records')
+    # through lccache's Gaia copies (6 Dec 2026): the Heidelberg copy this asked alone no longer holds Gaia DR3
+    import lccache
+    return lccache._tap_csv(lccache.GAIA_TAP, q, timeout=timeout).to_dict('records')

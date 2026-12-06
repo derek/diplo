@@ -11,7 +11,7 @@ reviewed 2 Dec 2026; 0.8 restless stars added 3 Dec 2026; 0.8 northern exposure 
 | 0.5 | A sky check for single dips | Built; deep scorecard running |
 | 0.6 | The "mirror test" for pulsating stars | Released (0.6.0 on 4 Dec) |
 | 0.7 | TRICERATOPS: a broken answer counts as not measured | Release candidate 0.7.0-rc1 (4 Dec); deep scorecard 28 of 28 the same |
-| 0.8 | The flatness check stops rejecting real long transits | Planned (new, 5 Dec; was 0.9; Derek: next after 0.7.1, ahead of everything else) |
+| 0.8 | The flatness check stops rejecting real long transits | Built 6 Dec as a looser size bar (periodic_gates_v10): more planted fakes kept, no real-planet gain shown yet; see 0.8 |
 | 0.9 | Small dips on restless stars (cleaning or noise estimate) | Planned (new, 3 Dec; was 0.8, then 0.9, then 0.10) |
 | 0.10 | The hold-out test says "not measured" instead of failing real planets | Planned (new, 5 Dec; was 0.17, moved up because it loses real planets) |
 | 0.11 | Correct TESS exposure times for the 2019-20 northern sky (switches on the diplo #62 table) | Planned (new, 3 Dec; was 0.8; diplo #66 on hold; moves up again if it recovers real planets) |
@@ -148,6 +148,13 @@ It has happened twice, which is why it got its own release.
   placeholders; nothing else moves.
 
 ### 0.8: flatness check no longer rejects real long transits (new, 5 Dec 2026; was 0.9)
+
+- Built 5-6 Dec 2026 (`periodic_gates_v10`, configs `quick@6`/`full@6`, [docs/FLATNESS.md](docs/FLATNESS.md)). What
+  shipped is smaller than planned above: the size bar in the flatness check's way through goes from 3% to 10% of the
+  dip; the leftovers are not re-measured at the dip's length, and the giant gate list is unchanged. Planted fakes on
+  big stars: 46 to 67 of 154 kept. Fresh blind set A: no gain on real planets (40 of 80 both), 4 false positives a
+  step further. Deep scorecard: one line worse (small false positives caught 38 to 37), three better; Derek accepted
+  the trade-off. Test bench B (false positives through the slow tests) was not built for it: still owed.
 
 Before a signal counts, DIPLO checks that the light is flat outside the dip (gate `G1_oot`). On a long transit
 (a planet crossing a large, old star takes many hours) the leftovers around the dip are bigger, and the check

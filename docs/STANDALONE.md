@@ -15,6 +15,10 @@ a pair of stars eclipsing each other, could explain it better. It is the toolkit
 `pip show diplo` prints the version you have installed; what changed in each version is in the
 [changelog](https://github.com/derek/diplo/blob/main/CHANGELOG.md).
 
+**New to planet hunting, or using an AI assistant?** After installing, type `diplo`: it says what it does and where
+to start, and `diplo suggest` lists starting stars with known answers. AI assistants: run `diplo guide` first (the
+guide is also `transit/AGENTS.md` inside the package).
+
 ## Install
 
 ```bash
@@ -40,7 +44,7 @@ Downloads are kept in `~/.cache/diplo` and `~/.cache/lccache` (set `LCCACHE_ROOT
 diplo TIC259377017                         # TOI-270, a known planet system: search it and test its strongest dip
 diplo TIC259377017 --period 5.66051        # test a signal that is already known
 diplo TIC229738635                         # a Sun-like star with no known planet: nothing passes
-diplo TIC259377017 --config quick          # skip TRICERATOPS, the slowest test: minutes instead of up to an hour
+diplo TIC259377017 --config full           # add TRICERATOPS, the slowest test (up to an hour; skipped unless asked)
 ```
 
 The expected answer for each of these is in the [guide](https://github.com/derek/diplo/blob/main/docs/GUIDE.md).

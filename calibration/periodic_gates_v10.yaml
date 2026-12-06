@@ -1,0 +1,40 @@
+# Periodic-transit triage gates, version 10: v9 with the flatness check's size bar raised from 3% to 10% of the dip.
+# FROZEN once registered. Never edit; add v11 instead.
+name: periodic_gates
+version: 10
+status: "current from DIPLO 0.8 (6 Dec 2026). v9 stays the record for searches run before."
+motivated_by:
+  - "No single star (Transit Trials docs/MOTIVATED_BY.md row says so). Planted fakes on the 524 subgiants of Transit Trials TTS-0092 and TTS-0096 to TTS-0113 (ROADMAP 0.8: G1_oot first failure for 88 of 340 planted fakes in those hunts; blind test TTS-0057: 8 planets and 10 false positives ruled out alike)."
+split_rule: "Fixed 5 Dec 2026 before any run: even TIC = design half, odd TIC = sealed half. Candidate rules and the selection rule written down (docs/FLATNESS.md) before the upside-down run was looked at."
+cleaning:
+  keep_deep_dips: true
+changes_from_v9:
+  - "G1_oot: the size bar in the way through (leftovers under rel_cut of the dip, sqrt(oot_chi2) / snr) goes from 0.03 to 0.10. A fixed 3% is not a noise level: at S/N 30 with slow noise doubling the scatter at the dip's own length, leftovers of 7% are noise alone. The red-noise number (oot_chi2_red < 3, noise measured at the dip's length) is unchanged; a missing number still fails. Chosen by docs/FLATNESS.md's rule: of 0.10, 0.15, 0.20, 0.25 and no bar, the only one adding no upside-down signal on the design half (36 = 36 with v9; 0.15 gave 38, no bar 120)."
+  - "Everything else identical to v9, including the cleaning, G1_mirror and the null-derived G0_stat. giant_gates stays at v2 (giant-sized dips keep the 3% bar): its false-alarm cost was never measured with the giant gate list, which has no mirror test."
+scores:
+  - "Design half (seen while choosing): planted fakes kept 47 -> 68 of 146; upside-down signals passing every gate but the search score 36 -> 36 (252 stars, 1,703 peaks)."
+  - "Sealed half (graded once, about 23:20 UTC 5 Dec 2026, after the rule was fixed; no pass mark was set for it beforehand): fakes kept 46 -> 67 of 154 (Wilson 95%: 23-38% -> 36-51%), 21 rescued (20 above the frozen search cutoff), none lost, dips 4.2-13 hours; upside-down signals 50 -> 52 of 1,745 peaks (2.9% -> 3.0%, ranges 2.2-3.8% and 2.3-3.9%: within chance), above the frozen search cutoff 2 -> 3 (one 18.6-hour upside-down dip, score 26.3)."
+  - "Fresh blind set A (Transit Trials TTS-0195, cheap-gate call, plan registered first): planets kept 40 -> 40 of 80, false positives kept 6 -> 6 of 60; 4 false positives no longer fail flatness (2 still ruled out by another gate, 2 not settled). No measured gain on real planets there."
+  - "Deep scorecard (diplo PR 117, with giant_gates_v3, later dropped): small_fps_caught 38 -> 37 WORSE; small_planets_kept 52 -> 54, deep_long_toi_pass 25 -> 27, deep_young_pass 4 -> 6; all within the 95% ranges. Derek accepted the trade-off (6 Dec 2026, 01:25 UTC). Re-run without giant_gates_v3 on the PR."
+  - "Not measured: false positives that now pass flatness run through the slow tests (ROADMAP test bench B); giant-sized dips (the giant gate list is unchanged in 0.8)."
+known_object_match:
+  max_n_m: 10
+  tolerance: 0.003
+gates:
+  - {id: G0_stat,   label: "G0 search statistic above null", field: sde,   op: ">",  cut_by: {key: search_mode, cuts: {semi: 12.0, coherent: 14.86}}}
+  - {id: G0b_known, label: "G0b not TOI/CTOI/known planet"}
+  - {id: G0b_tce,   label: "G0b not SPOC TCE"}
+  - {id: G1_depth,  label: "G1 depth>0",                 field: depth,          op: ">",  cut: 0}
+  - {id: G1_snr,    label: "G1 SNR>7",                   field: snr,            op: ">",  cut: 7}
+  - {id: G1_oe,     label: "G1 odd-even<3sig (scatter errors)", field: oe_sig_scatter, op: "<", cut: 3}
+  - {id: G1_sec,    label: "G1 secondary<3sig",          field: sec_sig,        op: "<",  cut: 3}
+  - {id: G1_oot,    label: "G1 OOT chi2<3 (or red<3 and leftovers <10% of dip)", field: oot_chi2, op: "<", cut: 3, rel_cut: 0.10}
+  - {id: G1_rot,    label: "G1 not rotation",            rot_tolerance: 0.01, rot_min_power: 0.05}
+  - {id: G1_echo,   label: "G1 not a starspot echo (n x or 1/n x spin)", multiples: [3, 25], fractions: [3, 4], tolerance: 0.0005, min_power: 0.05}
+  - {id: G1_mirror, label: "G1 not a wave (same period as strong the other way up)", ratio: 0.5, floor: 7.0, window_steps: 3, skip_notch_reach: true}
+  - {id: G1_single, label: "G1 no single event>max(30%,1.5/N)", field: max_ev_frac, op: "<",  cut: 0.3, cut_per_transit: 1.5}
+  - {id: G1b_consistency, label: "G1b median/mean transit depth>0.5", field: depth_med_over_mean, op: ">", cut: 0.5}
+  - {id: G1_seasons,label: "G1 >=2 seasons, each SNR>2", min_seasons: 2, cut: 2}
+  - {id: G2_ntr,    label: "G2 >=3 transits",            field: ntr,            op: ">=", cut: 3}
+  - {id: G3_size,   label: "G3 Rp<8 Re",                 field: rp_re,          op: "<",  cut: 8}
+  - {id: G4_dur,    label: "G4 duration ratio 0.25-2",   field: dur_ratio,      op: "between", cut: [0.25, 2.0]}

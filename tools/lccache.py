@@ -757,19 +757,74 @@ def twomass(tics):
 
 GAIA_TAP = "https://gaia.ari.uni-heidelberg.de/tap/sync"   # ESA archive returned HTML in Nov 2026
 # Every Gaia query tries these copies of the same Gaia catalogue in turn (Derek, 3 Dec 2026: "always look for
-# other sources of data when timeouts occur or servers are unavailable"). Heidelberg first, as before; ESA's own
-# archive when Heidelberg times out (as it did on 3 Dec 2026 while ESA's status page said "running smoothly").
-# Both serve the official gaiadr3 / gaiadr4 tables under the same names. An HTML page instead of CSV still counts
-# as a failure, never as an answer, so a broken copy falls through to the next one; if every copy fails the query
-# raises FetchError and the step is not measured.
-GAIA_TAP_COPIES = (GAIA_TAP, "https://gea.esac.esa.int/tap-server/tap/sync")
+# other sources of data when timeouts occur or servers are unavailable"). Heidelberg timed out on 3 Dec 2026 while
+# ESA's status page said "running smoothly". Both serve the official gaiadr3 / gaiadr4 tables under the same names,
+# with one exception found on 6 Dec 2026: Heidelberg now serves gaiadr4 only, and answers every gaiadr3 question
+# with HTTP 400 "Unknown table" (a fresh PyPI install lost three tests to it while ESA's quick-answer queue was
+# full). So a question is sent first to the copies that hold its data release (GAIA_RELEASE_ORDER), and a copy
+# that answers "unknown table" is not asked about that release again in this process. ESA_ASYNC is ESA's own
+# server through its queued route: same catalogue, but its own queue, which still takes jobs when the quick-answer
+# route refuses with "maximum number of synchronous queued jobs reached" (seen 6 Dec 2026).
+# An HTML page instead of CSV still counts as a failure, never as an answer, so a broken copy falls through to the
+# next one; if every copy fails the query raises FetchError and the step is not measured.
+ESA_SYNC = "https://gea.esac.esa.int/tap-server/tap/sync"
+ESA_ASYNC = "https://gea.esac.esa.int/tap-server/tap/async"
+GAIA_TAP_COPIES = (GAIA_TAP, ESA_SYNC, ESA_ASYNC)
+GAIA_RELEASE_ORDER = {           # data release -> the copies to ask first (any copy not listed comes after)
+    "gaiadr3": (ESA_SYNC, ESA_ASYNC),
+    "gaiadr4": (GAIA_TAP, ESA_SYNC, ESA_ASYNC),
+}
 GAIA_TAP_USED = {}      # copy url -> number of queries it answered in this process (for provenance / logs)
+_GAIA_LACKS = set()     # (copy url, release) pairs a copy said it does not hold ("Unknown table")
+
+
+def _gaia_release(adql):
+    """'gaiadr3' or 'gaiadr4' when the query reads exactly one of them, else None."""
+    found = set(re.findall(r"\b(gaiadr[0-9])\.", adql.lower()))
+    return found.pop() if len(found) == 1 else None
+
+
+def _tap_async(url, adql, timeout):
+    """One query through a TAP server's queued (async) route: submit, wait for it, read the CSV.
+    Any network error is a FetchError, like _http's, so the next copy is tried."""
+    try:
+        return _tap_async_job(url, adql, timeout)
+    except requests.RequestException as e:
+        raise FetchError("%s -> %s" % (url, repr(e)[:200]))
+
+
+def _tap_async_job(url, adql, timeout):
+    s = _session()
+    r = s.post(url, data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "PHASE": "RUN", "QUERY": adql},
+               timeout=60, allow_redirects=False)
+    job = r.headers.get("Location")
+    if r.status_code not in (200, 201, 303) or not job:
+        raise FetchError("%s -> HTTP %d (no job)" % (url, r.status_code))
+    end = time.time() + timeout
+    wait = 1.0
+    while True:
+        phase = s.get(job + "/phase", timeout=60).text.strip().upper()
+        if phase == "COMPLETED":
+            break
+        if phase in ("ERROR", "ABORTED"):
+            raise FetchError("%s -> job %s" % (url, phase.lower()))
+        if time.time() > end:
+            raise FetchError("%s -> job still %s after %ds" % (url, phase.lower() or "waiting", timeout))
+        time.sleep(wait)
+        wait = min(wait * 1.5, 10.0)
+    res = s.get(job + "/results/result", timeout=timeout)
+    if res.status_code != 200:
+        raise FetchError("%s -> result HTTP %d" % (url, res.status_code))
+    return res.content
 
 
 def _tap_csv_one(url, adql, timeout, tries):
     import pandas as pd
-    b = _http(url, method="POST", data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv",
-                                        "QUERY": adql}, timeout=timeout, tries=tries, allow_404=False)
+    if url.rstrip("/").endswith("/async"):
+        b = _tap_async(url, adql, timeout)
+    else:
+        b = _http(url, method="POST", data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv",
+                                            "QUERY": adql}, timeout=timeout, tries=tries, allow_404=False)
     if b.lstrip()[:1] == b"<":
         raise FetchError("TAP returned HTML/XML instead of CSV: " + url)
     return pd.read_csv(io.BytesIO(b))
@@ -777,25 +832,41 @@ def _tap_csv_one(url, adql, timeout, tries):
 
 _GAIA_LAST_GOOD = [None]   # the copy that answered last: asked first next time, so one slow copy costs its
                            # time-out once per process, not once per query (the 3 Dec scorecard ran out of time)
+_GAIA_LAST_GOOD_BY_RELEASE = {}   # the same, per data release (a DR3 answer from ESA says nothing about DR4)
+
+
+def _gaia_copies(adql):
+    """The Gaia copies to ask, in order, for this query."""
+    rel = _gaia_release(adql)
+    first = [c for c in GAIA_RELEASE_ORDER.get(rel, ()) if c in GAIA_TAP_COPIES]
+    copies = first + [c for c in GAIA_TAP_COPIES if c not in first]
+    good = _GAIA_LAST_GOOD_BY_RELEASE.get(rel) if rel else _GAIA_LAST_GOOD[0]
+    if good in copies:
+        copies = [good] + [c for c in copies if c != good]
+    return tuple(c for c in copies if (c, rel) not in _GAIA_LACKS) or tuple(copies)
 
 
 def _tap_csv(url, adql, timeout=300):
-    copies = GAIA_TAP_COPIES if url == GAIA_TAP else (url,)
-    if len(copies) > 1 and _GAIA_LAST_GOOD[0] in copies:
-        copies = (_GAIA_LAST_GOOD[0],) + tuple(c for c in copies if c != _GAIA_LAST_GOOD[0])
-    errors = []
+    copies = _gaia_copies(adql) if url == GAIA_TAP else (url,)
+    rel = _gaia_release(adql) if url == GAIA_TAP else None
+    errors, refused = [], []
     for i, u in enumerate(copies):
         try:
             df = _tap_csv_one(u, adql, timeout, tries=2 if len(copies) > 1 else 4)
         except FetchError as e:
             errors.append(str(e))
+            if rel and "HTTP 400" in str(e):    # refused the question: lacks the release, if another copy answers it
+                refused.append(u)
             if i + 1 < len(copies):
                 print("lccache: %s did not answer (%s); trying %s" % (u, str(e)[:120], copies[i + 1]),
                       file=sys.stderr)
             continue
         GAIA_TAP_USED[u] = GAIA_TAP_USED.get(u, 0) + 1
+        _GAIA_LACKS.update((r, rel) for r in refused)
         if len(copies) > 1:
             _GAIA_LAST_GOOD[0] = u
+            if rel:
+                _GAIA_LAST_GOOD_BY_RELEASE[rel] = u
         df.attrs["source"] = u
         return df
     raise FetchError(" ; ".join(errors))

@@ -10,14 +10,19 @@ treated differently, a cutoff tuned to particular stars, a claim in the design n
   bot's definition of a science change). Speed-only, install, docs and website changes skip it (they cannot move a
   result, and the deep scorecard or the DIPLO case re-runs already cover them). Release pull requests skip it too: the
   science change they carry was reviewed on its own pull request.
-- The release bot starts it (`.github/workflows/fable-review.yml`) **once the tests and the deep scorecard have both
-  passed** on the commit, so it reads the change in its final state: once per release, not once per push (Derek,
-  5 Dec 2026: "do it once per release"). A push that fails the tests or the scorecard costs nothing. A push after a
-  review is a new final state and is reviewed again. Before 5 Dec it ran on every push, beside the scorecard.
+- The release bot starts it (`.github/workflows/fable-review.yml`) **once the tests have passed** on the commit, and
+  **before the deep scorecard**: the scorecard starts only on a commit whose review found nothing blocking (or that a
+  person marked `review-answered`). Since 6 Dec 2026 (Derek: "Absolutely fixed the ordering"). Before that the review
+  came after the scorecard, so when Fable asked for a fix (0.8.0, #117) the hour-long scorecard ran twice; now a fix
+  costs a second review (minutes, about $1) instead. It is still asked once per final state, not once per push
+  (Derek, 5 Dec 2026: "do it once per release"): a push that fails the tests costs nothing, a push after a review is
+  a new final state and is reviewed again, and a change waiting behind another science change (one per release) is
+  not reviewed until its turn.
 - Fable is the release's **Science Officer** in the Go/No-Go poll ([GO_NO_GO.md](GO_NO_GO.md)): `success` is Go,
   `failure` or `error` is No-Go.
 - It reads the description, the diff (design note, cutoff file and tests included), `AGENTS.md`, `ROADMAP.md` and the
-  deep scorecard table if the scorecard has already commented. It changes no code.
+  deep scorecard table if one is already on the pull request (usually there is none yet: the scorecard runs after the
+  review, so the review says what the scorecard must cover). It changes no code.
 
 ## What it says
 A comment on the pull request and a status called **fable review**:
