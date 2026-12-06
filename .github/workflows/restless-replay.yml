@@ -1,0 +1,44 @@
+# DIPLO 0.9 design runs (docs/RESTLESS.md): the restless-star replay on 8 machines. Temporary: removed before the
+# 0.9 pull request. Started by a push that changes scripts/restless_run.txt (its first word = the half to run).
+name: restless replay
+on:
+  push:
+    branches: [claude/project-thread-c2bira]
+    paths: [scripts/restless_run.txt]
+permissions:
+  contents: read
+jobs:
+  run:
+    name: machine ${{ matrix.k }}
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [0, 1, 2, 3, 4, 5, 6, 7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      MPLBACKEND: Agg
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache-root" >> "$GITHUB_ENV"
+          echo "HALF=$(awk '{print $1; exit}' scripts/restless_run.txt)" >> "$GITHUB_ENV"
+          python -m pip install -q ".[leo]"
+          diplo-setup > /dev/null
+      - name: Replay (worker ${{ matrix.k }} of 8)
+        timeout-minutes: 330
+        run: |
+          S=scripts/restless_stars
+          python -u scripts/restless_replay.py fakes out bench   $S/bench_tics.txt   $HALF ${{ matrix.k }} 8 3 9001
+          python -u scripts/restless_replay.py fakes out control $S/control_tics.txt $HALF ${{ matrix.k }} 8 2 9001
+          python -u scripts/restless_replay.py null  out bench   $S/bench_tics.txt   $HALF ${{ matrix.k }} 8
+          python -u scripts/restless_replay.py null  out control $S/control_tics.txt $HALF ${{ matrix.k }} 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restless-${{ github.run_id }}-${{ matrix.k }}
+          path: out
