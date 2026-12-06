@@ -349,3 +349,48 @@ def test_sweep_asks_fable_before_starting_the_scorecard(monkeypatch):
     statuses[rb.SCORECARD_STATUS] = 'success'
     rb.sweep()
     assert started[-1] == 'merge'
+
+
+def _review_fakes(monkeypatch, files_changed, earlier_state='failure'):
+    """A pull request with commits a (reviewed) and b (new); compare a...b lists files_changed."""
+    calls = dict(dispatched=[], statuses=[])
+
+    def fake_gh(path, method='GET', fields=None, raw=False):
+        if '/pulls/7/commits' in path:
+            return [dict(sha='a' * 40), dict(sha='b' * 40)]
+        if path.endswith(f"commits/{'a' * 40}/statuses?per_page=100"):
+            return [dict(context=rb.REVIEW_STATUS, state=earlier_state, target_url='https://example/run/1')]
+        if '/compare/' in path:
+            return dict(files=[dict(filename=f) for f in files_changed])
+        if '/statuses/' in path and method == 'POST':
+            calls['statuses'].append(fields)
+            return {}
+        if '/dispatches' in path:
+            calls['dispatched'].append(fields)
+            return None
+        return []
+    monkeypatch.setattr(rb, 'gh', fake_gh)
+    return calls
+
+
+def test_a_push_without_science_changes_keeps_the_earlier_review(monkeypatch):
+    """6 Dec 2026: #117 was reviewed again ($1.16) after a push that touched only docs and scripts."""
+    pr = dict(number=7, head=dict(ref='x'))
+    calls = _review_fakes(monkeypatch, ['docs/FLATNESS.md', 'scripts/flatness_select.py', 'ROADMAP.md'])
+    assert rb.start_review(pr, 'b' * 40, None) == 'failure'
+    assert calls['dispatched'] == []
+    assert calls['statuses'][0]['state'] == 'failure' and 'same science as aaaaaaa' in calls['statuses'][0]['description']
+
+
+def test_go_red_a_push_that_changes_science_is_reviewed_again(monkeypatch):
+    pr = dict(number=7, head=dict(ref='x'))
+    calls = _review_fakes(monkeypatch, ['docs/STAR_DUST.md', 'tools/transit/star.py'], earlier_state='success')
+    assert rb.start_review(pr, 'b' * 40, None) == 'pending'
+    assert len(calls['dispatched']) == 1
+
+
+def test_an_unmeasured_review_is_never_carried_over(monkeypatch):
+    pr = dict(number=7, head=dict(ref='x'))
+    calls = _review_fakes(monkeypatch, ['ROADMAP.md'], earlier_state='error')
+    assert rb.start_review(pr, 'b' * 40, None) == 'pending'
+    assert len(calls['dispatched']) == 1

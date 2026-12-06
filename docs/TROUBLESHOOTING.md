@@ -86,7 +86,7 @@ archives are still checked in a separate job that reports but does not block. Ru
 later to see whether the archive is back.
 
 ### (For maintainers) A release check says "No saved archive data"
-Release checks (the real star, Ember and the ten known answers) run with the network off and replay the archive
+Release checks (the real star, the full star TOI-270 c and the fifteen known answers) run with the network off and replay the archive
 data the latest nightly run on main saved as artifacts (`archive-data-real-star`, `archive-data-full-star`,
 `archive-data-known-answer-N`, kept 14 days). That error means none of the last ten finished nightly runs saved
 it, for example because the nightly failed for two weeks. Run the nightly workflow on main (or `tests` with
@@ -217,3 +217,11 @@ names a local folder instead. The `diplo-store` branch holds only working files 
 The helper built a star setup that differs from the main machine's, so its answer was not used (it costs time, never
 a result). With `DIPLO_STORE=github` set on both the starting job and the helpers, helpers read the main machine's
 own setup instead (`setups: {"shared": N}` in the record) and this cannot happen.
+
+## TRICERATOPS: "IndexError: list index out of range" (6 Dec 2026)
+
+TRICERATOPS finds each sector's TESS image through MAST's general search service. When that search fails for one
+sector (TOI-270, sector 30, every time on 6 Dec 2026), the tool silently drops that sector, and DIPLO then failed with
+an IndexError. Since this fix the image is taken straight from MAST's TESScut service instead (the same images), and
+the log says so ("cutout taken from MAST TESScut directly"). If no copy can be had, the score is *not measured*, with
+the number of sectors that had images.

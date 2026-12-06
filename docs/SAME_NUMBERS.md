@@ -2,7 +2,7 @@
 
 DIPLO should give the same answer for a star whatever computer runs it. Before this change it did not: two stars
 in Trackway, the release benchmark, changed result depending on which GitHub machine they landed on (DIPLO 0.5 to
-0.7.2). From `periodic_gates_v11` (configs `quick@7` and `full@7`) the search and the quick tests give the same
+0.7.2). From `periodic_gates_v11` (configs `quick@8` and `full@8`) the search and the quick tests give the same
 numbers, to the last digit, on every processor we have checked.
 
 ## What was wrong
@@ -45,7 +45,7 @@ python scripts/same_numbers.py --tic 219166768 --out imitated.json
   its fast method to about 1 part in 10^11.
 
 All three are switched on only by the new cutoff file. Every cutoff in it is the same as before. The older
-configs (`quick@5`, `full@5` and earlier) give exactly their old results, machine differences included.
+configs (`quick@7`, `full@7` and earlier) give exactly their old results, machine differences included.
 
 Speed: no measurable change. On a 4-core machine, upside-down TIC 198492127 took 98-99 s and TIC 219166768
 50-51 s, both before and after.

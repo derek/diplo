@@ -1,0 +1,9 @@
+# DIPLO's full run: everything in quick, plus TRICERATOPS's false-positive score (up to an hour per star).
+# Version 8: extends quick@8 (periodic_gates_v11): the same digits on any processor (docs/SAME_NUMBERS.md).
+# Frozen: never edit a released config. A change is a new file, full_v9.yaml. Format: docs/CONFIG.md.
+format: 1
+name: full
+version: 8
+extends: quick@8
+description: Every test, including TRICERATOPS. Up to an hour per star.
+steps: [search, quick_tests, deep_tests, triceratops]

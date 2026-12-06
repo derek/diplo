@@ -9,3 +9,8 @@ tic,period_d,name,kind,expect,why
 150428135,37.423457,TOI-700 d,known_miss,not found,confirmed planet too faint for the search in 29 sectors
 100100827,0.94145223,WASP-18 b,by_design,Ruled out,giant planet: above the 8 Earth-radius size cut and has a secondary eclipse
 229738635,,TIC 229738635,no_planet,Ruled out,Sun-like star with no known planet: its best signal is noise
+128501004,0.78999,TOI-1426.01,must_catch,Ruled out,NASA-confirmed false positive (TFOPWG FP); fails the shape and diluted-object tests
+269424395,2.41872,TOI-2042.01,must_catch,Ruled out,NASA-confirmed false positive (TFOPWG FP); the dip is not on this star and LEO-Vetter flags it
+154459165,3.1471655,TOI-611.01,must_catch,Ruled out,NASA-confirmed false positive (TFOPWG FP); the dip is not on this star and LEO-Vetter flags it
+219151731,1.4853364,TOI-2483.01,must_catch,Ruled out,NASA-confirmed false positive (TFOPWG FP); odd and even dips differ (an eclipsing binary)
+29374525,3.813812,TOI-5440.01,must_catch,Ruled out,NASA-confirmed false positive (TFOPWG FP); the dip is not on this star

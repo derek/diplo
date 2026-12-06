@@ -1,5 +1,5 @@
 # DIPLO's full run: everything in quick, plus TRICERATOPS's false-positive score (up to an hour per star).
-# Version 7: extends quick@7 (periodic_gates_v11): the same digits on any processor.
+# Version 7: extends quick@7 (deep_tests_v12): the star's size is corrected for interstellar dust (docs/STAR_DUST.md).
 # Frozen: never edit a released config. A change is a new file, full_v8.yaml. Format: docs/CONFIG.md.
 format: 1
 name: full

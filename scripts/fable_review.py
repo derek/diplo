@@ -22,11 +22,14 @@ import sys
 import time
 
 REPO = os.environ.get('GITHUB_REPOSITORY', 'derek/diplo')
-MODEL = 'claude-fable-5-2'
-PRICE_IN, PRICE_OUT = 8.00, 40.00           # $ per million tokens (claude-fable-5-2, standard)
+# Opus since 6 Dec 2026 (Derek: "Opus review instead of Fable, for now"; half Fable's price). To go back, set the
+# default below back to claude-fable-5-2 (or set REVIEW_MODEL in the workflow). The status keeps its name "fable review" (the release bot reads it).
+PRICES = {'claude-opus-5-5': (4.00, 20.00), 'claude-fable-5-2': (8.00, 40.00)}   # $ per million tokens, standard
+MODEL = os.environ.get('REVIEW_MODEL') or 'claude-opus-5-5'
+PRICE_IN, PRICE_OUT = PRICES.get(MODEL, PRICES['claude-fable-5-2'])            # unknown model: the dearer price
 CONTEXT = 'fable review'
 MAX_DIFF_CHARS = 600_000                    # about 150k tokens; a bigger change is reviewed in part and says so
-FOOTER = '\n\n---\n_Posted by the release bot\'s Fable review (docs/FABLE_REVIEW.md)_'
+FOOTER = '\n\n---\n_Posted by the release bot\'s science review (docs/FABLE_REVIEW.md)_'
 
 SYSTEM = """You are the second reader of a change to DIPLO, an open-source toolkit that searches public telescope \
 data (TESS, Gaia) for planet candidates and vets them. The project lead is a web developer, not an astronomer. A \
@@ -93,6 +96,31 @@ def gh(path, accept=None):
     return out.stdout
 
 
+def reviewed_before(pr, sha):
+    """True when another commit of this pull request already has a finished Fable review (success or failure)."""
+    try:
+        commits = [c['sha'] for c in json.loads(gh(f'repos/{REPO}/pulls/{pr}/commits?per_page=100'))]
+        for c in commits:
+            if c == sha:
+                continue
+            for st in json.loads(gh(f'repos/{REPO}/commits/{c}/statuses?per_page=100')):
+                if st['context'] == 'fable review':
+                    if st['state'] in ('success', 'failure'):
+                        return True
+                    break
+    except Exception as e:                                 # unsure: treat as a first review (the stronger one)
+        print(f'could not look for an earlier review: {e}')
+    return False
+
+
+def pick_effort(effort, first):
+    """`auto` (the default since 6 Dec 2026, Derek): high for a change's first review, where the real catches were
+    found, and medium for a re-review after a fix, which mostly checks that the fix worked."""
+    if effort != 'auto':
+        return effort
+    return 'high' if first else 'medium'
+
+
 def gather(pr):
     """Everything the reviewer reads, as one text, plus notes about what was cut."""
     meta = json.loads(gh(f'repos/{REPO}/pulls/{pr}'))
@@ -119,7 +147,7 @@ def cost(usage):
     return (usage['input_tokens'] * PRICE_IN + usage['output_tokens'] * PRICE_OUT) / 1e6
 
 
-def review(text, effort='high'):
+def review(text, effort='medium'):
     """Ask Fable. Returns (answer dict or None, usage dict, problem or None). Never raises on an API failure."""
     key = os.environ.get('ANTHROPIC_API_KEY')
     if not key:
@@ -146,7 +174,7 @@ def review(text, effort='high'):
 
 def render(ans, usage, secs, notes, sha, run_url):
     blocking = [f for f in ans['findings'] if f['severity'] == 'blocking']
-    head = (f'**Fable review: {"BLOCKING concerns" if blocking else "no blocking concerns"}**'
+    head = (f'**{"Fable" if "fable" in MODEL else "Opus"} review: {"BLOCKING concerns" if blocking else "no blocking concerns"}**'
             + (f' (commit {sha[:7]}, [run]({run_url}))' if run_url else f' (commit {sha[:7]})'))
     out = [head, '', ans['summary'], '']
     for sev in ('blocking', 'serious', 'minor'):
@@ -178,7 +206,7 @@ def main(argv=None):
     ap.add_argument('--pr', type=int, help='pull request number')
     ap.add_argument('--ref', help='its branch (when the number is not known)')
     ap.add_argument('--sha', help='commit to put the status on (default: the pull request head)')
-    ap.add_argument('--effort', default='high', choices=['low', 'medium', 'high', 'xhigh', 'max'])
+    ap.add_argument('--effort', default='auto', choices=['auto', 'low', 'medium', 'high', 'xhigh', 'max'])
     ap.add_argument('--out', help='write the answer and usage as JSON here')
     ap.add_argument('--post', action='store_true', help='comment on the pull request and set the status')
     ap.add_argument('--dry-run', action='store_true', help='gather and size only; no API call, no spend')
@@ -193,6 +221,8 @@ def main(argv=None):
     run_url = (f'{os.environ["GITHUB_SERVER_URL"]}/{REPO}/actions/runs/{os.environ["GITHUB_RUN_ID"]}'
                if os.environ.get('GITHUB_RUN_ID') else None)
     print(f'PR #{a.pr} ({sha[:7]}): {len(text):,} characters to read (about {len(text) // 4:,} tokens); notes: {notes or "none"}')
+    a.effort = pick_effort(a.effort, not reviewed_before(a.pr, sha))
+    print(f'effort: {a.effort}')
     if a.dry_run:
         return 0
     t0 = time.time()

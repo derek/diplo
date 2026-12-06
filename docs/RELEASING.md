@@ -20,7 +20,7 @@ never-get-worse rule, no number may drop.
 | Code, cutoffs or dependencies (`tools/`, `calibration/`, `pyproject.toml`) | the above, then the **deep scorecard** with nothing worse (about 1 hour, split over 8 parallel runners since 3 Dec 2026; the bot starts it once the tests pass) | merges |
 | **Science change**: a new cutoff file in `calibration/` or a change to a shipped config (`tools/transit/configs/`) | the above, **Claude Fable's review** with no blocking concern ([FABLE_REVIEW.md](FABLE_REVIEW.md); status "fable review", run first: the deep scorecard starts only after it passes), and no other science change merged since the last official release (status "one science change per release") | merges; a second one waits for the next release |
 | Release candidate (`release x.y.z-rcN`; 1.0 and later only since 5 Dec 2026) | the "release checks" (installs, test suite, the ruled-out real star) and the latest nightly run on main not failed | merges, tags, publishes to PyPI |
-| Official release (`release x.y.z`, below 1.0) | no release candidate since 5 Dec 2026 (Derek); the full "release checks" (also Ember with 20 TRICERATOPS runs and the ten known answers), Trackway, and the deep scorecard on the release commit; all of these start together, as soon as the release pull request exists | merges, tags, publishes to PyPI |
+| Official release (`release x.y.z`, below 1.0) | no release candidate since 5 Dec 2026 (Derek); the full "release checks" (also TOI-270 c with 20 TRICERATOPS runs and the fifteen known answers), Trackway, and the deep scorecard on the release commit; all of these start together, as soon as the release pull request exists | merges, tags, publishes to PyPI |
 | 1.0 and later, a pull request from a fork, any draft, anything labelled `hold` | a person | waits |
 
 Not measured is never a pass. A check that is missing or still running, or a scorecard that an archive outage left
@@ -46,7 +46,7 @@ the release goes ahead only on all Go ([GO_NO_GO.md](GO_NO_GO.md)). The seats ar
    its number already exists, release-please's number stands (`planned_version` in the bot).
    **Below 1.0 there are no release candidates** (Derek, 5 Dec 2026: "Do we actually need rc releases for patch
    releases?", "Yes", then the same for minor versions: "Could all those be lumped together?"). The official release
-   pull request runs every check (installs, Ember, the known answers, Trackway, the deep scorecard, which is reused in
+   pull request runs every check (installs, the full star, the known answers, Trackway, the deep scorecard, which is reused in
    minutes when the science is unchanged), and nothing installs a candidate, so a candidate only added a second full
    cycle (about 1 to 1.5 hours). release-please's pull request goes ahead as the official release; the bot pushes
    `Release-As: x.y.z` only when the roadmap rule disagrees with release-please's number. Steps 3 and 4 apply to 1.0
@@ -97,6 +97,11 @@ a hash of everything that can move a number, and the bot never has to know which
   whose record expired: the whole scorecard runs. Nothing is mapped to single stars: when in doubt, everything runs.
 - The fingerprint is written in the status text as `[fp ...]` and in `meta.json` (`science_fingerprint`; `reused_from`
   when reused).
+- **Settle first** (Derek, 6 Dec 2026): the run waits until its commit is 20 minutes old (`SETTLE_MINUTES`). If a newer
+  push replaces the commit on its branch meanwhile, the run marks it "not run: a newer commit replaced this one" and
+  cancels itself before any slice starts. Commits are usually 11-16 minutes old when the scorecard starts (tests, then
+  the science review), so this adds at most a few minutes. Before this, quick re-pushes cancelled five part-run
+  scorecards (about 1,400 runner minutes) in 18 hours.
 
 ## The merge freeze
 
