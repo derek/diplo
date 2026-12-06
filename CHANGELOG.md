@@ -6,6 +6,13 @@ its release pull request. Entries for 0.1.0rc1 and 0.1.0rc2 were written by hand
 0.x versions are test releases for install and packaging problems: **not for real science yet.** Results are
 the Transit Trials toolkit's; differences from it are listed in [DRIFT.md](DRIFT.md).
 
+## [0.8.1](https://github.com/derek/diplo/compare/v0.8.0...v0.8.1) (2026-12-06)
+
+
+### Fixed
+
+* TRICERATOPS takes a TESS image straight from TESScut when MAST's search fails ([#130](https://github.com/derek/diplo/issues/130)) ([2abff95](https://github.com/derek/diplo/commit/2abff95f7621e478dc3884fb7846af80a33dcf30))
+
 ## [0.8.0](https://github.com/derek/diplo/compare/v0.7.3...v0.8.0) (2026-12-06)
 
 
