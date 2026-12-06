@@ -106,7 +106,7 @@ def gather(pr):
     rules = open('AGENTS.md').read() if os.path.exists('AGENTS.md') else '(AGENTS.md not found)'
     roadmap = open('ROADMAP.md').read() if os.path.exists('ROADMAP.md') else '(ROADMAP.md not found)'
     if card is None:
-        notes.append('No deep scorecard result was on the pull request yet; it runs in parallel. Say what it must '
+        notes.append('No deep scorecard result is on the pull request: it runs after this review. Say what it must '
                      'cover rather than assuming its answer.')
     text = (f'# Pull request #{pr}: {meta["title"]}\n\n{meta.get("body") or "(no description)"}\n\n'
             f'# Project rules (AGENTS.md)\n{rules}\n\n# Roadmap (ROADMAP.md)\n{roadmap}\n\n'
