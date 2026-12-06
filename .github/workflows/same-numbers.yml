@@ -49,8 +49,31 @@ jobs:
           name: same-${{ matrix.machine }}
           path: /tmp/same-${{ matrix.machine }}.json
 
+  # Audit gap 8 (6 Dec 2026): the same stars on an Intel Mac and an Apple-silicon Mac, compared with the Linux machines.
+  mac:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -q . threadpoolctl && diplo-setup > /dev/null
+      - name: Run the stars
+        run: |
+          cd /tmp
+          python "$GITHUB_WORKSPACE/scripts/same_numbers.py" --tic 198492127 --tic 219166768 --tic 7685737 --tic 31743274 --out "same-${{ matrix.os }}.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: same-${{ matrix.os }}
+          path: /tmp/same-${{ matrix.os }}.json
+
   compare:
-    needs: run
+    needs: [run, mac]
     if: always()
     runs-on: ubuntu-latest
     steps:
