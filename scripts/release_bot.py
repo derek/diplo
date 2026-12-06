@@ -480,13 +480,56 @@ def review_wanted_off(pr):
         or pr['head']['repo']['full_name'] != REPO
 
 
+def earlier_review(pr, sha):
+    """(sha, state, url) of the newest earlier commit of this pull request whose Fable review finished with an answer
+    (success or failure), or (None, None, None). An "error" (not measured) is never carried over."""
+    commits = [c['sha'] for c in gh_pages(f"repos/{REPO}/pulls/{pr['number']}/commits")]
+    if sha in commits:
+        commits = commits[:commits.index(sha)]
+    for old in reversed(commits):                           # newest first
+        for s in gh(f'repos/{REPO}/commits/{old}/statuses?per_page=100') or []:
+            if s['context'] == REVIEW_STATUS:
+                if s['state'] in ('success', 'failure'):
+                    return old, s['state'], s.get('target_url')
+                break
+    return None, None, None
+
+
+def science_moved(old, sha):
+    """True when anything the deep scorecard reads (SCORECARD_PATHS: tools/, calibration/, pyproject.toml) differs
+    between the two commits. When in doubt (the comparison fails or is cut short), True: review again."""
+    try:
+        cmp = gh(f'repos/{REPO}/compare/{old}...{sha}')
+    except Exception as e:
+        print(f'  could not compare {old[:7]}...{sha[:7]}: {e}')
+        return True
+    files = cmp.get('files') or []
+    if len(files) >= 300:                                   # GitHub lists at most 300 files: unsure, so review
+        return True
+    return needs_scorecard(files)
+
+
 def start_review(pr, sha, state, dry=False):
-    """Start Claude Fable's review of this commit once (before the deep scorecard); return the status to use."""
+    """Start Claude Fable's review of this commit once (before the deep scorecard); return the status to use.
+    If an earlier commit of the same pull request already has a review answer and no science file has changed since
+    (only docs, scripts, tests or workflows), that answer is carried over instead of paying for a new review
+    (Derek, 6 Dec 2026: re-reviews were about a third of the review spend). A blocking answer carried over still
+    needs a fix in the science files or Derek's `review-answered` label."""
     if state == 'pending' and not scorecard_stalled(sha, context=REVIEW_STATUS, workflow='fable-review.yml',
                                                     title='fable review'):
         return state
     if state not in (None, 'pending'):
         return state                                        # finished: success, failure or error
+    if state is None:
+        try:
+            old, old_state, old_url = earlier_review(pr, sha)
+        except Exception as e:
+            print(f'  could not look for an earlier review: {e}')
+            old = None
+        if old and not science_moved(old, sha):
+            set_status(sha, REVIEW_STATUS, old_state, f'same science as {old[:7]}: its review stands (no new review)',
+                       url=old_url, dry=dry)
+            return old_state
     try:
         dispatch('fable-review.yml', 'main', dry=dry, sha=sha, ref=pr['head']['ref'])
     except Exception as e:                                  # never let one pull request stop the sweep
