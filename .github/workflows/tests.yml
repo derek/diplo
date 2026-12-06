@@ -306,9 +306,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/saved_archive_data.sh "archive-data-full-star" /home/runner/archive-data "${{ inputs.archive_run }}"
       - name: Ember in full must come out Weak candidate with TRICERATOPS measured
-        # Network on (Derek, 4 Dec 2026, until TRICERATOPS can replay saved data): Ember's catalogue answers and light
-        # curves still come from the nightly's saved copy, but TRICERATOPS makes its own MAST, TESScut and star-list
-        # calls that the saved copy does not cover, so with the network off it was never measured (0.6.0, 4 Dec 2026).
+        # Network off, like the other release checks (0.8.1; it was on from 4 Dec 2026, diplo #70). Since 0.7.1
+        # TRICERATOPS's own MAST, TESScut and Gaia look-ups come from the star setup the nightly run saves
+        # (triceratops/setup/ in the saved archive data). Only GitHub stays reachable: the helper machines are
+        # started and read through GitHub's API (their logs come from GitHub's storage), and the saved TRICERATOPS
+        # runs live on the diplo-store branch.
+        env:
+          NO_PROXY: ${{ !inputs.live_data && 'api.github.com,github.com,.githubusercontent.com,.blob.core.windows.net' || '' }}
+          HTTPS_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
+          HTTP_PROXY: ${{ !inputs.live_data && 'http://127.0.0.1:9' || '' }}
         run: |
           diplo TIC38699429 --quiet --config tests/data/tt-full.yaml --out ember
           python - <<'PY'
