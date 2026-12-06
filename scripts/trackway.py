@@ -46,7 +46,7 @@ LOOKUP_STEPS = ('download', 'gaia_flags', 'kepler', 'ffi_tce')
 # versioning are 1), results are kept per Trackway version, Strata only puts results of the same Trackway version
 # side by side, and a comparison across versions is flagged. After a bump, past releases are measured again on
 # the new version (docs/TRACKWAY.md).
-TRACKWAY_VERSION = 5
+TRACKWAY_VERSION = 6
 TRACKWAY_CHANGES = {
     1: '1 Dec 2026: first version (benchmark set v1, 6 science numbers, seconds per DIPLO step).',
     2: '1 Dec 2026: checking the search signals ("vetting") is timed as its own step; before, it was counted '
@@ -62,6 +62,10 @@ TRACKWAY_CHANGES = {
        'with planets DIPLO misses today, planets around young spotted stars, long orbits, 8 false positives, 40 '
        'upside-down stars and a 32-fake size ladder down to barely visible. The previous release repeats only a speed '
        'subset; its science comes from its saved result. A science line only blocks when it moves beyond its 95% range.',
+    6: '6 Dec 2026: runs on a saved data snapshot with the network off (Derek: "should use local data"), so the seconds '
+       'of steps that used to download (the pixel step\'s TESScut images) and the tests that came out "not measured" '
+       'after an archive hiccup no longer depend on the network. A star that asks for data the snapshot lacks fails '
+       'loudly ("data missing") instead of counting as not measured.',
 }
 
 # Trackway 4: how heavy each kind of star is, to share the stars fairly between machines (a known planet runs the
@@ -319,10 +323,122 @@ def adjusted_timing(r):
             {s: round(v * k, 1) for s, v in t['steps'].items()}, k)
 
 
+# ---------------------------------------------------------------------------------------------- saved data
+def read_offline_log(path, start=0):
+    """(requests logged after byte `start`, new offset) from scripts/offline_proxy.py's log."""
+    sys.path.insert(0, HERE)
+    from offline_proxy import read_log
+    return read_log(path, start)
+
+
+def mark_missing_data(row, asked):
+    """A star that asked the network for data while Trackway ran offline: the saved snapshot lacks something it needs.
+    It is not measured, and says so loudly (`missing_data`: the hosts it asked), so the gate can tell "rebuild the
+    snapshot" apart from DIPLO failing to measure."""
+    hosts = sorted({r.get('host') or '?' for r in asked})
+    row['measured'] = False
+    row['missing_data'] = hosts
+    row['requests_refused'] = len(asked)
+    row['result'] = 'data missing'
+    row['why'] = (f'asked the network {len(asked)} time(s) ({", ".join(hosts)}) for data the saved snapshot does not '
+                  f'have; was: {row.get("result")}' + (f' ({row.get("why")})' if row.get('why') else ''))[:400]
+    return row
+
+
+def data_source():
+    """Where this run's archive data came from (Trackway 6), from the workflow: TRACKWAY_DATA is "live" (the
+    archives, network on) or the id of a saved snapshot (the run that saved it); TRACKWAY_DATA_CREATED its date."""
+    d = os.environ.get('TRACKWAY_DATA') or 'live'
+    out = dict(mode='live' if d == 'live' else 'snapshot')
+    if d != 'live':
+        out['snapshot'] = d
+        if os.environ.get('TRACKWAY_DATA_CREATED'):
+            out['created_utc'] = os.environ['TRACKWAY_DATA_CREATED']
+    return out
+
+
+SNAPSHOT_MAX_AGE_DAYS = 35         # an older snapshot is replaced (the workflow refreshes it on the 1st of each month)
+
+
+def ready_name(set_version):
+    """The artifact a data-filling run saves last, only when every machine saved its part (trackway.yml)."""
+    return f'trackway-data-ready-set{set_version}'
+
+
+def part_name(i, n):
+    return f'trackway-data-part-{i}-of-{n}'
+
+
+def find_snapshot(ready, parts_of, now=None, max_age_days=SNAPSHOT_MAX_AGE_DAYS):
+    """The newest complete saved data snapshot, or None (then the run fetches live and saves one).
+
+    ready: the "ready" artifacts (GitHub's artifact rows: workflow_run.id, created_at, expired), any order;
+    parts_of(run id): the names of that run's artifacts that have not expired. A snapshot counts only if every
+    machine's part is still there and it is younger than max_age_days."""
+    from datetime import datetime, timezone
+    now = now or datetime.now(timezone.utc)
+    for a in sorted(ready, key=lambda a: a.get('created_at') or '', reverse=True):
+        if a.get('expired'):
+            continue
+        made = datetime.fromisoformat(a['created_at'].replace('Z', '+00:00'))
+        if (now - made).total_seconds() > max_age_days * 86400:
+            continue
+        run = (a.get('workflow_run') or {}).get('id')
+        names = set(parts_of(run)) if run else set()
+        ns = {int(x.rsplit('-', 1)[1]) for x in names if x.startswith('trackway-data-part-') and '-of-' in x}
+        for n in sorted(ns):
+            if all(part_name(i, n) in names for i in range(n)):
+                return dict(run=str(run), created_utc=a['created_at'], parts=n)
+    return None
+
+
+def freshen(dirs, now=None):
+    """Make a saved snapshot look freshly downloaded to the archive cache (lccache), so it never re-asks an archive just
+    because its copy is old: the NASA lists are re-fetched after a day and the TESS sector lists after 30 days, by
+    file date and by the time stored with each packed look-up. Every file is dated now (the cache picks between copies
+    of a list by their names, not their dates); every packed time is moved forward by the same amount (the newest
+    becomes now), so which packed row is newest does not change. Returns (files, rows)."""
+    import sqlite3
+    now = time.time() if now is None else now
+    files, packs = [], []
+    for top in dirs:
+        for dp, _, fn in os.walk(top):
+            for f in fn:
+                p = os.path.join(dp, f)
+                files.append(p)
+                if f.endswith('.sqlite'):
+                    packs.append(p)
+    if not files:
+        return 0, 0
+    rows, newest = 0, None
+    for p in packs:
+        try:
+            c = sqlite3.connect(p)
+            t = c.execute('SELECT max(ts) FROM kv').fetchone()[0]
+            c.close()
+        except sqlite3.Error:
+            continue
+        if t is not None:
+            newest = t if newest is None else max(newest, t)
+    for p in packs:
+        if newest is None:
+            break
+        try:
+            c = sqlite3.connect(p)
+            rows += c.execute('UPDATE kv SET ts = ts + ?', (now - newest,)).rowcount
+            c.commit(); c.close()
+        except sqlite3.Error:
+            pass
+    for p in files:
+        os.utime(p, (now, now))
+    return len(files), rows
+
+
 # ---------------------------------------------------------------------------------------------- a whole run
-def summarize(rows, label, bench_version, calibration=None):
+def summarize(rows, label, bench_version, calibration=None, data=None):
     m = dict.fromkeys(METRICS, 0)
     unmeasured = [r['id'] for r in rows if not r.get('measured')]
+    missing_data = [r['id'] for r in rows if r.get('missing_data')]
     for r in rows:
         if not r.get('measured'):
             continue
@@ -352,8 +468,8 @@ def summarize(rows, label, bench_version, calibration=None):
     per_star = [r['seconds_total'] - sum(r['seconds'].get(k, 0) for k in LOOKUP_STEPS) for r in rows if r.get('measured')]
     return dict(label=label, version=rows[0]['version'] if rows else None, benchmark_set=bench_version,
                 upside_down_stars=sum(r['kind'] == 'upside_down' for r in rows),
-                trackway=TRACKWAY_VERSION,
-                metrics=m, out_of=out_of, unmeasured=unmeasured,
+                trackway=TRACKWAY_VERSION, data=data or data_source(),
+                metrics=m, out_of=out_of, unmeasured=unmeasured, missing_data=missing_data,
                 timing=dict(median_star_seconds=round(statistics.median(per_star), 1) if per_star else None,
                             total_seconds=round(sum(r['seconds_total'] for r in rows), 1),
                             total_without_lookups=round(sum(per_star), 1), steps=steps,
@@ -386,6 +502,10 @@ def run_many(pythons, bench_path, out_dir, only=None, shard=None, subset=()):
     # which runs each version was meant to do on this machine, so `merge` can tell a machine that stopped early
     planned = {label: [_job_id(j) for j in js if label not in subset or _job_id(j) in speed_ids] for label, _ in pythons}
     work = tempfile.mkdtemp(prefix='diplo-bench-')
+    # Trackway 6: with the network off (scripts/offline_proxy.py), every request a star makes is logged; a star that
+    # asked for anything is "data missing" (the snapshot lacks it), never quietly "not measured"
+    offline_log = os.environ.get('TRACKWAY_OFFLINE_LOG')
+    log_at = read_offline_log(offline_log)[1] if offline_log else 0
     for i, job in enumerate(js):
         order = pythons if i % 2 == 0 else pythons[::-1]
         for label, py in order:
@@ -403,6 +523,10 @@ def run_many(pythons, bench_path, out_dir, only=None, shard=None, subset=()):
                            why=f'run failed (exit {p.returncode}): ' + (p.stderr or '')[-300:], seconds={},
                            seconds_total=round(time.time() - t, 2), version=None)
             row['shard'] = shard[0] if shard else 0
+            if offline_log:
+                asked, log_at = read_offline_log(offline_log, log_at)
+                if asked:
+                    mark_missing_data(row, asked)
             rows[label].append(row)
             cal[label].append(calibrate())
             # a partial summary after every star, so a run that is stopped (time limit, cancel) still leaves its
@@ -460,7 +584,7 @@ def merge(parts):
         rows.append(dict(id=i, kind=kind, tic=int(i.split('-')[1]), measured=False, result='not measured',
                          why='its machine did not finish', seconds={}, seconds_total=0.0, version=None))
     cal = [c for p in parts for c in p['timing'].get('calibration_seconds', [])]
-    s = summarize(rows, first['label'], first.get('benchmark_set'), cal)
+    s = summarize(rows, first['label'], first.get('benchmark_set'), cal, first.get('data') or {'mode': 'live'})
     raw = sum(m['seconds'] for p in parts for m in p['machines'])
     adj = sum(m['seconds'] * (m['speed_index'] or 0) for p in parts for m in p['machines'])
     ok = all(m['speed_index'] for p in parts for m in p['machines'])
@@ -509,6 +633,16 @@ def compare(a, b, speed_a=None):
             else:
                 flags.append(f'science within noise: {words} went from {x} to {y}, inside its 95% range (reported, not blocking)')
     changed = [r['id'] for r, s in zip(a['stars'], b['stars']) if r['id'] == s['id'] and _fingerprint(r) != _fingerprint(s)]
+    missing = sorted(set(a.get('missing_data') or []) | set(b.get('missing_data') or [])
+                     | set((speed_a or {}).get('missing_data') or []))
+    if missing:
+        # Trackway 6: listed first so it is the gate's one line: the fix is a new snapshot, not a change to DIPLO
+        flags.insert(0, f'data missing: {len(missing)} star run(s) asked for data the saved snapshot does not have '
+                        f'({", ".join(missing)}); rebuild the snapshot (trackway workflow, data = refresh)')
+    da, db = a.get('data') or {}, b.get('data') or {}
+    if speed_a is None and da.get('snapshot') != db.get('snapshot') and (da or db):
+        flags.append(f"data: the two sides ran on different data ({_data_words(da)} / {_data_words(db)}); a changed "
+                     'star can come from the data, not DIPLO')
     unmeasured = sorted(set(a['unmeasured']) | set(b['unmeasured']))
     if unmeasured:
         flags.append(f'not measured: {len(unmeasured)} star run(s) ({", ".join(unmeasured)}); this comparison cannot approve a release')
@@ -516,7 +650,7 @@ def compare(a, b, speed_a=None):
     if speed_a is not None:             # time only the runs both versions made, side by side on the same machines
         ids = {r['id'] for r in speed_a['stars']}
         tb0 = summarize([r for r in b['stars'] if r['id'] in ids], b['label'], b.get('benchmark_set'),
-                        b['timing'].get('calibration_seconds'))
+                        b['timing'].get('calibration_seconds'), b.get('data'))
         tb0['run'] = b.get('run')
         ta0 = speed_a
         missing = sorted(i for i in ids if i not in {r['id'] for r in b['stars']})
@@ -562,7 +696,16 @@ def compare(a, b, speed_a=None):
             flags.append(f'speed: step "{step}" {100 * s:.0f}% slower in total (budget {100 * BUDGET_STEP_SLOWER:.0f}%)')
     return dict(before=a['label'], after=b['label'], trackway=(ta_, tb_), metrics=rows, timing=trows,
                 changed_stars=changed, flags=flags, speed_index=(ka, kb), adjusted=adjusted,
-                same_machines=same_machines)
+                same_machines=same_machines, data=db)
+
+
+def _data_words(d):
+    """Plain words for a result's data source (Trackway 6)."""
+    if not d:
+        return 'the live archives (before Trackway 6)'
+    if d.get('mode') == 'live':
+        return 'the live archives'
+    return f"saved snapshot {d.get('snapshot')}" + (f" from {d['created_utc'][:10]}" if d.get('created_utc') else '')
 
 
 def _beyond_noise(k, x, y, n):
@@ -633,7 +776,7 @@ def gate(c):
     a changed benchmark (Derek, 5 Dec 2026), and on a median time per star more than 20% slower (Derek, 5 Dec 2026,
     after the noise check showed same-run noise of about 1%). A single step slower than its budget is still only
     reported."""
-    bad = [f for f in c['flags'] if f.startswith(('science:', 'not measured:', 'benchmark changed:', 'speed: median time per star'))]
+    bad = [f for f in c['flags'] if f.startswith(('data missing:', 'science:', 'not measured:', 'benchmark changed:', 'speed: median time per star'))]
     if bad:
         return 'failure', bad[0][:120]
     return 'success', 'science the same or better, nothing unmeasured, median time per star within budget'
@@ -668,8 +811,14 @@ def markdown(c):
     lines += ['', f"Stars whose results changed: {len(c['changed_stars'])}"
               + (f" ({', '.join(c['changed_stars'])})" if c['changed_stars'] else ' (identical results)'), '']
     lines += (['**Flags** (science, not measured and median speed flags block a release; the rest are reported):'] + [f'- {f}' for f in c['flags']]) if c['flags'] else ['No flags.']
-    lines += ['', '_Archive lookups (light curves, Gaia, Kepler, NASA lists) depend on the archives and the cache, not on '
-              'DIPLO, and are left out of the time per star and the speed budgets._']
+    d = c.get('data') or {}
+    if d.get('mode') == 'snapshot':
+        lines += ['', f"_Data: {_data_words(d)}, with the network off: no star waited on an archive. Archive lookups "
+                  '(light curves, Gaia, Kepler, NASA lists) are still left out of the time per star and the speed budgets._']
+    else:
+        lines += ['', '_Data: the live archives (no saved snapshot yet; this run saved one for the next run). Archive '
+                  'lookups (light curves, Gaia, Kepler, NASA lists) depend on the archives and the cache, not on '
+                  'DIPLO, and are left out of the time per star and the speed budgets._']
     return '\n'.join(lines)
 
 
@@ -999,6 +1148,10 @@ def main(argv=None):
     q.add_argument('before'); q.add_argument('after'); q.add_argument('--speed-before')
     nz = sub.add_parser('noise', help='speed noise: the same version run twice in one run')
     nz.add_argument('first'); nz.add_argument('second')
+    fd = sub.add_parser('find-data', help='the newest complete saved data snapshot on GitHub (JSON, or "null")')
+    fd.add_argument('--repo', default=os.environ.get('GITHUB_REPOSITORY', 'derek/diplo'))
+    fr = sub.add_parser('freshen', help='make an unpacked data snapshot look freshly downloaded to the archive cache')
+    fr.add_argument('dirs', nargs='+')
     h = sub.add_parser('strata', help='write the Strata history page (STRATA.md) from result files')
     h.add_argument('results', nargs='+'); h.add_argument('--out', required=True)
     h.add_argument('--html', help='also write the web page version (index.html, for GitHub Pages)')
@@ -1030,6 +1183,20 @@ def main(argv=None):
         state, text = gate(compare(json.load(open(a.before)), json.load(open(a.after)), sp))
         print(f'{state}|{text}')
         return 0 if state == 'success' else 1
+    elif a.cmd == 'find-data':
+        def gh(path):
+            p = subprocess.run(['gh', 'api', path], capture_output=True, text=True)
+            return json.loads(p.stdout) if p.returncode == 0 and p.stdout.strip() else {}
+        bench = _load_set(DEFAULT_SET)
+        ready = gh(f'repos/{a.repo}/actions/artifacts?name={ready_name(bench["version"])}&per_page=30').get('artifacts') or []
+
+        def parts_of(run):
+            return [x['name'] for x in gh(f'repos/{a.repo}/actions/runs/{run}/artifacts?per_page=100').get('artifacts') or []
+                    if not x.get('expired')]
+        print(json.dumps(find_snapshot(ready, parts_of)))
+    elif a.cmd == 'freshen':
+        n, rows = freshen(a.dirs)
+        print(f'freshened {n} files and {rows} packed look-ups')
     elif a.cmd == 'strata':
         paths = sorted(p for x in a.results for p in glob.glob(x))
         with open(a.out, 'w') as fh:

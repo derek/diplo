@@ -5,6 +5,14 @@
 # Gate (Derek, 5 Dec 2026): a worse science number, a star not measured, or a median time per star more than 20%
 # slower sets the "trackway" status to failure, and the release bot does not merge the release; single steps only report.
 #
+# Saved data (Trackway 6, Derek 6 Dec 2026: "should use local data"): every machine runs on the same saved snapshot of
+# the archive data with the network off, so no timing or "not measured" test depends on MAST, TESScut or Gaia that
+# day. A run with data = refresh (and the monthly scheduled run on main) fetches live and saves the snapshot as
+# artifacts (one part per machine, then a "ready" marker); a run finds the newest complete one younger than 35 days,
+# or, if there is none, fetches live and saves one. Offline, every request is refused and logged
+# (scripts/offline_proxy.py): a star that asks for anything is "data missing", which fails the gate loudly and starts a
+# refresh run on the same branch (which measures again, live, and saves a new snapshot).
+#
 # Started by release-please.yml on every release pull request (a PR opened by the built-in token starts no
 # workflow itself), or by hand ("Run workflow") on any branch. Public repository: standard runners cost nothing.
 # Each version's first result is kept on the `trackway-results` branch (results/trackway-N/<version>.json, per
@@ -13,8 +21,15 @@
 name: trackway
 
 on:
+  schedule:
+    - cron: '23 10 1 * *'   # 1st of each month: a new data snapshot from main (results not kept)
   workflow_dispatch:
     inputs:
+      data:
+        description: 'snapshot: run on the saved archive data with the network off; refresh: fetch live and save a new snapshot'
+        type: choice
+        options: [snapshot, refresh]
+        default: snapshot
       before:
         description: 'Released versions to compare against (built from their git tags), oldest first, space-separated (empty: the newest release before this branch)'
         required: false
@@ -57,6 +72,10 @@ jobs:
       this: ${{ steps.pick.outputs.this }}
       release_pr: ${{ steps.pick.outputs.release_pr }}
       subset: ${{ steps.pick.outputs.subset }}
+      data: ${{ steps.data.outputs.data }}
+      data_created: ${{ steps.data.outputs.created }}
+      data_parts: ${{ steps.data.outputs.parts }}
+      set_version: ${{ steps.data.outputs.set_version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,16 +84,34 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -q pyyaml packaging
+      - name: Find the saved data snapshot
+        id: data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ github.event_name == 'schedule' && 'refresh' || inputs.data || 'snapshot' }}
+        run: |
+          echo "set_version=$(python -c "import yaml; print(yaml.safe_load(open('benchmarks/set_v2.yaml'))['version'])")" >> "$GITHUB_OUTPUT"
+          snap=null
+          [ "$WANT" = refresh ] || snap=$(python scripts/trackway.py find-data)
+          if [ "$snap" = null ] || [ -z "$snap" ]; then
+            [ "$WANT" = refresh ] && why="asked for a refresh" || why="no complete snapshot younger than 35 days"
+            echo "::notice::Data: live archives ($why); this run saves a new snapshot"
+            echo "data=live" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Data: saved snapshot $snap"
+            python -c 'import json,sys; s=json.loads(sys.argv[1]); print("data=" + s["run"]); print("created=" + s["created_utc"]); print("parts=" + str(s["parts"]))' "$snap" >> "$GITHUB_OUTPUT"
+          fi
       - name: Pick the versions
         id: pick
         env:
+          DATA: ${{ steps.data.outputs.data }}
           BEFORE: ${{ inputs.before }}
           INCLUDE_THIS: ${{ inputs.include_this }}
           MACHINES: ${{ inputs.machines }}
           NOISE_CHECK: ${{ inputs.noise_check }}
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
-          import os, re, subprocess
+          import json, os, re, subprocess
           from packaging.version import Version, InvalidVersion
           here = Version(re.search(r"__version__\s*=\s*['\"]([^'\"]+)", open('tools/transit/__init__.py').read()).group(1))
           before = os.environ.get('BEFORE', '').split()
@@ -114,7 +151,6 @@ jobs:
           print('tags=' + ' '.join(f'{Version(v)}={tag_of[str(Version(v))]}' for v in before))
           print('this=' + this)
           print('release_pr=' + ('true' if ref.startswith('release-please--') else 'false'))
-          import json
           runs = [dict(label=str(Version(v)), ref=tag_of[str(Version(v))]) for v in before]
           if os.environ.get('INCLUDE_THIS', 'true') != 'false':
               runs.append(dict(label=this, ref=os.environ['GITHUB_SHA']))
@@ -124,11 +160,19 @@ jobs:
           # Trackway 5: a released version that already has a result for this Trackway version keeps its science from
           # that saved result and runs only the set's speed subset (benchmarks/set_v2.yaml), side by side with this one
           tw = re.search(r'^TRACKWAY_VERSION = (\d+)', open('scripts/trackway.py').read(), re.M).group(1)
+          # Trackway 6: only if that saved result ran on the same data snapshot as this run (a live run, which saves
+          # a new snapshot, runs every version in full so the snapshot holds what each version asks for)
           subset = []
           for r in runs[:len(before)]:
-              ok = subprocess.run(['git', 'cat-file', '-e', f"origin/trackway-results:results/trackway-{tw}/{r['label']}.json"],
-                                  capture_output=True).returncode == 0
-              if ok:
+              got = subprocess.run(['git', 'show', f"origin/trackway-results:results/trackway-{tw}/{r['label']}.json"],
+                                   capture_output=True, text=True)
+              if got.returncode != 0 or os.environ['DATA'] == 'live':
+                  continue
+              try:
+                  saved = (json.loads(got.stdout).get('data') or {}).get('snapshot')
+              except ValueError:
+                  saved = None
+              if saved == os.environ['DATA']:
                   subset.append(r['label'])
           print('subset=' + ' '.join(subset))
           print('runs=' + json.dumps(runs))
@@ -158,6 +202,11 @@ jobs:
     env:
       MPLBACKEND: Agg
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      # the archive cache (lccache): the saved snapshot is unpacked here, or a live run fills it and saves it
+      LCCACHE_ROOT: /home/runner/trackway-data/root
+      LCCACHE_BULK: /home/runner/trackway-data/bulk
+      TRACKWAY_DATA: ${{ needs.plan.outputs.data }}
+      TRACKWAY_DATA_CREATED: ${{ needs.plan.outputs.data_created }}
     steps:
       - uses: actions/checkout@v4      # the benchmark script and star list from this branch
         with:
@@ -165,16 +214,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: |
-          echo "LCCACHE_ROOT=$RUNNER_TEMP/lccache-root" >> "$GITHUB_ENV"
-          python -m pip install -q pyyaml packaging numpy==2.5.3     # numpy for the machine-speed index (pinned: the same task everywhere)
-      - uses: actions/cache@v4
+      - run: python -m pip install -q pyyaml packaging numpy==2.5.3     # numpy for the machine-speed index (pinned: the same task everywhere)
+      - name: The saved data snapshot (every machine gets all of it, so how the stars are shared does not matter)
+        if: needs.plan.outputs.data != 'live'
+        uses: actions/download-artifact@v4
         with:
-          path: |
-            ~/.cache/lccache
-            ${{ runner.temp }}/lccache-root
-          key: trackway-lc-${{ hashFiles('benchmarks/set_v*.yaml') }}-${{ github.run_id }}-${{ strategy.job-index }}
-          restore-keys: trackway-lc-${{ hashFiles('benchmarks/set_v*.yaml') }}-
+          pattern: trackway-data-part-*-of-${{ needs.plan.outputs.data_parts }}
+          merge-multiple: true
+          path: /home/runner/trackway-data
+          run-id: ${{ needs.plan.outputs.data }}
+          github-token: ${{ github.token }}
+      - name: Make the snapshot look freshly downloaded (so nothing is re-asked because a copy is old)
+        if: needs.plan.outputs.data != 'live'
+        run: |
+          python scripts/trackway.py freshen "$LCCACHE_ROOT" "$LCCACHE_BULK"
+          echo "Snapshot from run ${{ needs.plan.outputs.data }} (${{ needs.plan.outputs.data_created }}): $(du -sh /home/runner/trackway-data | cut -f1)"
       - name: Install every DIPLO version in its own environment
         env:
           RUNS: ${{ needs.plan.outputs.runs }}
@@ -192,12 +246,34 @@ jobs:
           echo "ARGS=$args" >> "$GITHUB_ENV"
       - name: Run Trackway, machine ${{ matrix.shard }} of ${{ needs.plan.outputs.n }}
         timeout-minutes: 330     # leaves time to upload what finished (out/partial) if the run is too slow
-        run: python -u scripts/trackway.py run $ARGS --shard "${{ matrix.shard }}/${{ needs.plan.outputs.n }}" --out out
+        run: |
+          mkdir -p out
+          if [ "$TRACKWAY_DATA" != live ]; then
+            # network off: every request goes to a proxy that refuses it and writes it down (a star that asks for
+            # anything is "data missing"); the versions were installed above, so nothing here needs the network
+            python scripts/offline_proxy.py --port 18080 --log "$PWD/out/offline-requests.jsonl" &
+            sleep 1
+            export TRACKWAY_OFFLINE_LOG="$PWD/out/offline-requests.jsonl"
+            export HTTPS_PROXY=http://127.0.0.1:18080 HTTP_PROXY=http://127.0.0.1:18080 ALL_PROXY=http://127.0.0.1:18080
+            export https_proxy=$HTTPS_PROXY http_proxy=$HTTP_PROXY all_proxy=$ALL_PROXY NO_PROXY= no_proxy=
+          fi
+          python -u scripts/trackway.py run $ARGS --shard "${{ matrix.shard }}/${{ needs.plan.outputs.n }}" --out out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: trackway-${{ github.run_id }}-${{ strategy.job-index }}
           path: out
+          retention-days: 90
+      - name: Save this machine's part of the data snapshot
+        if: always() && needs.plan.outputs.data == 'live'
+        uses: actions/upload-artifact@v4
+        with:
+          name: trackway-data-part-${{ strategy.job-index }}-of-${{ needs.plan.outputs.n }}
+          path: |
+            /home/runner/trackway-data
+            !/home/runner/trackway-data/bulk/packcache
+          include-hidden-files: true
+          compression-level: 1      # light curves and images are already compressed
           retention-days: 90
 
   report:
@@ -217,6 +293,7 @@ jobs:
           pattern: trackway-${{ github.run_id }}-*
           path: parts
       - name: Before/after table
+        id: gate
         env:
           LABELS: ${{ needs.plan.outputs.labels }}
           SUBSET: ${{ needs.plan.outputs.subset }}
@@ -262,10 +339,28 @@ jobs:
             echo "failure|a version did not finish: not measured" > out/gate.txt
           fi
           cat out/gate.txt
+          echo "line=$(head -1 out/gate.txt)" >> "$GITHUB_OUTPUT"
+          if grep -q '^failure|data missing' out/gate.txt; then
+            echo "::error::Trackway asked the network for data the saved snapshot does not have. A refresh run on this branch starts by itself: it fetches live, measures again and saves a new snapshot. See offline-requests.jsonl in each machine's artifact."
+            { echo ""; echo "**The saved data snapshot lacked data some stars asked for**, so those stars were not measured. A Trackway refresh run on this branch starts by itself: it fetches the data live, measures again and saves a new snapshot."; } >> out/compare.md
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: trackway-${{ github.run_id }}-report
           path: out
+          retention-days: 90
+      - name: Mark the new data snapshot complete
+        # only when every machine finished (each saved its part): a partial snapshot is never used
+        if: needs.plan.outputs.data == 'live' && needs.run.result == 'success'
+        run: |
+          mkdir -p ready
+          echo "{\"run\": \"${{ github.run_id }}\", \"ref\": \"${{ github.ref_name }}\", \"parts\": ${{ needs.plan.outputs.n }}, \"versions\": \"${{ needs.plan.outputs.labels }}\"}" > ready/snapshot.json
+      - name: Save the "ready" marker
+        if: needs.plan.outputs.data == 'live' && needs.run.result == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: trackway-data-ready-set${{ needs.plan.outputs.set_version }}
+          path: ready
           retention-days: 90
       - name: Post the table on the release pull request
         if: needs.plan.outputs.release_pr == 'true'
@@ -290,7 +385,8 @@ jobs:
           IFS='|' read -r state text < out/gate.txt
           gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state="$state" -f context=trackway -f description="$text" -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > /dev/null
       - name: Keep the results and redraw Strata
-        if: inputs.save != false
+        # not from the monthly data refresh, and not when the snapshot lacked data (the refresh run measures again)
+        if: github.event_name != 'schedule' && inputs.save != false && !startsWith(steps.gate.outputs.line, 'failure|data missing')
         env:
           THIS: ${{ needs.plan.outputs.this }}
         run: |
@@ -326,3 +422,12 @@ jobs:
         run: |
           gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
           gh workflow run release-bot.yml --repo "${{ github.repository }}" --ref main
+      - name: Missing data - refresh the snapshot and measure again
+        # last, because it starts a run in this branch's group, which cancels a run still going here
+        if: ${{ !cancelled() && startsWith(steps.gate.outputs.line, 'failure|data missing') && needs.plan.outputs.data != 'live' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run trackway.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" -f data=refresh \
+            -f before="${{ inputs.before }}" -f include_this="${{ inputs.include_this }}" -f save="${{ inputs.save }}" \
+            -f noise_check=false -f machines="${{ needs.plan.outputs.n }}"

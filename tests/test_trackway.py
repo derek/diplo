@@ -116,7 +116,7 @@ def test_set_v2_is_the_planned_100_runs():
     assert sum(p['expect'] == 'outside' for p in bench['planets']) == 8
     assert set(bench['speed_subset']) <= set(ids) and len(bench['speed_subset']) == 8
     assert {f['snr'] for f in bench['fakes']} == {6, 8, 11, 16}
-    assert tw.DEFAULT_SET == tw.SETS[2] and tw.TRACKWAY_VERSION == 5
+    assert tw.DEFAULT_SET == tw.SETS[2] and tw.TRACKWAY_VERSION == 6
 
 
 def test_long_orbits_have_their_own_line():
@@ -360,3 +360,109 @@ def test_stars_are_shared_by_measured_seconds_so_machines_finish_together():
         assert max(loads) / (sum(loads) / n) < 1.1                       # slowest machine within 10% of the average
         assert sorted(tw._job_id(j) for i in range(n) for j in tw.shard_jobs(js, i, n)) == sorted(w)   # every star once
     assert tw.job_weights([dict(kind='fake', tic=1, period=1, depth=1)], {}) == [1]   # nothing measured: the old guess
+
+
+# ---------------------------------------------------------------------------------------------- Trackway 6: saved data
+def test_a_star_that_asked_the_network_is_data_missing_not_a_pass():
+    rows = base_rows()
+    tw.mark_missing_data(rows[0], [dict(host='mast.stsci.edu'), dict(host='mast.stsci.edu'), dict(host='gea.esac.esa.int')])
+    assert rows[0]['measured'] is False and rows[0]['result'] == 'data missing'
+    assert rows[0]['missing_data'] == ['gea.esac.esa.int', 'mast.stsci.edu'] and rows[0]['requests_refused'] == 3
+    s = tw.summarize(rows, 'b', 1, data=dict(mode='snapshot', snapshot='123'))
+    assert s['missing_data'] == ['planet-1'] and 'planet-1' in s['unmeasured']
+    assert s['metrics']['planets_found'] == 1                 # never counted
+    c = tw.compare(tw.summarize(base_rows(), 'a', 1, data=dict(mode='snapshot', snapshot='123')), s)
+    assert c['flags'][0].startswith('data missing: 1 star run(s)')
+    state, line = tw.gate(c)
+    assert state == 'failure' and line.startswith('data missing')   # loud, and named apart from "not measured"
+    assert 'saved snapshot 123' in tw.markdown(c)
+
+
+def test_results_say_where_their_data_came_from(monkeypatch):
+    monkeypatch.setenv('TRACKWAY_DATA', '4242'); monkeypatch.setenv('TRACKWAY_DATA_CREATED', '2026-12-06T03:00:00Z')
+    assert tw.summarize(base_rows(), 'a', 1)['data'] == dict(mode='snapshot', snapshot='4242', created_utc='2026-12-06T03:00:00Z')
+    monkeypatch.setenv('TRACKWAY_DATA', 'live')
+    assert tw.summarize(base_rows(), 'a', 1)['data'] == dict(mode='live')
+    # merge keeps the machines' data source, not the report machine's environment
+    p = tw._tag(tw.summarize(base_rows(), 'a', 1, data=dict(mode='snapshot', snapshot='7')), (0, 1), [])
+    assert tw.merge([p])['data'] == dict(mode='snapshot', snapshot='7')
+
+
+def test_go_red_comparing_runs_on_different_snapshots():
+    a = tw.summarize(base_rows(), 'a', 1, data=dict(mode='snapshot', snapshot='1'))
+    b = tw.summarize(base_rows(), 'b', 1, data=dict(mode='snapshot', snapshot='2'))
+    assert any(f.startswith('data: the two sides ran on different data') for f in tw.compare(a, b)['flags'])
+    assert tw.gate(tw.compare(a, b))[0] == 'success'          # reported, not blocking
+    assert not any(f.startswith('data:') for f in tw.compare(a, tw.summarize(base_rows(), 'b', 1, data=a['data']))['flags'])
+
+
+def test_find_snapshot_takes_the_newest_complete_young_one():
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    ready = [dict(workflow_run=dict(id=1), created_at='2026-12-01T00:00:00Z', expired=False),
+             dict(workflow_run=dict(id=2), created_at='2026-12-10T00:00:00Z', expired=False),   # a part expired
+             dict(workflow_run=dict(id=3), created_at='2026-12-19T00:00:00Z', expired=True)]
+    parts = {1: [tw.part_name(i, 3) for i in range(3)] + ['trackway-1-0'], 2: [tw.part_name(0, 2)], 3: []}
+    got = tw.find_snapshot(ready, lambda r: parts[r], now)
+    assert got == dict(run='1', created_utc='2026-12-01T00:00:00Z', parts=3)
+    assert tw.find_snapshot(ready, lambda r: parts[r], now, max_age_days=10) is None   # too old: fetch live
+    assert tw.find_snapshot([], lambda r: [], now) is None
+
+
+def test_freshen_makes_old_copies_look_new_and_keeps_which_is_newest(tmp_path):
+    import sqlite3
+    lst = tmp_path / 'root' / 'lists' / 'exofop_toi'; lst.mkdir(parents=True)
+    f = lst / '2026-11-01.csv'; f.write_text('toi\n')
+    os.utime(f, (1e9, 1e9))
+    packs = tmp_path / 'root' / 'packs' / 'sectors'; packs.mkdir(parents=True)
+    for name, ts in (('part-a.sqlite', 1000.0), ('part-b.sqlite', 2000.0)):
+        c = sqlite3.connect(packs / name)
+        c.execute('CREATE TABLE kv (k TEXT PRIMARY KEY, ts REAL NOT NULL, v BLOB NOT NULL)')
+        c.execute('INSERT INTO kv VALUES (?,?,?)', ('1', ts, b'x')); c.commit(); c.close()
+    now = 5e9
+    n, rows = tw.freshen([str(tmp_path / 'root')], now=now)
+    assert n == 3 and rows == 2 and os.path.getmtime(f) == now
+    ts = {p.name: sqlite3.connect(p).execute('SELECT ts FROM kv').fetchone()[0] for p in packs.iterdir()}
+    assert ts == {'part-a.sqlite': now - 1000.0, 'part-b.sqlite': now}
+
+
+def test_offline_proxy_refuses_and_logs_every_request(tmp_path):
+    import threading, urllib.request, urllib.error
+    spec = importlib.util.spec_from_file_location('offline_proxy', os.path.join(HERE, '..', 'scripts', 'offline_proxy.py'))
+    op = importlib.util.module_from_spec(spec); spec.loader.exec_module(op)
+    log = tmp_path / 'req.jsonl'
+    srv = op.Server(('127.0.0.1', 0), op.make_handler(str(log)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        proxy = f'http://127.0.0.1:{srv.server_address[1]}'
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({'http': proxy, 'https': proxy}))
+        for url in ('http://archive.example/a?x=1', 'https://mast.stsci.edu/tesscut/api'):
+            with pytest.raises((urllib.error.URLError, OSError)):
+                opener.open(url, timeout=10)
+    finally:
+        srv.shutdown(); srv.server_close()
+    rows, at = op.read_log(str(log))
+    assert [(r['host'], r['method']) for r in rows] == [('archive.example', 'GET'), ('mast.stsci.edu', 'CONNECT')]
+    assert op.read_log(str(log), at) == ([], at)           # only what came after
+    assert op.host_of('CONNECT', 'gea.esac.esa.int:443') == 'gea.esac.esa.int'
+
+
+def test_run_many_marks_a_star_that_asked_the_network(monkeypatch, tmp_path):
+    # a stand-in "DIPLO" that writes one request to the log for one star, as the offline proxy would
+    log = tmp_path / 'req.jsonl'; log.write_text('')
+    monkeypatch.setenv('TRACKWAY_OFFLINE_LOG', str(log))
+    bench = tmp_path / 'set.yaml'
+    bench.write_text('version: 1\nplanets: []\nupside_down: [11, 12]\nfakes: []\n')
+    fake = tmp_path / 'fake_python'
+    fake.write_text(f'''#!/bin/sh
+job="$4"; out="$8"
+case "$job" in *12*) echo '{{"host": "mast.stsci.edu"}}' >> {log} ;; esac
+echo '{{"id": "x", "kind": "upside_down", "tic": 1, "measured": true, "result": "measured", "seconds": {{}}, "seconds_total": 1.0, "signals": [], "false_alarms": 0, "version": "9"}}' > "$out"
+''')
+    fake.chmod(0o755)
+    monkeypatch.setattr(tw, 'calibrate', lambda: 1.0)
+    path, = tw.run_many([('v', str(fake))], str(bench), str(tmp_path / 'out'))
+    import json
+    res = json.load(open(path))
+    assert [r.get('result') for r in res['stars']] == ['measured', 'data missing']
+    assert res['missing_data'] == ['x'] and res['stars'][1]['missing_data'] == ['mast.stsci.edu']
