@@ -22,11 +22,14 @@ import sys
 import time
 
 REPO = os.environ.get('GITHUB_REPOSITORY', 'derek/diplo')
-MODEL = 'claude-fable-5-2'
-PRICE_IN, PRICE_OUT = 8.00, 40.00           # $ per million tokens (claude-fable-5-2, standard)
+# Opus since 6 Dec 2026 (Derek: "Opus review instead of Fable, for now"; half Fable's price). To go back, set the
+# default below back to claude-fable-5-2 (or set REVIEW_MODEL in the workflow). The status keeps its name "fable review" (the release bot reads it).
+PRICES = {'claude-opus-5-5': (4.00, 20.00), 'claude-fable-5-2': (8.00, 40.00)}   # $ per million tokens, standard
+MODEL = os.environ.get('REVIEW_MODEL') or 'claude-opus-5-5'
+PRICE_IN, PRICE_OUT = PRICES.get(MODEL, PRICES['claude-fable-5-2'])            # unknown model: the dearer price
 CONTEXT = 'fable review'
 MAX_DIFF_CHARS = 600_000                    # about 150k tokens; a bigger change is reviewed in part and says so
-FOOTER = '\n\n---\n_Posted by the release bot\'s Fable review (docs/FABLE_REVIEW.md)_'
+FOOTER = '\n\n---\n_Posted by the release bot\'s science review (docs/FABLE_REVIEW.md)_'
 
 SYSTEM = """You are the second reader of a change to DIPLO, an open-source toolkit that searches public telescope \
 data (TESS, Gaia) for planet candidates and vets them. The project lead is a web developer, not an astronomer. A \
@@ -171,7 +174,7 @@ def review(text, effort='medium'):
 
 def render(ans, usage, secs, notes, sha, run_url):
     blocking = [f for f in ans['findings'] if f['severity'] == 'blocking']
-    head = (f'**Fable review: {"BLOCKING concerns" if blocking else "no blocking concerns"}**'
+    head = (f'**{"Fable" if "fable" in MODEL else "Opus"} review: {"BLOCKING concerns" if blocking else "no blocking concerns"}**'
             + (f' (commit {sha[:7]}, [run]({run_url}))' if run_url else f' (commit {sha[:7]})'))
     out = [head, '', ans['summary'], '']
     for sev in ('blocking', 'serious', 'minor'):

@@ -41,6 +41,11 @@ To go ahead past a blocking review, a person reads it and adds the label **`revi
 pushed and the review runs again). The label lifts only this review, never the scorecard.
 
 ## Cost and time
+**Model: Claude Opus 5.5 since 6 Dec 2026** (Derek: "Opus review instead of Fable, for now"). Opus costs half of
+Fable 5.2 per token ($4 / $20 against $8 / $40 per million). Everything else is unchanged, including the status name
+`fable review`. To go back, set `MODEL` in `scripts/fable_review.py` to `claude-fable-5-2`. Fable found the
+dust-fix problems on #131; whether Opus catches the same kind of thing is not measured yet.
+
 Since 6 Dec 2026 (Derek) a change's **first review runs at high effort** and a **re-review after a fix at medium**
 (`--effort auto` in `scripts/fable_review.py`; before, every review ran at high). At high effort, the
 six reviews of 5-6 Dec cost $0.69 to $1.71 each (16,000 to 27,000 tokens written, about three quarters of the cost),
