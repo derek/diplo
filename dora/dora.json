@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-06T04:22:38Z",
+ "as_of": "2026-12-06T05:09:44Z",
  "repo": "derek/diplo",
  "deploy": {
-  "official": 11,
+  "official": 12,
   "candidates": 22,
   "gaps": [
    {
@@ -44,12 +44,16 @@
    {
     "label": "0.7.3",
     "days": 0.15
+   },
+   {
+    "label": "0.8.0",
+    "days": 0.03
    }
   ],
-  "per_week": 12.66,
+  "per_week": 13.84,
   "first": "2026-11-30T15:35:07.155728Z",
-  "last": "2026-12-06T04:18:56.905844Z",
-  "span_days": 5.5
+  "last": "2026-12-06T05:08:44.292064Z",
+  "span_days": 5.6
  },
  "lead": {
   "per_release": [
@@ -151,25 +155,34 @@
     "first_pypi_median_h": 1.9,
     "science_changes": 0,
     "science_median_h": null
+   },
+   {
+    "label": "0.8.0",
+    "changes": 2,
+    "median_h": 1.4,
+    "max_h": 1.4,
+    "first_pypi_median_h": 1.4,
+    "science_changes": 1,
+    "science_median_h": 1.4
    }
   ],
-  "median_h": 11.2,
-  "changes": 155,
-  "science_median_h": 16.0,
-  "science_changes": 7,
+  "median_h": 11.0,
+  "changes": 157,
+  "science_median_h": 13.6,
+  "science_changes": 8,
   "waiting": {
-   "changes": 2,
-   "oldest_h": 0.6,
-   "science": 1
+   "changes": 1,
+   "oldest_h": 0.0,
+   "science": 0
   }
  },
  "failure": {
-  "attempts": 32,
+  "attempts": 33,
   "blocked": 7,
-  "rate": 0.219,
+  "rate": 0.212,
   "range": [
-   0.11023696931531854,
-   0.3875533079044484
+   0.1067588656643618,
+   0.3775197758712936
   ],
   "per_release": [
    {
@@ -231,9 +244,14 @@
     "label": "0.7.3",
     "attempts": 1,
     "blocked": 0
+   },
+   {
+    "label": "0.8.0",
+    "attempts": 1,
+    "blocked": 0
    }
   ],
-  "official": 11
+  "official": 12
  },
  "restore": {
   "incidents": [
