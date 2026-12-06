@@ -77,3 +77,29 @@ def test_neutral_progress_line_counts_instead_of_tiers():
     bar2.seen = CHECKS
     words2 = bar2.so_far()[1]                  # with rules: still counts while running; the tier comes at the end
     assert '1 failed' in words2 and not any(w in words2 for w in TIER_WORDS)
+
+
+def test_report_puts_pictures_and_plain_words_before_the_technical_details(tmp_path):
+    """Derek, 6 Dec 2026: pictures and plain words at the top for everyone; numbers, cutoffs and test ids lower down
+    for astronomers. Both the neutral report and a tiered one keep that order."""
+    for cfg in (config.load('quick'), tiered_config(tmp_path)):
+        s = _sig()
+        s['plots'] = ['lightcurve.png', 'fold.png']
+        s['_chart_data'] = ['lightcurve.csv', 'dip.csv']
+        cli._report(str(tmp_path), 1, s, [], dict(sectors=[1], fetched={}), cfg)
+        text = open(os.path.join(tmp_path, 'REPORT.md')).read()
+        order = [text.index(h) for h in ('![lightcurve.png]', '## The signal in plain words', '## What a person should still check',
+                                         '## For astronomers', '### Every test', '### How this was made')]
+        assert order == sorted(order), order
+        assert 'about 2.5 times Earth' in text and 'dip.csv' in text and 'ppm' not in text.split('## For astronomers')[0]
+
+
+def test_chart_data_writes_small_files_for_interactive_charts(tmp_path):
+    import numpy as np
+    t = np.arange(0, 20, 2 / 1440)
+    f = 1 - 1e-3 * (np.abs(((t - 1.0) / 5.66 + 0.5) % 1 - 0.5) * 5.66 * 24 < 1)
+    names = cli._chart_data(str(tmp_path), t, f, dict(P=5.66, t0=1.0, dur_h=2.0))
+    assert names == ['lightcurve.csv', 'dip.csv']
+    rows = open(tmp_path / 'lightcurve.csv').read().splitlines()
+    assert rows[0] == 'time_btjd,brightness,points' and len(rows) - 1 < t.size / 10    # binned to 30 minutes
+    assert open(tmp_path / 'dip.csv').read().startswith('hours_from_mid_dip,brightness,dip_number')

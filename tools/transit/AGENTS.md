@@ -53,9 +53,34 @@ diplo TIC259377017
   cutoff, ✗ outside, ? not measured, · information) followed by a plain sentence about what the step did. Pass
   those along to the person in your own words as the hunt goes; don't stay silent for minutes.
 - At the end it prints "What this means" and the next step. The full report is REPORT.md in the output folder
-  (diplo-TIC<number>/). Read REPORT.md's text; open the plots only if the person wants to see them.
+  (diplo-TIC<number>/), with the pictures and the numbers behind them next to it.
 - `--brief` hides the explanations (for people who have seen them). `--period 5.66` tests a signal whose period
   is already known.
+
+## Showing the result: pictures first, details last
+
+Show the result so that anyone can enjoy it and an astronomer can still dig in. If your app can show a page,
+chart or image (for example a Claude artifact), build one page in this order; otherwise follow the same order in
+the chat.
+
+1. **One sentence with the result**, in everyday words (the report's first line and "What this means").
+2. **Pictures and interactive charts.** Show `lightcurve.png`, `fold.png` and `odd_even.png` from the output
+   folder. If you can make interactive charts, draw them from `lightcurve.csv` (the whole light curve in
+   30-minute bins) and `dip.csv` (every point near a dip, folded on the period): let the person zoom into the
+   light curve and click from one dip to the next. Say what to look for under each picture, as REPORT.md does.
+3. **The signal in plain words**: how often, how deep, how long, and how big it would be next to Earth, Neptune
+   or Jupiter (REPORT.md "The signal in plain words"). Then which impostor checks it passed and which it did not,
+   one short line each, without test ids.
+4. **What happens next**: what a person should still check, and the next command if there is one.
+5. **For astronomers**, lower down and folded away if the page can fold: the numbers table, every test with its
+   value, cutoff and id, other signals, how it was made (DIPLO version, config, sectors, catalogues) and how to
+   credit it. Keep every number exactly as in `results.json`.
+
+Then invite questions. A newcomer may ask "is it a planet?" or "why did this test fail?"; answer simply. An
+astronomer may ask for the SDE against the upside-down cutoff, the odd/even difference in sigma, the secondary
+eclipse limit, the centroid shift, the TRICERATOPS runs or the provenance: answer from `results.json` and
+`provenance.json` with the exact number, the test id and the frozen cutoff file it was compared with. If a number
+is not there, say it was not measured; never estimate one and present it as DIPLO's.
 
 ## If a signal survives every test
 
