@@ -15,7 +15,10 @@ TTS-0198 and TTS-0204: our radius 30-47% below Gaia FLAME's and the TIC's). With
 the TIC used to deredden its temperature, so the two stay consistent): A_G = R_G * E(B-V) and
 A_Ks = R_Ks * E(B-V). Its error is the TIC's e_ebv plus a fractional allowance for the dust map itself (`sys_frac`),
 drawn in its own Monte Carlo stream (so zero dust gives exactly the old answer); a draw below zero is set to zero.
-Beyond `needed_beyond_pc` a star with no E(B-V) cannot be corrected: a size from G is then not measured (None)
+v12 also checks the TIC's E(B-V) against the reddening the star's own Gaia BP-RP colour implies at its temperature
+(`colour_check`); when they disagree, or the colour can't be read, the dust is not trusted and is handled as
+missing (within `needed_beyond_pc` it is ignored, as before). A TIC E(B-V) with no error takes the colour
+estimate's error. Beyond `needed_beyond_pc` a star with no E(B-V) cannot be corrected: a size from G is then not measured (None)
 rather than measured too small; a red-dwarf size from Ks is kept (Ks feels about a ninth of the dust G does), and
 says so in `method`.
 """
@@ -37,13 +40,51 @@ def _bc_g(teff):
     return np.where(a == 1, bc_h, bc_c)
 
 
-def _dust_draws(st, dist_pc, dust, rng, n):
-    """(E(B-V) draws, why): why is 'tic' (the TIC's value), 'near' (no value, close enough to ignore dust, as
-    before) or 'far' (no value beyond needed_beyond_pc: draws are zero and the caller decides)."""
+def colour_ebv(st, teff, cc):
+    """(E(B-V) from the star's own Gaia BP-RP at this temperature, its 1-sigma error), or None when it can't be
+    read (no colour, no temperature, or a temperature outside the dust-free colour table)."""
+    g = st.get('gaia') or {}
+    c, T = num(g.get('bp_rp')), num(teff)
+    tab = np.array(sorted(cc['bprp0']), float)
+    if not (ok(c) and ok(T)) or not (tab[0, 0] <= T <= tab[-1, 0]):
+        return None
+    c0 = float(np.interp(T, tab[:, 0], tab[:, 1]))
+    dT = float(cc['teff_err'])
+    slope = abs(float(np.interp(T + dT, tab[:, 0], tab[:, 1])) - float(np.interp(T - dT, tab[:, 0], tab[:, 1]))) / 2
+    r = float(cc['r_bprp'])
+    return (c - c0) / r, float(np.hypot(slope, float(cc['intrinsic']))) / r
+
+
+def _dust_trusted(st, dust):
+    """deep_tests_v12 colour_check: (True/False/None, text). False when the TIC's E(B-V) and the star's own colour
+    disagree by more than max_sigma; None when the colour can't be read."""
+    cc = dust.get('colour_check')
+    if not cc:
+        return True, ''
     ebv, e_ebv = num(st.get('ebv')), num(st.get('e_ebv'))
+    ce = colour_ebv(st, st.get('teff'), cc)
+    if ce is None:
+        return None, 'no Gaia colour or temperature to check the dust against'
+    e_tic = float(np.hypot(e_ebv if ok(e_ebv) and e_ebv >= 0 else ce[1], float(dust['sys_frac']) * ebv))
+    z = abs(ebv - ce[0]) / float(np.hypot(e_tic, ce[1]))
+    txt = f'TIC E(B-V) {ebv:.2f} vs {ce[0]:.2f} +- {ce[1]:.2f} from the Gaia colour ({z:.1f} sigma)'
+    return bool(z <= float(cc['max_sigma'])), txt
+
+
+def _dust_draws(st, dist_pc, dust, rng, n):
+    """(E(B-V) draws, why): why is 'tic' (the TIC's value), 'near' (no usable value, close enough to ignore dust,
+    as before), 'far' (no value beyond needed_beyond_pc) or 'untrusted' (a value the colour check or a missing error
+    rules out, beyond needed_beyond_pc); for the last two the draws are zero and the caller decides."""
+    ebv, e_ebv = num(st.get('ebv')), num(st.get('e_ebv'))
+    far = dist_pc > float(dust['needed_beyond_pc'])     # within it, dust that can't be used is ignored, as before
     if not (ok(ebv) and ebv >= 0):
-        return np.zeros(n), ('far' if dist_pc > float(dust['needed_beyond_pc']) else 'near')
-    e_ebv = e_ebv if ok(e_ebv) and e_ebv >= 0 else 0.0
+        return np.zeros(n), ('far' if far else 'near')
+    trusted, _ = _dust_trusted(st, dust)
+    if trusted is not True:
+        return np.zeros(n), ('untrusted' if far else 'near')   # TIC dust and the star's own colour disagree (or can't be compared)
+    if not (ok(e_ebv) and e_ebv >= 0):
+        ce = colour_ebv(st, st.get('teff'), dust['colour_check']) if dust.get('colour_check') else None
+        e_ebv = ce[1] if ce else 0.0             # v12: no TIC error -> the colour estimate's error, never zero
     sig = float(np.hypot(e_ebv, float(dust['sys_frac']) * ebv))
     return np.clip(rng.normal(ebv, sig, n), 0, None), 'tic'
 
@@ -63,7 +104,8 @@ def measure(st, n=20000, seed=1, dust=None):
     out = dict(dist_pc=float(np.median(d)))
     if dust:
         E, dust_src = _dust_draws(st, out['dist_pc'], dust, np.random.default_rng(seed + 7919), len(d))   # own stream
-        no_ebv = dust_src == 'far'               # far star, no E(B-V): only the G-band size needs it (below)
+        no_ebv = dust_src in ('far', 'untrusted')   # no usable E(B-V): only the G-band size needs it (below)
+        out['dust_check'] = _dust_trusted(st, dust)[1] if ok(num(st.get('ebv'))) else ''
         A_G, A_K = float(dust['r_g']) * E, float(dust['r_ks']) * E
         out['ebv'] = None if dust_src != 'tic' else float(np.median(E))
         out['A_G'] = None if dust_src != 'tic' else float(np.median(A_G))
@@ -99,7 +141,8 @@ def measure(st, n=20000, seed=1, dust=None):
     out['R'], out['R_e'] = q(R); out['M'], out['M_e'] = q(M); out['rho'], out['rho_e'] = q(rho)
     out['logrho'], out['logrho_e'] = q(np.log10(rho))   # the same draws as a ratio (deep_tests_v12 judges on this)
     if dust and no_ebv:                          # red dwarf: Ks barely feels dust (A_Ks = 0.11 A_G), so it is kept
-        out['method'] += ', no TIC E(B-V): dust in Ks not corrected (Ks feels about a ninth of the dust G does)'
+        why = 'TIC E(B-V) not trusted' if dust_src == 'untrusted' else 'no TIC E(B-V)'
+        out['method'] += f', {why}: dust in Ks not corrected (Ks feels about a ninth of the dust G does)'
         out['extinction_ignored'] = True
     elif dust and dust_src == 'near':
         out['method'] += ', no TIC E(B-V): dust ignored (within 150 pc)'

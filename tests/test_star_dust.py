@@ -28,7 +28,9 @@ def far_star(ebv=0.5, e_ebv=0.03, dist_pc=600.0, teff=6000.0, mass=1.1, radius=1
     L = radius ** 2 * (teff / 5772.0) ** 4
     G_abs = 4.74 - 2.5 * np.log10(L) - float(star._bc_g(np.array(teff)))
     G = G_abs + 5 * np.log10(dist_pc / 10) + DUST['r_g'] * (ebv if ebv == ebv else 0.0)
-    return dict(gaia=dict(parallax=plx, parallax_error=0.02, phot_g_mean_mag=G), kmag=np.nan, e_kmag=np.nan,
+    tab = np.array(DUST['colour_check']['bprp0'], float)          # the star's colour, reddened by the same dust
+    bprp = float(np.interp(teff, tab[:, 0], tab[:, 1])) + DUST['colour_check']['r_bprp'] * (ebv if ebv == ebv else 0.0)
+    return dict(gaia=dict(parallax=plx, parallax_error=0.02, phot_g_mean_mag=G, bp_rp=bprp), kmag=np.nan, e_kmag=np.nan,
                 teff=teff, mass=mass, ebv=ebv, e_ebv=e_ebv)
 
 
@@ -37,7 +39,9 @@ def test_v12_only_adds_the_dust_block_and_the_ratio_error():
     for c in (a, b):
         for k in ('version', 'status', 'motivated_by', 'note_on_numbering', 'changes_from_v9', 'changes_from_v10'):
             c.pop(k, None)
-    assert b.pop('star_dust') == dict(r_g=2.740, r_ks=0.306, sys_frac=0.2, needed_beyond_pc=150)
+    sd = b.pop('star_dust'); cc = sd.pop('colour_check')
+    assert sd == dict(r_g=2.740, r_ks=0.306, sys_frac=0.2, needed_beyond_pc=150)
+    assert (cc['r_bprp'], cc['teff_err'], cc['intrinsic'], cc['max_sigma']) == (1.339, 150, 0.04, 3)
     assert b['density_match'].pop('star_log') is True
     assert a == b                                                  # every other cutoff unchanged
 
@@ -100,8 +104,10 @@ def test_far_red_dwarf_without_reddening_keeps_its_ks_size():
 
 
 def test_red_dwarf_ks_correction_is_small():
-    st = dict(gaia=dict(parallax=1000 / 50 - 0.02, parallax_error=0.02, phot_g_mean_mag=12.0), kmag=10.0,
-              e_kmag=0.02, teff=3400.0, mass=0.3, ebv=0.02, e_ebv=0.01)
+    tab = np.array(DUST['colour_check']['bprp0'], float)
+    st = dict(gaia=dict(parallax=1000 / 50 - 0.02, parallax_error=0.02, phot_g_mean_mag=12.0,
+                        bp_rp=float(np.interp(4000.0, tab[:, 0], tab[:, 1])) + 1.339 * 0.02), kmag=10.0,
+              e_kmag=0.02, teff=4000.0, mass=0.6, ebv=0.02, e_ebv=0.01)
     old, new = star.measure(st), star.measure(st, dust=DUST)
     assert 'Mann2015' in new['method']
     assert 0 < new['R'] / old['R'] - 1 < 0.01                      # A_Ks = 0.006 mag: well under 1%
@@ -139,3 +145,47 @@ def test_a_star_not_measured_still_leaves_the_companion_check_a_mass():
     st = far_star(); st['ebv'] = np.nan
     assert star.measure(st, dust=DUST) is None
     assert pipeline._mass(None, st) == pytest.approx(1.1)
+
+
+# star.measure from the released DIPLO 0.8.0 (git main, deep_tests_v10), pinned: the old path must not drift
+PINNED_080 = [(dict(), dict(R=0.6919683276780939, R_e=0.025329378485018705, M=1.0998439549040728,
+                            rho=3.30760742022695, rho_e=0.4899199963163039)),
+              (dict(ebv=0.3, dist_pc=300.0, teff=5500.0, mass=0.95, radius=1.0),
+               dict(R=0.685173532599217, R_e=0.028475696694984842, M=0.94986523378079, rho=2.939325120082196,
+                    rho_e=0.46896817518008826))]
+
+
+@pytest.mark.parametrize('kw, want', PINNED_080)
+def test_old_path_gives_the_released_numbers(kw, want):
+    got = star.measure(far_star(**kw))
+    for k, v in want.items():
+        assert got[k] == pytest.approx(v, rel=1e-12), k
+
+
+def test_catalogue_dust_that_the_star_colour_contradicts_is_not_trusted():
+    # TOI-4507-like (Fable review 2 of diplo #131): the TIC lists E(B-V) 0.5 at 178 pc, but the Gaia colour is the
+    # dust-free colour for the temperature. v12 must not correct with it: beyond 150 pc no G-band size at all
+    st = far_star(ebv=0.0, dist_pc=178.0, radius=1.04); st['ebv'], st['e_ebv'] = 0.5, 0.01
+    assert star._dust_trusted(st, DUST)[0] is False
+    assert star.measure(st, dust=DUST) is None
+    near = far_star(ebv=0.0, dist_pc=120.0, radius=1.04); near['ebv'], near['e_ebv'] = 0.5, 0.01
+    assert star.measure(near, dust=DUST)['R'] == pytest.approx(1.04, rel=0.03)   # within 150 pc: dust ignored, as before
+
+
+def test_catalogue_dust_without_an_error_takes_the_colour_error():
+    st = far_star(ebv=0.3); st['e_ebv'] = np.nan
+    new = star.measure(st, dust=DUST)
+    assert new['R'] == pytest.approx(1.3, rel=0.03) and new['R_e'] > 0.05
+
+
+def test_no_colour_far_star_is_not_measured():
+    st = far_star(ebv=0.3); st['gaia'].pop('bp_rp')
+    assert star.measure(st, dust=DUST) is None
+
+
+def test_without_the_ratio_error_the_low_density_case_was_red_before():
+    # shows the go-red test catches the hole the ratio error closes: plain +- error, E(B-V) 0.5, low density passes
+    plain = copy.deepcopy(V12); plain['density_match'].pop('star_log')
+    st = far_star(ebv=0.5); sm = star.measure(st, dust=DUST)
+    assert star.density_check(density_of_fit(0.1 * sm['rho']), sm, plain).outcome == PASS
+    assert star.density_check(density_of_fit(0.1 * sm['rho']), sm, V12).outcome == FAIL
