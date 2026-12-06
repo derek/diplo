@@ -19,7 +19,7 @@ If you know Lighthouse CI, it works the same way:
 | A fixed list of URLs | A fixed list of stars, [benchmarks/set_v1.yaml](../benchmarks/set_v1.yaml), frozen |
 | Scores (performance, SEO...) | Science numbers: planets found, false alarms let through, planted fakes found |
 | Timings (LCP, TBT...) | Seconds per step: download, search, upside-down search, vetting (checking each search signal), quick tests, each deep test, report |
-| Network throttling | Light curves and catalogue lookups are cached, and the steps that wait on archives (download, Gaia, Kepler, NASA lists) are left out of the speed budgets |
+| Network throttling | No network at all: every machine runs on the same saved snapshot of the archive data, with the network off (since Trackway 6, [Saved data](#saved-data-trackway-6)); the lookup steps (download, Gaia, Kepler, NASA lists) are still left out of the speed budgets |
 | Several runs, median | The stars are shared between 4 GitHub machines; each machine runs every version on its share, taking turns, so both sides of every star are timed on the same machine; the median change star by star is reported (since Trackway 4) |
 | Benchmark index (machine speed) | Each machine times a small fixed task after every star; Strata adjusts seconds to a reference machine to compare runs made on different days (since Trackway 3) |
 | Budgets in lighthouserc | The budgets below |
@@ -93,6 +93,41 @@ a newer Lighthouse can score the same page differently, and so can a newer Track
 | 2 | 1 Dec 2026 | Vetting (checking each search signal, real and upside-down) is timed as its own step. Before, DIPLO counted it inside "search_null" together with the upside-down search, which hid the 0.2.1 speed-up. |
 | 3 | 1 Dec 2026 | Machine-speed index, like Lighthouse's benchmark index. GitHub machines of the same type differed by up to 65% in speed (the search step, identical code in every release, took 331 s on one machine and 549 s on another), more than most speed changes. Each machine now times a small fixed task (about 1.4 s, numpy only, pinned version) before the first star and after every star; the index is the reference time (1.35 s) divided by the median of those times, and every speed number is multiplied by it. |
 | 4 | 2 Dec 2026 | The stars are shared between machines instead of the versions: each of 4 machines runs every version on its share of the stars, taking turns star by star. Trackway 3's run showed GitHub hands out two kinds of machine, and the speed index only narrowed their 40% gap to 14%. Now a release comparison needs no adjusting: every star of both versions ran on the same machine, and the table adds the median change star by star. The index stays for Strata, which compares runs from different days. |
+| 5 | 5 Dec 2026 | Benchmark set v2, harder on purpose: 100 runs, planets DIPLO misses today, long orbits, 8 false positives, 40 upside-down stars and a 32-fake size ladder. The previous release repeats only a speed subset; its science comes from its saved result. |
+| 6 | 6 Dec 2026 | Runs on a saved data snapshot with the network off ([Saved data](#saved-data-trackway-6)): the pixel step no longer includes TESScut downloads, and an archive hiccup can no longer make a test "not measured". A star that asks for data the snapshot lacks is "data missing" and fails the gate loudly. |
+
+## Saved data (Trackway 6)
+
+Derek, 6 Dec 2026: Trackway "should use local data". Until Trackway 5 every machine downloaded from MAST, TESScut and
+Gaia while it was being timed, so a slow archive showed up as a slow pixel step, and a look-up that failed that day
+showed up as a test "not measured". Neither had anything to do with DIPLO. Now:
+
+- **One snapshot, network off.** A Trackway run downloads a saved snapshot of the archive data (light curves, TESScut
+  images, star and Gaia look-ups, NASA's lists) from GitHub, unpacks it into the archive cache (`LCCACHE_ROOT`,
+  `LCCACHE_BULK`) and runs every star with the network off, like the offline release checks. Every machine gets the
+  whole snapshot, and both versions in a run use the same one, so their seconds are comparable.
+- **Missing data fails loudly.** The network is "off" through a stand-in proxy (`scripts/offline_proxy.py`) that
+  refuses every request and writes it down. A star that asks for anything is **data missing**, never a quiet
+  "not measured": the gate fails with `data missing: ...`, the comment on the release pull request says so, and a
+  refresh run on the same branch starts by itself (it fetches live, measures again and saves a new snapshot). Each
+  machine's artifact has `offline-requests.jsonl`, the list of what was asked.
+- **Where a snapshot comes from.** A run with `data` = `refresh` fetches live and saves the snapshot: each machine
+  saves its part (`trackway-data-part-I-of-N`), and when every machine finished, a `trackway-data-ready-set2`
+  marker. Before timing anything, a refresh also fetches what any version's deep tests could ask for on the known
+  planets (TESScut cutouts and Gaia cones at every size in the shipped cutoff files), so a new version that lets a
+  star through to the pixel tests still finds its data. A run on main on the 1st of each month refreshes it (its results are not kept), so a snapshot is never
+  older than about a month. A run that finds no complete snapshot younger than 35 days fetches live and saves one.
+  Artifacts are kept 90 days; nothing outside GitHub is needed.
+- **Old copies are not re-fetched.** The archive cache re-asks NASA's lists after a day and TESS's sector lists
+  after 30 days. Unpacking runs `trackway.py freshen`, which dates every file now and moves the saved look-up times
+  forward (the newest becomes now), so a snapshot from last week is used as it is, not re-downloaded.
+- **Results say which data they used** (`data` in the result file: `live`, or the snapshot's run id and date). The
+  previous release reuses its saved science and runs only the speed subset only when its saved result used the same
+  snapshot; otherwise it runs in full. A comparison of results from different snapshots is flagged (report only).
+- **Not covered:** a program that ignores the proxy settings would still reach the internet; DIPLO's downloads all go
+  through `requests`, which follows them. Tested 6 Dec 2026 on the release check's saved data for TIC 278139343:
+  0 requests offline, the same measurements; after ageing that data by 40 days, unpacked as is it asked MAST, ExoFOP
+  and the NASA archive 12 times, and freshened it asked nothing.
 
 ## The numbers
 
