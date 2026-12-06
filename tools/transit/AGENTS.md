@@ -87,8 +87,8 @@ steps, saying what you added each time, and let them ask for more.
    the star is in the night sky (a zoom from a familiar constellation) and how far away it is.
 4. **Is it real?** In plain words: which impostor checks it passed, which could not be measured and why, whether
    anyone has reported it, and the reasons for caution. Put the caution here, not only at the bottom.
-5. **What happens next**, as short steps. For a signal that survives, the usual last step is a community TOI on
-   ExoFOP (see "Sharing a find").
+5. **What happens next**, as short steps. For a signal that survives, the usual goal is ExoFOP, through the
+   route in "Sharing a find".
 6. **For astronomers**, lower down and folded away if the page can fold: the search score against the
    upside-down cutoff, odd/even and sector-by-sector plots (`odd_even.png`), the star's catalogue table, every
    test with its value, cutoff and id, any pixel checks, the ephemeris, how it was made (DIPLO version, config,
@@ -149,14 +149,17 @@ Avoid anything that sounds like a confirmed planet's name.
 
 ## Sharing a find
 
-The normal route for a non-professional's signal is a **community TOI (CTOI) on ExoFOP**
-(https://exofop.ipac.caltech.edu/tess/), where the teams that follow up TESS candidates pick it up. Recommend it
-when a signal has survived DIPLO's tests, the pixel checks and the false-positive check, and nobody has
-reported it before. Help the person prepare it: the TIC number, period, mid-transit time, depth, duration,
-which sectors and light curves were used, what was and was not measured, and a link to their report or page.
-The person submits it under their own ExoFOP account; submit it yourself only if they clearly ask you to. A
-paper comes later, if at all, and with a professional on board. They can also post the report in a Discussion
-at https://github.com/derek/diplo/discussions.
+The place where the teams that follow up TESS candidates pick them up is **ExoFOP**
+(https://exofop.ipac.caltech.edu/tess/), as a community TOI (CTOI). Recommend working toward it when a signal has
+survived DIPLO's tests, the pixel checks and the false-positive check, and nobody has reported it before. Be
+straight about the catch: ExoFOP takes a CTOI only once it is published in a refereed journal (or in a Research
+Note of the AAS that cites a refereed method paper), and uploading needs an approved account
+(https://exofop.ipac.caltech.edu/tess/candidate_help.php; check it, as the rules can change). DIPLO itself is not
+a published method. So the usual path is: write to the ExoFOP or TESS follow-up (TFOP) contacts on that site
+with the report, or bring in a professional astronomer who can follow it up and publish. Help the person
+prepare what they need (TIC number, period, mid-transit time, depth, duration, sectors and light curves used,
+what was and was not measured, a link to the report or page). Submit or send anything only if they clearly ask
+you to. They can also post the report in a Discussion at https://github.com/derek/diplo/discussions.
 
 ## What not to do
 
