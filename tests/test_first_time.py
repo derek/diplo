@@ -81,6 +81,22 @@ def test_what_this_means():
     w = cli.meaning(_res(ok + [Check('pixel.offset', UNMEASURED, None, '', 'archive down')]), 1, quick)
     assert 'never counted as a pass' in w and 'passes every test' not in w
     assert 'Most stars' in cli.meaning(dict(result='no signal'), 1, quick)
+    w = cli.meaning(dict(result='not measured', why='no data: no light curve in the archive'), 1, quick)
+    assert 'no light curve DIPLO can read' in w and 'later' not in w        # waiting will not help: say so
+    assert 'Try again later' in cli.meaning(dict(result='not measured', why='no data: archive error: timeout'), 1, quick)
+    two = _res(ok); two['signals'].append(dict(two['signals'][0]))
+    assert '1 weaker signal' in cli.meaning(two, 1, quick)
+    assert 'unconfirmed signal' not in cli.meaning(_res(ok, above=False), 1, quick).lower()   # a tier name: not ours to give
+
+
+def test_async_network_errors_fall_through_to_the_next_copy(monkeypatch):
+    import lccache, requests, pytest
+
+    def boom(*a, **k):
+        raise requests.ConnectionError('no route')
+    monkeypatch.setattr(lccache, '_tap_async_job', boom)
+    with pytest.raises(lccache.FetchError):
+        lccache._tap_async(lccache.ESA_ASYNC, 'SELECT 1', 5)
 
 
 def test_what_this_means_goes_under_the_reports_first_paragraph(tmp_path):

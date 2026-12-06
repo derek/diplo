@@ -17,7 +17,7 @@ follow-up and a refereed paper can confirm a planet.
 2. Ask what they would like to do, and offer a recommendation. `diplo suggest` lists ready-made starting stars.
    A good default is the warm-up: TOI-270 (`diplo TIC259377017`), a red dwarf with known planets. In a few
    minutes they see what a real planet's signal looks like and how the tests work. Then offer:
-   - a project candidate (Outpost, Ember, Goliath in `diplo suggest`), to see what a candidate looks like;
+   - a project candidate (Ember in `diplo suggest`), to see what a candidate looks like;
    - an impostor (Decoy), to see a dip that fails the tests;
    - a star they are curious about (they give a name; you find its TIC number, e.g. on ExoFOP or SIMBAD);
    - a real hunt: a star with no known planet. Most stars show nothing, and that is a normal, useful result.
@@ -34,6 +34,8 @@ diplo-setup
 diplo check
 ```
 
+If uv says there is no matching version, add `--prerelease=allow`. Without uv:
+`python3.13 -m venv diplo-env && source diplo-env/bin/activate && pip install "diplo[leo]"`.
 `diplo check` says "Ready" when everything works. If something fails, its message says what to do;
 the full list of known problems is docs/TROUBLESHOOTING.md in https://github.com/derek/diplo.
 

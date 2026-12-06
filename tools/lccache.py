@@ -785,7 +785,15 @@ def _gaia_release(adql):
 
 
 def _tap_async(url, adql, timeout):
-    """One query through a TAP server's queued (async) route: submit, wait for it, read the CSV."""
+    """One query through a TAP server's queued (async) route: submit, wait for it, read the CSV.
+    Any network error is a FetchError, like _http's, so the next copy is tried."""
+    try:
+        return _tap_async_job(url, adql, timeout)
+    except requests.RequestException as e:
+        raise FetchError("%s -> %s" % (url, repr(e)[:200]))
+
+
+def _tap_async_job(url, adql, timeout):
     s = _session()
     r = s.post(url, data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "PHASE": "RUN", "QUERY": adql},
                timeout=60, allow_redirects=False)

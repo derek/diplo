@@ -564,10 +564,12 @@ def main(argv=None):
     with _progress.Progress(enabled=not a.quiet, steps=steps, rules=a.cfg.rules is not None, explain=explain) as bar:
         res = run(int(digits), a.period, a.out, a.cfg, log=bar.log, argv=argv, progress=bar)
     folder = a.out or f'diplo-TIC{int(digits)}'
-    words = meaning(res, int(digits), a.cfg)
-    _add_meaning(folder, words)
+    # with a rule file the tier's own headline says what the result means; the plain summary is for neutral runs
+    words = meaning(res, int(digits), a.cfg) if a.cfg.rules is None else None
+    if words:
+        _add_meaning(folder, words)
     print(f"{res.get('result')}: {res.get('why', '')}".rstrip(': '))
-    if not a.brief:
+    if words and not a.brief:
         print('\nWhat this means: ' + words)
     print(f'Report: {os.path.join(folder, "REPORT.md")}')
     return 0
@@ -592,8 +594,13 @@ def meaning(res, tic, cfg):
     report). Display only: built from the result, it changes nothing in it."""
     r = res.get('result')
     if r == 'not measured':
-        return ("No result: the star's data could not be downloaded (an archive may be down). This says nothing about "
-                'the star. Try again later.')
+        why = str(res.get('why') or '')
+        if 'no light curve' in why:
+            return ('No result: the archive has no light curve DIPLO can read for this star (it reads NASA\'s SPOC and '
+                    'TESS-SPOC light curves; some stars only have others). This says nothing about the star. Try another '
+                    'one ("diplo suggest").')
+        return (f"No result: the star's data could not be downloaded ({why or 'an archive may be down'}). This says "
+                'nothing about the star. Try again later.')
     if r == 'not found':
         return (f"The search did not find a dip near {res.get('period_asked')} days in the TESS data it could fetch. "
                 'That is not evidence against the signal: with few observations a long orbit may show only one or two dips.')
@@ -613,18 +620,20 @@ def meaning(res, tic, cfg):
     size = f", about {lead['size_earth']:.1f} times as wide as Earth if it is a planet" if lead.get('size_earth') else ''
     bits = [dip + size + '.']
     if not lead.get('above_cut'):
-        bits.append("It is not stronger than what noise alone makes on this star, so it is only an unconfirmed signal.")
+        bits.append('It is not stronger than what noise alone makes on this star, so it may well be noise.')
     if out:
         bits.append(f"It fails {len(out)} test{'s' if len(out) != 1 else ''} ({plain_list([c.test for c in out])}), "
-                    'so something other than a planet most likely makes it, such as a pair of stars eclipsing each other.')
+                    'which usually means something other than a planet makes it, such as a pair of stars eclipsing '
+                    'each other. The tests are strict and can also turn away a real planet; the report says what each '
+                    'one measured.')
     elif lead.get('above_cut') and not unm:
         bits.append('It passes every test that ran.')
     elif lead.get('above_cut'):
         bits.append('Nothing failed so far.')
     if unm:
         bits.append(f"{len(unm)} test{'s' if len(unm) != 1 else ''} could not be measured ({plain_list([c.test for c in unm])}): "
-                    'missing data or an archive that did not answer. That is never counted as a pass; running again '
-                    'later may fill it in.')
+                    'the data were missing or too noisy, or an archive did not answer (the report says which). That is '
+                    'never counted as a pass.')
     if _known(lead):
         bits.append('It matches a signal already known (the TOI list or NASA\'s detection lists): a re-find, not a new '
                     'find, which shows the hunt works. For a new find, try a star with no known planet.')
@@ -633,6 +642,10 @@ def meaning(res, tic, cfg):
         bits.append('It is not in the catalogues DIPLO checked, so it is worth a closer look: it is a signal, not a '
                     'planet, until professionals follow it up.' + nxt + ' Also check whether anyone has written about '
                     'this star (NASA Exoplanet Archive, ExoFOP).')
+    more = len(sigs) - 1
+    if more > 0:
+        bits.append(f"The search also found {more} weaker signal{'s' if more != 1 else ''}; "
+                    'see "Other signals the search found" in the report.')
     return ' '.join(bits)
 
 
