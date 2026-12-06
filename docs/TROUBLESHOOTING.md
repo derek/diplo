@@ -86,7 +86,7 @@ archives are still checked in a separate job that reports but does not block. Ru
 later to see whether the archive is back.
 
 ### (For maintainers) A release check says "No saved archive data"
-Release checks (the real star, Ember and the ten known answers) run with the network off and replay the archive
+Release checks (the real star, the full star TOI-270 c and the fifteen known answers) run with the network off and replay the archive
 data the latest nightly run on main saved as artifacts (`archive-data-real-star`, `archive-data-full-star`,
 `archive-data-known-answer-N`, kept 14 days). That error means none of the last ten finished nightly runs saved
 it, for example because the nightly failed for two weeks. Run the nightly workflow on main (or `tests` with

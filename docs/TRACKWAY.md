@@ -66,7 +66,7 @@ Trackway adds no new stars that could be tuned on. **Nobody designs a fix by loo
 The list is frozen: changing it means adding `set_v2.yaml` with the reason at the top, and Strata then starts a
 new line.
 
-TRICERATOPS is left out. It takes 45 to 90 minutes per candidate, and the nightly check already times it on Ember
+TRICERATOPS is left out. It takes 45 to 90 minutes per candidate, and the nightly check already times it on a confirmed planet (TOI-270 c; Ember until 6 Dec 2026)
 every night.
 
 ## Versions of Trackway

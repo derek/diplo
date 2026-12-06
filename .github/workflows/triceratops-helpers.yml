@@ -1,5 +1,5 @@
 # TRICERATOPS helper machines (DIPLO 0.7.1 speed work; tools/transit/fanout.py, docs/FAST_TRICERATOPS.md).
-# Started through the API by a check whose TRICERATOPS step has DIPLO_TRICERATOPS_FANOUT=github (the Ember check in
+# Started through the API by a check whose TRICERATOPS step has DIPLO_TRICERATOPS_FANOUT=github (the full-star check in
 # tests.yml). Each helper uses the starting check's star setup (from the diplo-store branch, 0.7.2; else sets the star
 # up itself), does its share of the runs and prints the answers in its log, where
 # the starting check reads them. The starting check throws away any answer set up differently from its own, and runs

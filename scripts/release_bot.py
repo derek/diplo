@@ -81,7 +81,7 @@ def base_version(v):
 
 def no_candidates(v):
     """A version below 1.0 has no release candidates: it goes straight to its official release pull request, which runs
-    every check (installs, Ember, the known answers, Trackway, the deep scorecard), and nothing installs a candidate.
+    every check (installs, the full star, the known answers, Trackway, the deep scorecard), and nothing installs a candidate.
     Derek, 5 Dec 2026: first for patches ("Do we actually need rc releases for patch releases?" ... "Yes"), then for
     minor versions too ("Could all those be lumped together?"). 1.0 and later keep them; they are Derek's anyway."""
     p = parse_version(v) if v else None
