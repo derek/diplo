@@ -349,7 +349,7 @@ jobs:
     # Run on every release pull request, beside full-star: fifteen stars whose answer is known
     # (tests/data/known_answers.csv): confirmed planets that must pass, honest known misses, a giant ruled out by
     # design, a star with no planet, and (Derek, 6 Dec 2026) five false positives confirmed by NASA's TESS follow-up
-    # team: four that must be ruled out and one DIPLO lets through today, kept as an honest known miss. Each must give exactly the expected tier: a change either way is noticed and the
+    # team, all five must be ruled out. Each must give exactly the expected tier: a change either way is noticed and the
     # file is updated on purpose, never to make a release go through (Derek, 29 Nov 2026).
     if: ${{ inputs.full_star }}
     needs: install

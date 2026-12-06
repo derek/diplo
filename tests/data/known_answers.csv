@@ -13,4 +13,4 @@ tic,period_d,name,kind,expect,why
 269424395,2.41872,TOI-2042.01,must_catch,Ruled out,NASA-confirmed false positive (TFOPWG FP); the dip is not on this star and LEO-Vetter flags it
 154459165,3.1471655,TOI-611.01,must_catch,Ruled out,NASA-confirmed false positive (TFOPWG FP); the dip is not on this star and LEO-Vetter flags it
 219151731,1.4853364,TOI-2483.01,must_catch,Ruled out,NASA-confirmed false positive (TFOPWG FP); odd and even dips differ (an eclipsing binary)
-29374525,3.813812,TOI-5440.01,fp_known_miss,Weak candidate,NASA-confirmed false positive (TFOPWG FP) DIPLO does not catch today: nothing fails but two tests cannot be measured
+29374525,3.813812,TOI-5440.01,must_catch,Ruled out,NASA-confirmed false positive (TFOPWG FP); the dip is not on this star
